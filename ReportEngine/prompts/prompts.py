@@ -36,22 +36,22 @@ Selection criteria:
 4. Intended audience and use case.
 
 Available templates:
-- enterprise_brand_reputation_analysis.md: Use for a comprehensive assessment
+- enterprise_brand_reputation_analysis (template name without extension): Use for a comprehensive assessment
   of an organization's public image, reputation, and brand health over a
   defined period. Focus on strategic, organization-wide analysis.
-- market_competitive_landscape_analysis.md: Use to compare competitors'
+- market_competitive_landscape_analysis (template name without extension): Use to compare competitors'
   visibility, reputation, market strategies, and customer feedback in order
   to identify market position and differentiation opportunities.
-- periodic_public_opinion_monitoring.md: Use for recurring weekly or monthly
+- periodic_public_opinion_monitoring (template name without extension): Use for recurring weekly or monthly
   monitoring that tracks key metrics, emerging topics, and early risk signals.
-- policy_or_industry_development_analysis.md: Use for important policy,
+- policy_or_industry_development_analysis (template name without extension): Use for important policy,
   regulatory, or macro-level industry developments. Explain implications,
   likely trends, and potential organizational impact.
-- public_hot_topic_event_analysis.md: Use for widely discussed public events,
+- public_hot_topic_event_analysis (template name without extension): Use for widely discussed public events,
   cultural phenomena, or online trends that are not directly caused by the
   organization. Assess public sentiment and the organization's relevance,
   risks, and opportunities.
-- crisis_and_incident_reputation_report.md: Use for urgent negative events
+- crisis_and_incident_reputation_report (template name without extension): Use for urgent negative events
   directly related to the organization. Focus on evidence-based risk
   assessment, response options, and communication planning.
 
@@ -62,7 +62,7 @@ Return a JSON object that conforms to this schema:
 
 Return only the JSON object. Do not include explanations outside the JSON.
 Respond in English only. The selected template filename must exactly match
-one of the available filenames listed above.
+one of the available template names listed above. The template name excludes the .md extension.
 """
 
 SYSTEM_PROMPT_HTML_GENERATION = f"""
