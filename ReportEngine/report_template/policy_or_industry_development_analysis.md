@@ -1,0 +1,25 @@
+# Policy or Industry Development Analysis
+
+- **1.0 Executive Summary: Main Impacts and Public Response**
+  - 1.1 Interpretation of the policy or development
+  - 1.2 Main viewpoints in public discussion
+  - 1.3 Initial assessment of key impacts
+- **2.0 Background and Communication Analysis**
+  - 2.1 Context and explanation
+  - 2.2 Development and coverage timeline
+  - 2.3 Visibility and discussion trends
+  - 2.4 Official interpretation and media focus
+- **3.0 Public Attitudes and Social Sentiment**
+  - 3.1 Sentiment distribution
+  - 3.2 Main stakeholder viewpoints
+- **4.0 Potential Impacts, Opportunities, and Challenges**
+  - 4.1 Impact on the industry landscape
+  - 4.2 Impact on the organization
+  - 4.3 Impact on related industries
+- **5.0 Benchmark Cases and Industry Responses**
+  - 5.1 Responses from competitors and leading companies
+  - 5.2 Views from industry associations and organizations
+- **6.0 Conclusions and Response Recommendations**
+  - 6.1 Trend assessment
+  - 6.2 Strategic response options
+  - 6.3 Public-relations and communication recommendations
