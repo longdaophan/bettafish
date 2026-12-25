@@ -25,7 +25,7 @@ except ImportError:
 try:
     import config
 except ImportError:
-    raise ImportError("无法导入config.py配置文件")
+    raise ImportError("Could not import the repository-root config.py file.")
 
 class TopicExtractor:
     """话题提取器"""
@@ -99,13 +99,13 @@ class TopicExtractor:
             # 清理标题中的特殊字符
             title = re.sub(r'[#@]', '', title).strip()
             
-            news_items.append(f"{i}. 【{source}】{title}")
+            news_items.append(f"{i}. [{source}] {title}")
         
         return "\n".join(news_items)
     
     def _build_analysis_prompt(self, news_text: str, max_keywords: int) -> str:
         """Build an English-language topic extraction prompt."""
-        news_count = len(news_text.split("\\n"))
+        news_count = len(news_text.splitlines())
         return f"""Analyze the following {news_count} trending news items.
 
 News items:
@@ -162,7 +162,7 @@ Do not include any text outside the JSON object.
         
         except Exception as e:
             print(f"处理分析结果失败: {e}")
-            return [], "分析结果处理失败，请稍后重试。"
+            return [], "The analysis result could not be processed. Please try again later."
     
     def _manual_parse_result(self, text: str) -> Tuple[List[str], str]:
         """手动解析结果（当JSON解析失败时的后备方案）"""
