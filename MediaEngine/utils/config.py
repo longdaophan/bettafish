@@ -1,47 +1,32 @@
 """
-Configuration management module for the Media Engine.
+Configuration management for Media Engine. Search is provided by local SearXNG.
 """
-
 import os
 from dataclasses import dataclass
 from typing import Optional
 
-
 def _get_value(source, key: str, default=None, *fallback_keys: str):
-    candidates = (key,) + fallback_keys
-    value = None
-    for candidate in candidates:
-        if isinstance(source, dict):
-            value = source.get(candidate)
-        else:
-            value = getattr(source, candidate, None)
+    for candidate in (key,) + fallback_keys:
+        value = source.get(candidate) if isinstance(source, dict) else getattr(source, candidate, None)
         if value not in (None, ""):
-            break
-    if value in (None, ""):
-        for candidate in candidates:
-            env_val = os.getenv(candidate)
-            if env_val not in (None, ""):
-                value = env_val
-                break
-    return value if value not in (None, "") else default
-
+            return value
+    for candidate in (key,) + fallback_keys:
+        value = os.getenv(candidate)
+        if value not in (None, ""):
+            return value
+    return default
 
 @dataclass
 class Config:
-    """Media Engine configuration."""
-
     llm_api_key: Optional[str] = None
     llm_base_url: Optional[str] = None
     llm_model_name: Optional[str] = None
-    llm_provider: Optional[str] = None  # compatibility
-
-    bocha_api_key: Optional[str] = None
-
+    llm_provider: Optional[str] = None
+    bocha_api_key: Optional[str] = None  # retained for backwards compatibility
     search_timeout: int = 240
     max_content_length: int = 20000
     max_reflections: int = 2
     max_paragraphs: int = 5
-
     output_dir: str = "reports"
     save_intermediate_states: bool = True
 
@@ -51,13 +36,10 @@ class Config:
 
     def validate(self) -> bool:
         if not self.llm_api_key:
-            print("错误: Media Engine LLM API Key 未设置 (MEDIA_ENGINE_API_KEY)。")
+            print("Error: Media Engine LLM API key is missing (MEDIA_ENGINE_API_KEY).")
             return False
         if not self.llm_model_name:
-            print("错误: Media Engine 模型名称未设置 (MEDIA_ENGINE_MODEL_NAME)。")
-            return False
-        if not self.bocha_api_key:
-            print("错误: Bocha API Key 未设置 (BOCHA_WEB_SEARCH_API_KEY)。")
+            print("Error: Media Engine model name is missing (MEDIA_ENGINE_MODEL_NAME).")
             return False
         return True
 
@@ -65,93 +47,51 @@ class Config:
     def from_file(cls, config_file: str) -> "Config":
         if config_file.endswith(".py"):
             import importlib.util
-
-            spec = importlib.util.spec_from_file_location("config", config_file)
-            config_module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(config_module)
-
-            return cls(
-                llm_api_key=_get_value(config_module, "MEDIA_ENGINE_API_KEY"),
-                llm_base_url=_get_value(config_module, "MEDIA_ENGINE_BASE_URL"),
-                llm_model_name=_get_value(config_module, "MEDIA_ENGINE_MODEL_NAME"),
-                bocha_api_key=_get_value(
-                    config_module,
-                    "BOCHA_WEB_SEARCH_API_KEY",
-                    None,
-                    "BOCHA_API_KEY",
-                ),
-                search_timeout=int(_get_value(config_module, "SEARCH_TIMEOUT", 240)),
-                max_content_length=int(_get_value(config_module, "SEARCH_CONTENT_MAX_LENGTH", 20000)),
-                max_reflections=int(_get_value(config_module, "MAX_REFLECTIONS", 2)),
-                max_paragraphs=int(_get_value(config_module, "MAX_PARAGRAPHS", 5)),
-                output_dir=_get_value(config_module, "OUTPUT_DIR", "reports"),
-                save_intermediate_states=str(
-                    _get_value(config_module, "SAVE_INTERMEDIATE_STATES", "true")
-                ).lower()
-                in ("true", "1", "yes"),
-            )
-
-        config_dict = {}
-        if os.path.exists(config_file):
-            with open(config_file, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith("#") and "=" in line:
-                        key, value = line.split("=", 1)
-                        config_dict[key.strip()] = value.strip()
-
+            spec = importlib.util.spec_from_file_location("bettafish_config", config_file)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            source = module
+        else:
+            source = {}
+            if os.path.exists(config_file):
+                with open(config_file, "r", encoding="utf-8") as stream:
+                    for line in stream:
+                        line=line.strip()
+                        if line and not line.startswith("#") and "=" in line:
+                            key,value=line.split("=",1)
+                            source[key.strip()]=value.strip()
         return cls(
-            llm_api_key=_get_value(config_dict, "MEDIA_ENGINE_API_KEY"),
-            llm_base_url=_get_value(config_dict, "MEDIA_ENGINE_BASE_URL"),
-            llm_model_name=_get_value(config_dict, "MEDIA_ENGINE_MODEL_NAME"),
-            bocha_api_key=_get_value(
-                config_dict,
-                "BOCHA_WEB_SEARCH_API_KEY",
-                None,
-                "BOCHA_API_KEY",
-            ),
-            search_timeout=int(_get_value(config_dict, "SEARCH_TIMEOUT", 240)),
-            max_content_length=int(_get_value(config_dict, "SEARCH_CONTENT_MAX_LENGTH", 20000)),
-            max_reflections=int(_get_value(config_dict, "MAX_REFLECTIONS", 2)),
-            max_paragraphs=int(_get_value(config_dict, "MAX_PARAGRAPHS", 5)),
-            output_dir=_get_value(config_dict, "OUTPUT_DIR", "reports"),
-            save_intermediate_states=str(
-                _get_value(config_dict, "SAVE_INTERMEDIATE_STATES", "true")
-            ).lower()
-            in ("true", "1", "yes"),
+            llm_api_key=_get_value(source,"MEDIA_ENGINE_API_KEY",None,"LITELLM_API_KEY"),
+            llm_base_url=_get_value(source,"MEDIA_ENGINE_BASE_URL",None,"LITELLM_BASE_URL"),
+            llm_model_name=_get_value(source,"MEDIA_ENGINE_MODEL_NAME",None,"BETTAFISH_MODEL"),
+            bocha_api_key=_get_value(source,"BOCHA_WEB_SEARCH_API_KEY",""),
+            search_timeout=int(_get_value(source,"SEARCH_TIMEOUT",240)),
+            max_content_length=int(_get_value(source,"SEARCH_CONTENT_MAX_LENGTH",20000)),
+            max_reflections=int(_get_value(source,"MAX_REFLECTIONS",2)),
+            max_paragraphs=int(_get_value(source,"MAX_PARAGRAPHS",5)),
+            output_dir=_get_value(source,"OUTPUT_DIR","reports"),
+            save_intermediate_states=str(_get_value(source,"SAVE_INTERMEDIATE_STATES","true")).lower() in ("true","1","yes"),
         )
 
-
 def load_config(config_file: Optional[str] = None) -> Config:
-    if config_file:
-        if not os.path.exists(config_file):
-            raise FileNotFoundError(f"配置文件不存在: {config_file}")
-        file_to_load = config_file
-    else:
-        for candidate in ("config.py", "config.env", ".env"):
-            if os.path.exists(candidate):
-                file_to_load = candidate
-                print(f"已找到配置文件: {candidate}")
-                break
-        else:
-            raise FileNotFoundError("未找到配置文件，请创建 config.py。")
-
-    config = Config.from_file(file_to_load)
+    selected=config_file or "config.py"
+    if not os.path.exists(selected):
+        raise FileNotFoundError(f"Configuration file not found: {selected}")
+    config=Config.from_file(selected)
     if not config.validate():
-        raise ValueError("配置校验失败，请检查 config.py 中的相关配置。")
+        raise ValueError("Media Engine configuration validation failed.")
     return config
 
-
 def print_config(config: Config):
-    print("\n=== Media Engine 配置 ===")
-    print(f"LLM 模型: {config.llm_model_name}")
-    print(f"LLM Base URL: {config.llm_base_url or '(默认)'}")
-    print(f"Bocha API Key: {'已配置' if config.bocha_api_key else '未配置'}")
-    print(f"搜索超时: {config.search_timeout} 秒")
-    print(f"最长内容长度: {config.max_content_length}")
-    print(f"最大反思次数: {config.max_reflections}")
-    print(f"最大段落数: {config.max_paragraphs}")
-    print(f"输出目录: {config.output_dir}")
-    print(f"保存中间状态: {config.save_intermediate_states}")
-    print(f"LLM API Key: {'已配置' if config.llm_api_key else '未配置'}")
-    print("========================\n")
+    print("\n=== Media Engine configuration ===")
+    print(f"LLM model: {config.llm_model_name}")
+    print(f"LLM base URL: {config.llm_base_url or '(default)'}")
+    print("Search backend: local SearXNG")
+    print(f"Search timeout: {config.search_timeout} seconds")
+    print(f"Maximum content length: {config.max_content_length}")
+    print(f"Maximum reflections: {config.max_reflections}")
+    print(f"Maximum paragraphs: {config.max_paragraphs}")
+    print(f"Output directory: {config.output_dir}")
+    print(f"Save intermediate states: {config.save_intermediate_states}")
+    print(f"LLM API key: {'configured' if config.llm_api_key else 'missing'}")
+    print("================================\n")
