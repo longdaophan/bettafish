@@ -17,7 +17,7 @@ try:
     from .llm_host import generate_host_speech
     HOST_AVAILABLE = True
 except ImportError:
-    print("ForumEngine: 论坛主持人模块未找到，将以纯监控模式运行")
+    print("ForumEngine: moderator module not found; continuing in log-monitor-only mode.")
     HOST_AVAILABLE = False
 
 class LogMonitor:
@@ -47,7 +47,7 @@ class LogMonitor:
         # 主持人相关状态
         self.agent_speeches_buffer = []  # agent发言缓冲区
         self.host_speech_threshold = 5  # 每5条agent发言触发一次主持人发言
-        self.is_host_generating = False  # 主持人是否正在生成发言
+        self.is_host_generating = False  # 主持人是否generating发言
        
         # 目标节点名称 - 直接匹配字符串
         self.target_nodes = [
@@ -74,9 +74,9 @@ class LogMonitor:
             # 使用write_to_forum_log函数来写入开始标记，确保格式一致
             with open(self.forum_log_file, 'w', encoding='utf-8') as f:
                 pass  # 先创建空文件
-            self.write_to_forum_log(f"=== ForumEngine 监控开始 - {start_time} ===", "SYSTEM")
+            self.write_to_forum_log(f"=== ForumEngine monitoring started - {start_time} ===", "SYSTEM")
                
-            print(f"ForumEngine: forum.log 已清空并初始化")
+            print(f"ForumEngine: forum.log cleared and initialized.")
             
             # 重置JSON捕获状态
             self.capturing_json = {}
@@ -88,7 +88,7 @@ class LogMonitor:
             self.is_host_generating = False
            
         except Exception as e:
-            print(f"ForumEngine: 清空forum.log失败: {e}")
+            print(f"ForumEngine: failed to clear forum.log:  {e}")
    
     def write_to_forum_log(self, content: str, source: str = None):
         """写入内容到forum.log（线程安全）"""
@@ -105,7 +105,7 @@ class LogMonitor:
                         f.write(f"[{timestamp}] {content_one_line}\n")
                     f.flush()
         except Exception as e:
-            print(f"ForumEngine: 写入forum.log失败: {e}")
+            print(f"ForumEngine: failed to write forum.log:  {e}")
    
     def is_target_log_line(self, line: str) -> bool:
         """检查是否是目标日志行（SummaryNode）"""
@@ -117,26 +117,26 @@ class LogMonitor:
     
     def is_valuable_content(self, line: str) -> bool:
         """判断是否是有价值的内容（排除短小的提示信息和错误信息）"""
-        # 如果包含"清理后的输出"，则认为是有价值的
-        if "清理后的输出" in line:
+        # 如果包含"Cleaned output"，则认为是有价值的
+        if "Cleaned output" in line:
             return True
         
         # 排除常见的短小提示信息和错误信息
         exclude_patterns = [
-            "JSON解析失败",
-            "JSON修复失败",
-            "直接使用清理后的文本",
-            "JSON解析成功",
-            "成功生成",
-            "已更新段落",
-            "正在生成",
-            "开始处理",
-            "处理完成",
-            "已读取HOST发言",
-            "读取HOST发言失败",
-            "未找到HOST发言",
-            "调试输出",
-            "信息记录"
+            "JSON parsing failed",
+            "JSON repair failed",
+            "using the cleaned text",
+            "JSON parsed successfully",
+            "generated successfully",
+            "updated section",
+            "generating",
+            "starting processing",
+            "processing completed",
+            "loaded HOST speech",
+            "failed to read HOST speech",
+            "no HOST speech found",
+            "debug output",
+            "information record"
         ]
         
         for pattern in exclude_patterns:
@@ -152,7 +152,7 @@ class LogMonitor:
     
     def is_json_start_line(self, line: str) -> bool:
         """判断是否是JSON开始行"""
-        return "清理后的输出: {" in line
+        return "Cleaned output: {" in line
     
     def is_json_end_line(self, line: str) -> bool:
         """判断是否是JSON结束行"""
@@ -165,7 +165,7 @@ class LogMonitor:
             # 找到JSON开始的位置
             json_start_idx = -1
             for i, line in enumerate(json_lines):
-                if "清理后的输出: {" in line:
+                if "Cleaned output: {" in line:
                     json_start_idx = i
                     break
             
@@ -174,11 +174,11 @@ class LogMonitor:
             
             # 提取JSON部分
             first_line = json_lines[json_start_idx]
-            json_start_pos = first_line.find("清理后的输出: {")
+            json_start_pos = first_line.find("Cleaned output: {")
             if json_start_pos == -1:
                 return None
             
-            json_part = first_line[json_start_pos + len("清理后的输出: "):]
+            json_part = first_line[json_start_pos + len("Cleaned output: "):]
             
             # 如果第一行就包含完整JSON，直接处理
             if json_part.strip().endswith("}") and json_part.count("{") == json_part.count("}"):
@@ -186,7 +186,7 @@ class LogMonitor:
                     json_obj = json.loads(json_part.strip())
                     return self.format_json_content(json_obj)
                 except json.JSONDecodeError:
-                    # 单行JSON解析失败，尝试修复
+                    # 单行JSON parsing failed，尝试修复
                     fixed_json = self.fix_json_string(json_part.strip())
                     if fixed_json:
                         try:
@@ -208,7 +208,7 @@ class LogMonitor:
                 json_obj = json.loads(json_text.strip())
                 return self.format_json_content(json_obj)
             except json.JSONDecodeError:
-                # 多行JSON解析失败，尝试修复
+                # 多行JSON parsing failed，尝试修复
                 fixed_json = self.fix_json_string(json_text.strip())
                 if fixed_json:
                     try:
@@ -238,11 +238,11 @@ class LogMonitor:
                 return content
             
             # 如果没有找到预期的字段，返回整个JSON的字符串表示
-            return f"清理后的输出: {json.dumps(json_obj, ensure_ascii=False, indent=2)}"
+            return f"Cleaned output: {json.dumps(json_obj, ensure_ascii=False, indent=2)}"
             
         except Exception as e:
-            print(f"ForumEngine: 格式化JSON时出错: {e}")
-            return f"清理后的输出: {json.dumps(json_obj, ensure_ascii=False, indent=2)}"
+            print(f"ForumEngine: failed to format JSON:  {e}")
+            return f"Cleaned output: {json.dumps(json_obj, ensure_ascii=False, indent=2)}"
 
     def extract_node_content(self, line: str) -> Optional[str]:
         """提取节点内容，去除时间戳、节点名称等前缀"""
@@ -259,11 +259,11 @@ class LogMonitor:
             while re.match(r'^\[.*?\]\s*', content):
                 content = re.sub(r'^\[.*?\]\s*', '', content)
             
-            # 移除常见前缀（如"首次总结: "、"反思总结: "等）
+            # 移除常见前缀（如"First summary: "、"Reflection summary: "等）
             prefixes_to_remove = [
-                "首次总结: ",
-                "反思总结: ",
-                "清理后的输出: "
+                "First summary: ",
+                "Reflection summary: ",
+                "Cleaned output: "
             ]
             
             for prefix in prefixes_to_remove:
@@ -331,7 +331,7 @@ class LogMonitor:
                     new_lines = [line.strip() for line in new_lines if line.strip()]
                    
         except Exception as e:
-            print(f"ForumEngine: 读取{app_name}日志失败: {e}")
+            print(f"ForumEngine: failed to read the {app_name} log:  {e}")
        
         return new_lines
    
@@ -406,7 +406,7 @@ class LogMonitor:
                 self.is_host_generating = False
                 return
             
-            print("ForumEngine: 正在生成主持人发言...")
+            print("ForumEngine: generating主持人发言...")
             
             # 调用主持人生成发言（传入最近5条）
             host_speech = generate_host_speech(recent_speeches)
@@ -414,18 +414,18 @@ class LogMonitor:
             if host_speech:
                 # 写入主持人发言到forum.log
                 self.write_to_forum_log(host_speech, "HOST")
-                print(f"ForumEngine: 主持人发言已记录")
+                print(f"ForumEngine: moderator message recorded.")
                 
                 # 清空已处理的5条发言
                 self.agent_speeches_buffer = self.agent_speeches_buffer[5:]
             else:
-                print("ForumEngine: 主持人发言生成失败")
+                print("ForumEngine: moderator message generation failed.")
             
             # 重置生成标志
             self.is_host_generating = False
                 
         except Exception as e:
-            print(f"ForumEngine: 触发主持人发言时出错: {e}")
+            print(f"ForumEngine: error while generating moderator message:  {e}")
             self.is_host_generating = False
     
     def _clean_content_tags(self, content: str, app_name: str) -> str:
@@ -453,7 +453,7 @@ class LogMonitor:
    
     def monitor_logs(self):
         """智能监控日志文件"""
-        print("ForumEngine: 论坛创建中...")
+        print("ForumEngine: monitoring session starting...")
        
         # 初始化文件行数和位置 - 记录当前状态作为基线
         for app_name, log_file in self.monitored_logs.items():
@@ -484,7 +484,7 @@ class LogMonitor:
                         if not self.is_searching:
                             for line in new_lines:
                                 if line.strip() and 'FirstSummaryNode' in line:
-                                    print(f"ForumEngine: 在{app_name}中检测到第一次论坛发表内容")
+                                    print(f"ForumEngine: detected the first summary event in {app_name}.")
                                     self.is_searching = True
                                     self.search_inactive_count = 0
                                     # 清空forum.log开始新会话
@@ -537,13 +537,13 @@ class LogMonitor:
                         self.is_host_generating = False
                         # 写入结束标记
                         end_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                        self.write_to_forum_log(f"=== ForumEngine 论坛结束 - {end_time} ===", "SYSTEM")
+                        self.write_to_forum_log(f"=== ForumEngine session ended - {end_time} ===", "SYSTEM")
                         # print("ForumEngine: 已重置基线，等待下次FirstSummaryNode触发")
                     elif not any_growth and not captured_any:
                         # 没有增长也没有捕获内容，增加非活跃计数
                         self.search_inactive_count += 1
                         if self.search_inactive_count >= 900:  # 15分钟无活动才结束
-                            print("ForumEngine: 长时间无活动，结束论坛")
+                            print("ForumEngine: ending the session after an extended idle period.")
                             self.is_searching = False
                             self.search_inactive_count = 0
                             # 重置主持人相关状态
@@ -551,7 +551,7 @@ class LogMonitor:
                             self.is_host_generating = False
                             # 写入结束标记
                             end_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                            self.write_to_forum_log(f"=== ForumEngine 论坛结束 - {end_time} ===", "SYSTEM")
+                            self.write_to_forum_log(f"=== ForumEngine session ended - {end_time} ===", "SYSTEM")
                     else:
                         self.search_inactive_count = 0  # 重置计数器
                
@@ -559,17 +559,17 @@ class LogMonitor:
                 time.sleep(1)
                
             except Exception as e:
-                print(f"ForumEngine: 论坛记录中出错: {e}")
+                print(f"ForumEngine: forum monitoring error:  {e}")
                 import traceback
                 traceback.print_exc()
                 time.sleep(2)
        
-        print("ForumEngine: 停止论坛日志文件")
+        print("ForumEngine: stopping forum log monitoring.")
    
     def start_monitoring(self):
         """开始智能监控"""
         if self.is_monitoring:
-            print("ForumEngine: 论坛已经在运行中")
+            print("ForumEngine: monitoring is already running.")
             return False
        
         try:
@@ -578,18 +578,18 @@ class LogMonitor:
             self.monitor_thread = threading.Thread(target=self.monitor_logs, daemon=True)
             self.monitor_thread.start()
            
-            print("ForumEngine: 论坛已启动")
+            print("ForumEngine: monitoring started.")
             return True
            
         except Exception as e:
-            print(f"ForumEngine: 启动论坛失败: {e}")
+            print(f"ForumEngine: failed to start monitoring:  {e}")
             self.is_monitoring = False
             return False
    
     def stop_monitoring(self):
         """停止监控"""
         if not self.is_monitoring:
-            print("ForumEngine: 论坛未运行")
+            print("ForumEngine: monitoring is not running.")
             return
        
         try:
@@ -600,12 +600,12 @@ class LogMonitor:
            
             # 写入结束标记
             end_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            self.write_to_forum_log(f"=== ForumEngine 论坛结束 - {end_time} ===", "SYSTEM")
+            self.write_to_forum_log(f"=== ForumEngine session ended - {end_time} ===", "SYSTEM")
            
-            print("ForumEngine: 论坛已停止")
+            print("ForumEngine: monitoring stopped.")
            
         except Exception as e:
-            print(f"ForumEngine: 停止论坛失败: {e}")
+            print(f"ForumEngine: failed to stop monitoring:  {e}")
    
     def get_forum_log_content(self) -> List[str]:
         """获取forum.log的内容"""
@@ -617,7 +617,7 @@ class LogMonitor:
                 return [line.rstrip('\n\r') for line in f.readlines()]
                
         except Exception as e:
-            print(f"ForumEngine: 读取forum.log失败: {e}")
+            print(f"ForumEngine: failed to read forum.log:  {e}")
             return []
 
     def fix_json_string(self, json_text: str) -> str:
