@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Opportunity Intelligence | BettaFish</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; color: #17202a; background: #f4f6f8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #111827; color: #fff; padding: 18px max(20px, calc((100vw - 1100px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    header h1 { font-size: 20px; margin: 0; }
+    header a { color: #fff; text-decoration: none; border: 1px solid #718096; border-radius: 8px; padding: 9px 12px; }
+    main { max-width: 1100px; margin: 26px auto; padding: 0 18px 48px; }
+    .panel { background: #fff; border: 1px solid #dce2e8; border-radius: 12px; padding: 20px; box-shadow: 0 3px 14px rgba(0,0,0,.04); }
+    .intro { margin: 0 0 18px; color: #536170; line-height: 1.5; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr 130px; gap: 12px; }
+    label { display: block; font-size: 13px; color: #45515e; font-weight: 700; margin-bottom: 6px; }
+    input, select { width: 100%; padding: 11px 12px; border: 1px solid #c8d1da; border-radius: 8px; font: inherit; background: #fff; }
+    .actions { display: flex; align-items: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
+    button { border: 0; background: #1f2937; color: white; border-radius: 8px; padding: 11px 18px; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #health { color: #64748b; font-size: 13px; }
+    #message { min-height: 22px; margin: 12px 0 0; color: #a33; font-size: 14px; }
+    .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
+    .results-head h2 { margin: 0; font-size: 19px; }
+    #resultCount { color: #64748b; font-size: 13px; }
+    .result-card { background: #fff; border: 1px solid #dce2e8; border-radius: 10px; padding: 17px; margin-bottom: 12px; }
+    .result-top { display: flex; justify-content: space-between; gap: 12px; }
+    .result-title { margin: 0; font-size: 17px; line-height: 1.35; }
+    .result-title a { color: #174ea6; text-decoration: none; }
+    .result-title a:hover { text-decoration: underline; }
+    .score { flex: 0 0 auto; align-self: flex-start; background: #eef2f7; color: #293548; border-radius: 20px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+    .meta { color: #687585; font-size: 12px; margin-top: 7px; }
+    .snippet { color: #344252; line-height: 1.5; margin: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .signals { display: flex; flex-wrap: wrap; gap: 6px; }
+    .signal { background: #f1f5f9; color: #455468; border-radius: 5px; padding: 4px 7px; font-size: 11px; }
+    .empty { color: #64748b; padding: 26px; background: #fff; border: 1px dashed #cbd5e1; border-radius: 10px; text-align: center; }
+    .disclaimer { color: #768393; font-size: 12px; line-height: 1.5; margin-top: 18px; }
+    @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } header { padding: 16px; } main { margin-top: 16px; } .panel { padding: 15px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>BettaFish · Opportunity Intelligence</h1>
+    <a href="/">Back to public-opinion dashboard</a>
+  </header>
+  <main>
+    <section class="panel">
+      <p class="intro">Search public web evidence for relevant job postings or organizations that may need a service. Results are saved locally and ranked with transparent keyword signals.</p>
+      <div class="form-grid">
+        <div>
+          <label for="kind">Discovery mode</label>
+          <select id="kind"><option value="jobs">Find jobs</option><option value="leads">Find potential customers</option></select>
+        </div>
+        <div>
+          <label for="query">Role, skills, product, or service</label>
+          <input id="query" maxlength="300" placeholder="e.g. Data Engineer, Databricks, AI automation" value="Data Engineer Python SQL Databricks">
+        </div>
+        <div>
+          <label for="location">Location</label>
+          <input id="location" maxlength="120" placeholder="e.g. Vietnam / Remote">
+        </div>
+      </div>
+      <div class="actions">
+        <div>
+          <label for="limit">Maximum results</label>
+          <select id="limit"><option>10</option><option selected>20</option><option>30</option><option>50</option></select>
+        </div>
+        <button id="searchButton" type="button">Search opportunities</button>
+        <span id="health">Checking SearXNG…</span>
+      </div>
+      <div id="message" role="status" aria-live="polite"></div>
+      <p class="disclaimer">A relevance score is a heuristic, not a hiring probability or verified buying intent. Review the linked source before acting. This release does not scrape private profiles or automate applications and outreach.</p>
+    </section>
+    <div class="results-head"><h2 id="resultsTitle">Recent results</h2><span id="resultCount"></span></div>
+    <section id="results" aria-live="polite"><div class="empty">Loading saved opportunities…</div></section>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const allowedKinds = new Set(['jobs', 'leads']);
+
+    function makeText(tag, className, value) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      node.textContent = value == null ? '' : String(value);
+      return node;
+    }
+
+    function createResultCard(item) {
+      const card = makeText('article', 'result-card', '');
+      const top = makeText('div', 'result-top', '');
+      const heading = makeText('h3', 'result-title', '');
+      const link = document.createElement('a');
+      try {
+        const parsed = new URL(item.url);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error('Unsafe URL');
+        link.href = parsed.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = item.title || parsed.hostname;
+      } catch (_) {
+        link.textContent = item.title || 'Untitled result';
+      }
+      heading.appendChild(link);
+      top.appendChild(heading);
+      top.appendChild(makeText('span', 'score', 'Score ' + Number(item.score || 0)));
+      card.appendChild(top);
+
+      const domain = (() => { try { return new URL(item.url).hostname; } catch (_) { return ''; } })();
+      const meta = [item.company, item.location, item.source || domain, item.published_at].filter(Boolean).join(' · ');
+      card.appendChild(makeText('div', 'meta', meta));
+      card.appendChild(makeText('p', 'snippet', item.snippet || 'No search snippet was provided by the source.'));
+      if (Array.isArray(item.signals) && item.signals.length) {
+        const signals = makeText('div', 'signals', '');
+        item.signals.slice(0, 10).forEach(signal => signals.appendChild(makeText('span', 'signal', signal)));
+        card.appendChild(signals);
+      }
+      return card;
+    }
+
+    function renderResults(items, title) {
+      byId('resultsTitle').textContent = title;
+      byId('resultCount').textContent = items.length + ' result(s)';
+      const container = byId('results');
+      container.replaceChildren();
+      if (!items.length) {
+        container.appendChild(makeText('div', 'empty', 'No saved results yet. Run a search to discover opportunities.'));
+        return;
+      }
+      items.forEach(item => container.appendChild(createResultCard(item)));
+    }
+
+    async function loadHealth() {
+      const label = byId('health');
+      try {
+        const response = await fetch('/api/opportunities/health');
+        const payload = await response.json();
+        label.textContent = payload.success ? 'SearXNG connected' : (payload.message || 'SearXNG unavailable');
+      } catch (_) {
+        label.textContent = 'SearXNG health check failed';
+      }
+    }
+
+    async function loadRecent() {
+      const kind = byId('kind').value;
+      try {
+        const response = await fetch('/api/opportunities/?kind=' + encodeURIComponent(kind) + '&limit=20');
+        const payload = await response.json();
+        if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not load saved results.');
+        renderResults(payload.results || [], kind === 'jobs' ? 'Recent jobs' : 'Recent potential customers');
+      } catch (error) {
+        byId('results').replaceChildren(makeText('div', 'empty', error.message));
+      }
+    }
+
+    async function runSearch() {
+      const kind = byId('kind').value;
+      const query = byId('query').value.trim();
+      const location = byId('location').value.trim();
+      if (!allowedKinds.has(kind) || !query) {
+        byId('message').textContent = 'Choose a discovery mode and enter a search query.';
+        return;
+      }
+      const button = byId('searchButton');
+      button.disabled = true;
+      button.textContent = 'Searching…';
+      byId('message').textContent = '';
+      try {
+        const response = await fetch('/api/opportunities/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind, query, location, limit: Number(byId('limit').value) })
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.success) throw new Error(payload.error || 'Search failed.');
+        renderResults(payload.results || [], kind === 'jobs' ? 'Job matches' : 'Potential customer signals');
+      } catch (error) {
+        byId('message').textContent = error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Search opportunities';
+      }
+    }
+
+    byId('searchButton').addEventListener('click', runSearch);
+    byId('kind').addEventListener('change', loadRecent);
+    byId('query').addEventListener('keydown', event => { if (event.key === 'Enter') runSearch(); });
+    loadHealth();
+    loadRecent();
+  </script>
+</body>
+</html>
