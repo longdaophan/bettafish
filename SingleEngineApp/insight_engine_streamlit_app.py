@@ -6,6 +6,7 @@ A dedicated interface for the Insight Agent.
 import os
 import sys
 import streamlit as st
+from SingleEngineApp.auto_search import should_start_auto_search
 from datetime import datetime
 import json
 import locale
@@ -58,11 +59,13 @@ def main():
         query_params = st.query_params
         auto_query = query_params.get('query', '')
         auto_search = query_params.get('auto_search', 'false').lower() == 'true'
+        request_id = query_params.get('request_id', '')
     except AttributeError:
         # Fall back for older Streamlit versions.
         query_params = st.experimental_get_query_params()
         auto_query = query_params.get('query', [''])[0]
         auto_search = query_params.get('auto_search', ['false'])[0].lower() == 'true'
+        request_id = query_params.get('request_id', [''])[0]
 
     # ----- Runtime configuration -----
 
@@ -86,14 +89,14 @@ def main():
         label_visibility="hidden"
     )
 
-    # Automatic search handling.
-    start_research = False
+    # Execute once per unique request_id. Streamlit sessions persist
+    # across query-parameter changes, so a permanent boolean guard is unsafe.
     query = auto_query
+    start_research = should_start_auto_search(
+        st.session_state, query, auto_search, request_id
+    )
     
-    if auto_search and auto_query and 'auto_search_executed' not in st.session_state:
-        st.session_state.auto_search_executed = True
-        start_research = True
-    elif auto_query and not auto_search:
+    if auto_query and not auto_search:
         st.warning("Waiting for the search-start signal...")
 
     # Validate configuration.
