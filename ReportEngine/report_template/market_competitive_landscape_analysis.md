@@ -1,0 +1,28 @@
+# Market and Competitive Landscape Analysis
+
+- **1.0 Competitive Landscape Summary**
+  - 1.1 Main conclusions
+  - 1.2 Key data comparisons
+  - 1.3 Recommended strategic priorities
+- **2.0 Share of Voice and Visibility Comparison**
+  - 2.1 Overall share of voice (SOV)
+  - 2.2 Trend comparison
+- **3.0 Key Market Developments During the Reporting Period**
+  - 3.1 Key actions by the organization
+  - 3.2 Key actions by competitors
+- **4.0 Product Reputation and Customer Feedback**
+  - 4.1 Sentiment comparison
+  - 4.2 Strengths and weaknesses
+  - 4.3 Discussion volume for key features and value propositions
+- **5.0 Marketing and Communication Strategy Comparison**
+  - 5.1 Major campaign analysis
+  - 5.2 Comparison of central communication themes
+  - 5.3 KOL and media partnership strategies
+- **6.0 Competitive Opportunities and Threats**
+  - 6.1 Market opportunities
+  - 6.2 Potential threats
+  - 6.3 Differentiation recommendations
+- **7.0 Summary and Action Plan**
+  - 7.1 Competitive landscape summary
+  - 7.2 Lessons and transferable practices
+  - 7.3 Response and counter-positioning options
