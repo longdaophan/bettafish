@@ -1,0 +1,23 @@
+# Periodic Public-Opinion Monitoring Report
+
+- **1.0 Weekly or Monthly Overview**
+  - 1.1 Key metrics dashboard
+  - 1.2 Top three topics during the period
+  - 1.3 Priority alerts
+- **2.0 Key Metric Trends**
+  - 2.1 Visibility trends
+  - 2.2 Sentiment trends
+- **3.0 Timeline of Developments**
+  - 3.1 Daily or weekly highlights
+- **4.0 Trending-Topic Tracking**
+  - 4.1 Details of major events and topics
+  - 4.2 New and emerging topics
+- **5.0 Channel Performance**
+  - 5.1 Core social-media channels
+  - 5.2 Core content platforms
+- **6.0 Negative Coverage and Risk Monitoring**
+  - 6.1 Summary of negative information
+  - 6.2 Potential risk indicators
+- **7.0 Briefing and Areas to Watch**
+  - 7.1 Period summary
+  - 7.2 Priorities for the next period
