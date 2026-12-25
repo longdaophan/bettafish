@@ -82,3 +82,43 @@ def test_initializer_refuses_to_overwrite_existing_database():
     )
     assert result.returncode == 1
     assert "Refusing to initialize database" in result.stdout
+
+
+def test_insight_database_search_tools_against_mysql_schema(capsys):
+    """Run the real Insight database search methods on the initialized schema."""
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    from InsightEngine.tools.search import MediaCrawlerDB
+
+    client = MediaCrawlerDB()
+    try:
+        sentinel = "ci_no_matching_record_7f3b2a"
+        hot = client.search_hot_content(time_period="week", limit=2)
+        global_search = client.search_topic_globally(sentinel, limit_per_table=1)
+        date_search = client.search_topic_by_date(
+            sentinel, "2099-01-01", "2099-01-02", limit_per_table=1
+        )
+        comments = client.get_comments_for_topic(sentinel, limit=5)
+        platform_search = client.search_topic_on_platform(
+            platform="weibo",
+            topic=sentinel,
+            start_date="2099-01-01",
+            end_date="2099-01-02",
+            limit=1,
+        )
+
+        assert hot.tool_name == "search_hot_content"
+        assert global_search.tool_name == "search_topic_globally"
+        assert date_search.tool_name == "search_topic_by_date"
+        assert comments.tool_name == "get_comments_for_topic"
+        assert platform_search.tool_name == "search_topic_on_platform"
+        assert all(
+            result.results_count == 0
+            for result in (hot, global_search, date_search, comments, platform_search)
+        )
+
+        output = capsys.readouterr().out
+        assert "数据库查询时发生错误" not in output
+    finally:
+        client._table_columns_cache.clear()
