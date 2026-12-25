@@ -44,9 +44,9 @@ def main():
     )
 
     st.title("Media Agent")
-    st.markdown("具备强大多模态能力的AI代理")
-    st.markdown("突破传统文本交流限制，广泛的浏览抖音、快手、小红书的视频、图文、直播")
-    st.markdown("使用现代化搜索引擎提供的诸如日历卡、天气卡、股票卡等多模态结构化信息进一步增强能力")
+    st.markdown("An AI agent for multimodal media research")
+    st.markdown("Researches media coverage, videos, images, and livestream-related content across the web.")
+    st.markdown("Uses local SearXNG for web and image discovery.")
 
     # 检查URL参数
     try:
@@ -61,8 +61,8 @@ def main():
         auto_search = query_params.get('auto_search', ['false'])[0].lower() == 'true'
 
     # ----- 配置被硬编码 -----
-    # 强制使用 Gemini
-    model_name = MEDIA_ENGINE_MODEL_NAME or "gemini-2.5-pro"
+    # Use the configured OpenAI-compatible model
+    model_name = MEDIA_ENGINE_MODEL_NAME or "glm-4.5-flash"
     # 默认高级配置
     max_reflections = 2
     max_content_length = 20000
@@ -70,15 +70,15 @@ def main():
     # 简化的研究查询展示区域
     
     # 如果有自动查询，使用它作为默认值，否则显示占位符
-    display_query = auto_query if auto_query else "等待从主页面接收分析内容..."
+    display_query = auto_query if auto_query else "Waiting for a research query from the main application..."
     
     # 只读的查询展示区域
     st.text_area(
-        "当前查询",
+        "Current query",
         value=display_query,
         height=100,
         disabled=True,
-        help="查询内容由主页面的搜索框控制",
+        help="The query is controlled by the main application's search box.",
         label_visibility="hidden"
     )
 
@@ -90,32 +90,27 @@ def main():
         st.session_state.auto_search_executed = True
         start_research = True
     elif auto_query and not auto_search:
-        st.warning("等待搜索启动信号...")
+        st.warning("Waiting for the search-start signal...")
 
     # 验证配置
     if start_research:
         if not query.strip():
-            st.error("请输入研究查询")
+            st.error("Enter a research query.")
             return
 
         # 由于强制使用Gemini，检查相关的API密钥
         if not MEDIA_ENGINE_API_KEY:
-            st.error("请在您的配置文件(config.py)中设置MEDIA_ENGINE_API_KEY")
-            return
-        if not BOCHA_WEB_SEARCH_API_KEY:
-            st.error("请在您的配置文件(config.py)中设置BOCHA_WEB_SEARCH_API_KEY")
+            st.error("Set MEDIA_ENGINE_API_KEY or LITELLM_API_KEY in the repository .env file.")
             return
 
         # 自动使用配置文件中的API密钥
         engine_key = MEDIA_ENGINE_API_KEY
-        bocha_key = BOCHA_WEB_SEARCH_API_KEY
 
         # 创建配置
         config = Config(
             llm_api_key=engine_key,
             llm_base_url=MEDIA_ENGINE_BASE_URL,
             llm_model_name=model_name,
-            bocha_api_key=bocha_key,
             max_reflections=max_reflections,
             max_content_length=max_content_length,
             output_dir="media_engine_streamlit_reports"
