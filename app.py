@@ -321,7 +321,7 @@ def start_streamlit_app(app_name, script_path, port):
             log_file_path.unlink()
         
 
-        start_msg = f"[{datetime.now().strftime('%H:%M:%S')}] 启动 {app_name} 应用..."
+        start_msg = f"[{datetime.now().strftime('%H:%M:%S')}] Starting {app_name} application..."
         write_log_to_file(app_name, start_msg)
         
         cmd = [
@@ -433,7 +433,7 @@ def wait_for_app_startup(app_name, max_wait_time=30):
             return False, "Process has stopped"
         
         if info['process'].poll() is not None:
-            return False, "进程Startup failed"
+            return False, "Process failed to start"
         
         try:
             response = requests.get(f"http://localhost:{info['port']}", timeout=2)
@@ -565,7 +565,7 @@ def start_forum_monitoring_api():
         if success:
             return jsonify({'success': True, 'message': 'ForumEngine forum started'})
         else:
-            return jsonify({'success': False, 'message': 'ForumEngine论坛Startup failed'})
+            return jsonify({'success': False, 'message': 'ForumEngine forum failed to start'})
     except Exception as e:
         return jsonify({'success': False, 'message': f'Failed to start forum: {str(e)}'})
 
@@ -709,12 +709,12 @@ if __name__ == '__main__':
     
 
     if REPORT_ENGINE_AVAILABLE:
-        print("初始化ReportEngine...")
+        print("Initializing Report Engine...")
         if initialize_report_engine():
-            print("ReportEngineinitialized successfully")
-            print("ReportEngine文件基准已建立，开始监控文件变化")
+            print("Report Engine initialized successfully.")
+            print("Report Engine baseline established; monitoring file changes.")
         else:
-            print("ReportEngine初始化失败")
+            print("Report Engine initialization failed.")
     
     print("Starting Flask server...")
     
