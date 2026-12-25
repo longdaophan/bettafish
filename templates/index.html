@@ -1646,6 +1646,8 @@
                 const reportButton = document.querySelector('[data-app="report"]');
                 reportButton.classList.remove('locked');
                 reportButton.title = 'Report Engine status check failed';
+                const generateButton = document.getElementById('generateReportButton');
+                if (generateButton) generateButton.disabled = true;
             });
         }
 
@@ -2058,6 +2060,8 @@
                     
                     autoGenerateTriggered = false;
                     reportTaskId = null;
+                    if (generateButton) generateButton.disabled = false;
+                    checkReportLockStatus();
                 }
             })
             .catch(error => {
@@ -2066,6 +2070,8 @@
                 
                 autoGenerateTriggered = false;
                 reportTaskId = null;
+                if (generateButton) generateButton.disabled = false;
+                checkReportLockStatus();
             });
         }
 
@@ -2107,6 +2113,9 @@
                         
                         autoGenerateTriggered = false;
                         reportTaskId = null;
+                        reportPollingInterval = null;
+                        const generateButton = document.getElementById('generateReportButton');
+                        if (generateButton) generateButton.disabled = false;
                     } else if (data.task.status === 'error') {
                         clearInterval(reportPollingInterval);
                         showMessage('Report generation failed: ' + data.task.error_message, 'error');
@@ -2114,11 +2123,23 @@
                         
                         autoGenerateTriggered = false;
                         reportTaskId = null;
+                        reportPollingInterval = null;
+                        const generateButton = document.getElementById('generateReportButton');
+                        if (generateButton) generateButton.disabled = false;
                     }
                 }
             })
             .catch(error => {
                 console.error('Failed to check report progress:', error);
+                if (/unavailable|not found|失效|不存在/i.test(error.message)) {
+                    if (reportPollingInterval) clearInterval(reportPollingInterval);
+                    reportPollingInterval = null;
+                    reportTaskId = null;
+                    autoGenerateTriggered = false;
+                    const generateButton = document.getElementById('generateReportButton');
+                    if (generateButton) generateButton.disabled = false;
+                    updateTaskProgressStatus(null, 'error', error.message);
+                }
             });
         }
 
