@@ -84,7 +84,7 @@ jobs:
 
           # Comments and docstrings may retain upstream technical notes. Check
           # executable status, error, and return strings for accidental CJK output.
-          runtime_pattern = re.compile(r"print\\s*\\(|log_(?:info|error)\\s*\\(|logger\\.(?:info|error|warning)\\s*\\(|^\\s*(?:raise|return)\\b")
+          runtime_pattern = re.compile(r"print\s*\(|log_(?:info|error)\s*\(|logger\.(?:info|error|warning)\s*\(|^\s*(?:raise|return)\b")
           runtime_paths = [
               "InsightEngine/agent.py",
               "InsightEngine/nodes/summary_node.py",
