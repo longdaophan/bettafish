@@ -32,9 +32,9 @@ def split_sql_statements(sql_text: str) -> List[str]:
         ch = sql_text[i]
         nxt = sql_text[i + 1] if i + 1 < len(sql_text) else ""
         if line_comment:
-            if ch == "\\n":
+            if ord(ch) == 10:
                 line_comment = False
-                current.append("\\n")
+                current.append(chr(10))
             i += 1
             continue
         if block_comment:
@@ -47,7 +47,7 @@ def split_sql_statements(sql_text: str) -> List[str]:
             continue
         if quote:
             current.append(ch)
-            if ch == "\\\\" and quote in ("'", '"') and nxt:
+            if ord(ch) == 92 and quote in ("'", '"') and nxt:
                 current.append(nxt)
                 i += 2
                 continue
@@ -64,8 +64,10 @@ def split_sql_statements(sql_text: str) -> List[str]:
             current.append(ch)
             i += 1
             continue
-        if ch == "#" or (ch == "-" and nxt == "-" and
-                         (i + 2 == len(sql_text) or sql_text[i + 2].isspace())):
+        if ch == "#" or (
+            ch == "-" and nxt == "-"
+            and (i + 2 == len(sql_text) or sql_text[i + 2].isspace())
+        ):
             line_comment = True
             i += 1 if ch == "#" else 2
             continue
@@ -74,20 +76,19 @@ def split_sql_statements(sql_text: str) -> List[str]:
             i += 2
             continue
         if ch == ";":
-            stmt = "".join(current).strip()
-            if stmt:
-                statements.append(stmt)
+            statement = "".join(current).strip()
+            if statement:
+                statements.append(statement)
             current = []
         else:
             current.append(ch)
         i += 1
     if quote or block_comment:
-        raise ValueError("SQL has an unterminated quote or block comment.")
+        raise ValueError("SQL contains an unterminated quote or block comment.")
     trailing = "".join(current).strip()
     if trailing:
         statements.append(trailing)
     return statements
-
 
 def connect_server():
     return pymysql.connect(
