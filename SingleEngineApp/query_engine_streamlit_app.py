@@ -6,7 +6,6 @@ A dedicated interface for the Query Agent.
 import os
 import sys
 import streamlit as st
-from SingleEngineApp.auto_search import should_start_auto_search
 from datetime import datetime
 import json
 import locale
@@ -26,6 +25,8 @@ except locale.Error:
 
 # Add the source directory to the Python path.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+
+from SingleEngineApp.auto_search import should_start_auto_search
 
 from QueryEngine import DeepSearchAgent, Config
 from config import QUERY_ENGINE_API_KEY, QUERY_ENGINE_BASE_URL, QUERY_ENGINE_MODEL_NAME
