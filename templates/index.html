@@ -1623,10 +1623,10 @@
                     
                     
                     const reportPreview = document.getElementById('reportPreview');
-                    const hasReport = reportPreview && reportPreview.querySelector('iframe');
+                    const hasCurrentTaskReport = reportPreview && reportPreview.querySelector('#report-iframe');
                     
                     
-                    if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !reportGenerationStarting && !hasReport) {
+                    if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !reportGenerationStarting && !hasCurrentTaskReport) {
                         autoGenerateTriggered = true;
                         console.log('The lock was released and no report exists; starting report generation.');
                         setTimeout(() => {
@@ -1936,10 +1936,49 @@
             
             
             if (statusData.current_task) {
+                const task = statusData.current_task;
                 const taskArea = document.getElementById('taskProgressArea');
                 if (taskArea) {
-                    taskArea.innerHTML = renderTaskStatus(statusData.current_task);
+                    taskArea.innerHTML = renderTaskStatus(task);
                 }
+
+                reportGenerationStarting = false;
+                if (task.status === 'completed' && task.has_result) {
+                    // Restore the actual HTML preview when the browser page is
+                    // reopened while the Flask process still retains the task.
+                    autoGenerateTriggered = true;
+                    reportTaskId = null;
+                    viewReport(task.task_id);
+                } else if (task.status === 'running' || task.status === 'pending') {
+                    reportTaskId = task.task_id;
+                    autoGenerateTriggered = true;
+                    startProgressPolling(task.task_id);
+                } else if (task.status === 'error') {
+                    autoGenerateTriggered = true;
+                    reportTaskId = null;
+                }
+            } else if (!statusData.engines_ready) {
+                // Tasks are in memory only. Recover the most recently saved
+                // HTML report when Flask restarted and lost current_task.
+                autoGenerateTriggered = true;
+                reportTaskId = null;
+                fetch('/api/report/result/latest')
+                    .then(response => {
+                        if (response.ok) {
+                            viewReport('latest');
+                        } else {
+                            autoGenerateTriggered = false;
+                            checkReportLockStatus();
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Failed to restore the latest saved report:', error);
+                        autoGenerateTriggered = false;
+                        checkReportLockStatus();
+                    });
+            } else {
+                autoGenerateTriggered = false;
+                reportTaskId = null;
             }
         }
 
@@ -2254,7 +2293,7 @@
                 iframe.style.scrollbarWidth = 'none'; // Firefox
                 iframe.style.msOverflowStyle = 'none'; // IE and Edge
                 iframe.scrolling = 'no'; // Disable legacy iframe scrolling.
-                iframe.id = 'report-iframe';
+                iframe.id = taskId === 'latest' ? 'report-iframe-latest' : 'report-iframe';
                 
                 reportPreview.innerHTML = '';
                 reportPreview.appendChild(iframe);
