@@ -366,7 +366,10 @@ Provide an evidence-based overview of the event, the central findings, and its r
 ---
 *Report type: Public hot-topic and event analysis*
 *Generated: {generation_time}*
-"""Save the report to a file."""
+"""
+
+    def _save_report(self, html_content: str):
+        """Save the report to a file."""
 
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         query_safe = "".join(c for c in self.state.metadata.query if c.isalnum() or c in (' ', '-', '_')).rstrip()
