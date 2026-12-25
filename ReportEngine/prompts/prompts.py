@@ -128,3 +128,8 @@ Return the complete HTML document only. Do not include Markdown fences,
 explanations, or any text outside the HTML.
 Respond in English only.
 """
+
+# Backward-compatible names expected by ReportEngine.prompts.__init__ and
+# integrations that imported the original lowercase schema identifiers.
+output_schema_template_selection = OUTPUT_SCHEMA_TEMPLATE_SELECTION
+input_schema_html_generation = INPUT_SCHEMA_HTML_GENERATION
