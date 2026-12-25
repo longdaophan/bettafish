@@ -110,7 +110,7 @@ class DeepSearchAgent:
                 - "search_last_24_hours": Information from the last 24 hours.
                 - "search_last_week": Information from the last week.
             query: Search query.
-            **kwargs: Additional parameters（如max_results）
+            **kwargs: Additional parameters(such as max_results)
             
         Returns:
             BochaResponse object.
