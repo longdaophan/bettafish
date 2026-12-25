@@ -67,7 +67,7 @@ class BaseNode(ABC):
     
     def log_error(self, message: str):
         """记录错误日志"""
-        print(f"[{self.node_name}] 错误: {message}")
+        print(f"[{self.node_name}] Error: {message}")
 
 
 class StateMutationNode(BaseNode):
