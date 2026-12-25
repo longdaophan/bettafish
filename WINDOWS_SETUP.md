@@ -29,7 +29,9 @@ Query and Media agents use local SearXNG. Tavily and Bocha API keys are not requ
 
 ## Database initialization
 
-**Existing installation:** If your `mindspider` database already contains the repaired tables and views, skip this section and do not rerun the initializer or SQL file. The initializer is not a migration tool; it intentionally exits without changes when it finds any existing tables or views.\n\n**Fresh installation only:** Back up any other databases as a precaution, configure a new, empty MindSpider database, then run:
+**Existing installation:** If your `mindspider` database already contains the repaired tables and views, skip this section and do not rerun the initializer or SQL file. The initializer is not a migration tool; it intentionally exits without changes when it finds any existing tables or views.
+
+**Fresh installation only:** Back up any other databases as a precaution, configure a new, empty MindSpider database, then run:
 
 ```bat
 python MindSpider\schema\init_database.py
