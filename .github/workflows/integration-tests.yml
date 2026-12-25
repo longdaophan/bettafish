@@ -1,0 +1,111 @@
+name: Runtime and integration tests
+
+on:
+  push:
+    branches:
+      - work/mysql84-searxng-english
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-runtime-smoke:
+    name: Windows 11 runtime smoke tests
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      LITELLM_API_KEY: ci-placeholder-key
+      LITELLM_BASE_URL: https://litellm.example/v1
+      BETTAFISH_MODEL: ci-test-model
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: ci-mysql-password
+      DB_NAME: bettafish_ci
+      DB_CHARSET: utf8mb4
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run engine, Flask, and report workflow smoke tests
+        run: python -m pytest -q tests/test_runtime_smoke.py
+
+  mysql-redis-integration:
+    name: MySQL 8.4, Redis, and crawler unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-mysql-password
+          MYSQL_DATABASE: bettafish_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-mysql-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+
+    env:
+      LITELLM_API_KEY: ci-placeholder-key
+      LITELLM_BASE_URL: https://litellm.example/v1
+      BETTAFISH_MODEL: ci-test-model
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: ci-mysql-password
+      DB_NAME: bettafish_ci
+      DB_CHARSET: utf8mb4
+      REDIS_DB_HOST: 127.0.0.1
+      REDIS_DB_PORT: "6379"
+      REDIS_DB_NUM: "0"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Initialize a disposable MySQL 8.4 schema
+        run: python MindSpider/schema/init_database.py
+
+      - name: Test MySQL database persistence and safe reinitialization
+        run: python -m pytest -q tests/test_database_integration.py
+
+      - name: Test MediaCrawler local cache, Redis cache, and utilities
+        working-directory: MindSpider/DeepSentimentCrawling/MediaCrawler
+        run: python -m pytest -q test/test_expiring_local_cache.py test/test_redis_cache.py test/test_utils.py
