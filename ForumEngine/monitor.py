@@ -406,7 +406,7 @@ class LogMonitor:
                 self.is_host_generating = False
                 return
             
-            print("ForumEngine: generating主持人发言...")
+            print("ForumEngine: generating moderator message...")
             
             # 调用主持人生成发言（传入最近5条）
             host_speech = generate_host_speech(recent_speeches)
