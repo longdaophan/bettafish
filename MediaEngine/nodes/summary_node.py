@@ -69,7 +69,7 @@ class FirstSummaryNode(StateMutationNode):
         """
         try:
             if not self.validate_input(input_data):
-                raise ValueError("输入数据格式错误")
+                raise ValueError("Invalid input data format.")
             
             # 准备输入数据
             if isinstance(input_data, str):
@@ -163,8 +163,8 @@ class FirstSummaryNode(StateMutationNode):
             return cleaned_output
             
         except Exception as e:
-            self.log_error(f"处理输出失败: {str(e)}")
-            return "段落总结生成失败"
+            self.log_error(f"Could not process the model output: {str(e)}")
+            return "Initial section summary generation failed."
     
     def mutate_state(self, input_data: Any, state: State, paragraph_index: int, **kwargs) -> State:
         """
@@ -188,13 +188,13 @@ class FirstSummaryNode(StateMutationNode):
                 state.paragraphs[paragraph_index].research.latest_summary = summary
                 self.log_info(f"Updated the initial summary for section {paragraph_index}.")
             else:
-                raise ValueError(f"段落索引 {paragraph_index} 超出范围")
+                raise ValueError(f"Section index {paragraph_index} is out of range.")
             
             state.update_timestamp()
             return state
             
         except Exception as e:
-            self.log_error(f"状态更新失败: {str(e)}")
+            self.log_error(f"Could not update the state: {str(e)}")
             raise e
 
 
@@ -237,7 +237,7 @@ class ReflectionSummaryNode(StateMutationNode):
         """
         try:
             if not self.validate_input(input_data):
-                raise ValueError("输入数据格式错误")
+                raise ValueError("Invalid input data format.")
             
             # 准备输入数据
             if isinstance(input_data, str):
@@ -331,7 +331,7 @@ class ReflectionSummaryNode(StateMutationNode):
             return cleaned_output
             
         except Exception as e:
-            self.log_error(f"处理输出失败: {str(e)}")
+            self.log_error(f"Could not process the model output: {str(e)}")
             return "Reflection summary generation failed."
     
     def mutate_state(self, input_data: Any, state: State, paragraph_index: int, **kwargs) -> State:
@@ -357,11 +357,11 @@ class ReflectionSummaryNode(StateMutationNode):
                 state.paragraphs[paragraph_index].research.increment_reflection()
                 self.log_info(f"Updated the reflection summary for section {paragraph_index}.")
             else:
-                raise ValueError(f"段落索引 {paragraph_index} 超出范围")
+                raise ValueError(f"Section index {paragraph_index} is out of range.")
             
             state.update_timestamp()
             return state
             
         except Exception as e:
-            self.log_error(f"状态更新失败: {str(e)}")
+            self.log_error(f"Could not update the state: {str(e)}")
             raise e
