@@ -2191,7 +2191,7 @@
             })
             .catch(error => {
                 console.error('Failed to check report progress:', error);
-                if (/unavailable|not found|失效|不存在/i.test(error.message)) {
+                if (/unavailable|not found|does not exist|expired/i.test(error.message)) {
                     if (reportPollingInterval) clearInterval(reportPollingInterval);
                     reportPollingInterval = null;
                     reportTaskId = null;
