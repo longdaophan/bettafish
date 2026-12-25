@@ -35,7 +35,7 @@ Back up existing databases before schema changes. Run the MindSpider initializer
 python MindSpider\schema\init_database.py
 ```
 
-The initializer refuses to proceed if tables or views already exist unless `--force` is supplied. The schema contains DROP statements; using `--force` can delete existing data. Never use it against a populated database without a verified backup.
+The initializer refuses to proceed if the target database contains any tables or views. It has no force option. The schema contains DROP statements for MindSpider objects, so it is intended only for a newly created, empty database. Do not remove this safety check or run the SQL manually against an existing database.
 
 ## Start
 
