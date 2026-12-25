@@ -176,32 +176,117 @@ def test_searxng_adapters_map_web_and_image_results(monkeypatch):
     assert len(combined.images) == 1
     assert combined.modal_cards == []
 
+def test_full_app_py_orchestrated_startup_and_shutdown(tmp_path):
+    """Run the same app.py orchestration used by Windows users."""
+    import signal
+    import subprocess
+    import sys
+    import time
 
-def test_all_streamlit_processes_start_and_stop():
-    """Launch each real Streamlit entry point and verify its HTTP health endpoint."""
     import requests
-    import app as flask_app
 
-    applications = (
-        ("insight", "SingleEngineApp/insight_engine_streamlit_app.py", 8501),
-        ("media", "SingleEngineApp/media_engine_streamlit_app.py", 8502),
-        ("query", "SingleEngineApp/query_engine_streamlit_app.py", 8503),
+    env = os.environ.copy()
+    env.update(
+        {
+            "LITELLM_API_KEY": "ci-placeholder-key",
+            "LITELLM_BASE_URL": "https://litellm.example/v1",
+            "BETTAFISH_MODEL": "ci-test-model",
+            "DB_HOST": "127.0.0.1",
+            "DB_PORT": "3306",
+            "DB_USER": "root",
+            "DB_PASSWORD": "ci-mysql-password",
+            "DB_NAME": "bettafish_ci",
+            "DB_CHARSET": "utf8mb4",
+            "SEARXNG_BASE_URL": "http://127.0.0.1:8888",
+        }
     )
-    started = []
-    try:
-        for name, script_path, port in applications:
-            success, message = flask_app.start_streamlit_app(name, script_path, port)
-            assert success, message
-            started.append(name)
+    log_path = tmp_path / "app-startup.log"
+    process = None
 
-            ready, startup_message = flask_app.wait_for_app_startup(
-                name, max_wait_time=45
+    with log_path.open("w", encoding="utf-8") as log_stream:
+        process = subprocess.Popen(
+            [sys.executable, str(ROOT / "app.py")],
+            cwd=str(ROOT),
+            env=env,
+            stdout=log_stream,
+            stderr=subprocess.STDOUT,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+        )
+
+        try:
+            deadline = time.monotonic() + 150
+            flask_response = None
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise AssertionError(
+                        "app.py exited before Flask became healthy:\n"
+                        + log_path.read_text(encoding="utf-8", errors="replace")
+                    )
+                try:
+                    flask_response = requests.get(
+                        "http://127.0.0.1:5000/", timeout=2
+                    )
+                    if flask_response.status_code == 200:
+                        break
+                except requests.RequestException:
+                    pass
+                time.sleep(1)
+
+            assert flask_response is not None and flask_response.status_code == 200
+
+            # app.py must bring up all three Streamlit applications before
+            # exposing Flask as ready.
+            for port in (8501, 8502, 8503):
+                response = requests.get(
+                    f"http://127.0.0.1:{port}/", timeout=10
+                )
+                assert response.status_code == 200, f"Streamlit port {port} failed"
+
+            status = requests.get(
+                "http://127.0.0.1:5000/api/status", timeout=10
+            ).json()
+            for name in ("insight", "media", "query"):
+                assert status[name]["status"] == "running", (name, status[name])
+
+            report_status = requests.get(
+                "http://127.0.0.1:5000/api/report/status", timeout=10
+            ).json()
+            assert report_status["success"] is True
+            assert report_status["initialized"] is True
+
+            forum_status = requests.get(
+                "http://127.0.0.1:5000/api/forum/log", timeout=10
             )
-            assert ready, f"{name}: {startup_message}"
+            assert forum_status.status_code == 200
+            assert forum_status.json()["success"] is True
 
-            response = requests.get(f"http://127.0.0.1:{port}/", timeout=10)
-            assert response.status_code == 200
-    finally:
-        for name in reversed(started):
-            stopped, message = flask_app.stop_streamlit_app(name)
-            assert stopped, f"{name}: {message}"
+        finally:
+            if process.poll() is None:
+                # Ask the orchestrator to stop its child servers cleanly first.
+                for name in ("insight", "media", "query"):
+                    try:
+                        requests.get(
+                            f"http://127.0.0.1:5000/api/stop/{name}", timeout=5
+                        )
+                    except requests.RequestException:
+                        pass
+                try:
+                    requests.get("http://127.0.0.1:5000/api/forum/stop", timeout=5)
+                except requests.RequestException:
+                    pass
+
+                try:
+                    process.send_signal(signal.CTRL_BREAK_EVENT)
+                    process.wait(timeout=15)
+                except (OSError, subprocess.TimeoutExpired):
+                    subprocess.run(
+                        ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    try:
+                        process.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=5)
