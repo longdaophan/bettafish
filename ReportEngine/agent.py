@@ -399,7 +399,7 @@ Provide an evidence-based overview of the event, the central findings, and its r
     def save_state(self, filepath: str):
         """Save state to a file."""
         self.state.save_to_file(filepath)
-        self.logger.info(f"State已保存到 {filepath}")
+        self.logger.info(f"State saved to {filepath}")
     
     def check_input_files(self, insight_dir: str, media_dir: str, query_dir: str, forum_log_path: str) -> Dict[str, Any]:
         """
@@ -497,7 +497,7 @@ Provide an evidence-based overview of the event, the central findings, and its r
                     content['forum_logs'] = f.read()
                 self.logger.info(f"Loaded forum log: {len(content['forum_logs'])} characters")
             except Exception as e:
-                self.logger.error(f"Loaded forum log失败: {str(e)}")
+                self.logger.error(f"Failed to load forum log: {str(e)}")
         
         return content
 
