@@ -110,7 +110,7 @@ class DeepSearchAgent:
                 - "search_images_for_news": News image search.
                 - "search_news_by_date": Search news within a date range.
             query: Search query.
-            **kwargs: Additional parameters（如start_date, end_date, max_results）
+            **kwargs: Additional parameters(such as start_date, end_date, and max_results)
             
         Returns:
             TavilyResponse object.
