@@ -83,18 +83,39 @@ def _make_client():
     return app.test_client()
 
 
-def test_prepare_endpoint_resets_report_input_baseline(monkeypatch):
+def test_prepare_endpoint_resets_report_input_baseline_and_clears_previous_task(monkeypatch):
     class DummyReportAgent:
         def reset_file_baseline(self):
             return {"insight": 2, "media": 3, "query": 4}
 
+    previous_task = ReportTask("previous query", "previous-task")
+    previous_task.update_status("completed", 100)
     monkeypatch.setattr(report_interface, "report_agent", DummyReportAgent())
+    monkeypatch.setattr(report_interface, "current_task", previous_task)
+
     response = _make_client().post("/api/report/prepare")
 
     assert response.status_code == 200
     payload = response.get_json()
     assert payload["success"] is True
     assert payload["baseline_counts"] == {"insight": 2, "media": 3, "query": 4}
+    assert report_interface.current_task is None
+
+
+def test_prepare_endpoint_refuses_to_reset_while_report_is_running(monkeypatch):
+    class DummyReportAgent:
+        def reset_file_baseline(self):
+            raise AssertionError("baseline must not reset during an active report")
+
+    active_task = ReportTask("active query", "active-task")
+    active_task.update_status("running", 50)
+    monkeypatch.setattr(report_interface, "report_agent", DummyReportAgent())
+    monkeypatch.setattr(report_interface, "current_task", active_task)
+
+    response = _make_client().post("/api/report/prepare")
+
+    assert response.status_code == 409
+    assert report_interface.current_task is active_task
 
 
 def test_failed_report_task_remains_visible_in_progress_api(monkeypatch):
