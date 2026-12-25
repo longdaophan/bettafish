@@ -9,11 +9,11 @@ load_dotenv(ROOT_DIR / ".env")
 DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
 DB_PORT = int(os.getenv("DB_PORT", "3307"))
 DB_USER = os.getenv("DB_USER", "root")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "YOUR_MYSQL_PASSWORD")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = os.getenv("DB_NAME", "mindspider")
 DB_CHARSET = os.getenv("DB_CHARSET", "utf8mb4")
 
-LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "YOUR_LITELLM_VIRTUAL_KEY")
+LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "")
 LITELLM_BASE_URL = os.getenv("LITELLM_BASE_URL", "https://litellm.toiraovat.com:404/")
 DEFAULT_MODEL = os.getenv("BETTAFISH_MODEL", "glm-4.5-flash")
 
