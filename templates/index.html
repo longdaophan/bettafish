@@ -964,7 +964,7 @@
 
             const button = document.getElementById('searchButton');
             button.disabled = true;
-            button.innerHTML = '<span class="loading"></span> 搜索中...';
+            button.innerHTML = '<span class="loading"></span> Searching...';
 
             // 清除现有报告，重置自动生成标志，为新搜索做准备
             const reportPreview = document.getElementById('reportPreview');
@@ -1087,7 +1087,7 @@
                 document.getElementById('reportContainer').classList.remove('active');
                 
                 // 清空并加载新的控制台输出
-                document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[System] 切换到 ' + appNames[app] + '</div>';
+                document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[System] Switched to ' + appNames[app] + '</div>';
                 
                 // 重置行计数
                 lastLineCount[app] = 0;
@@ -1220,11 +1220,11 @@
                 content.appendChild(iframe);
                 preloadedIframes[app] = iframe;
                 
-                console.log(`预加载 ${app} 应用完成`);
+                console.log(`Preloaded ${app} application`);
             }
             
             iframesInitialized = true;
-            console.log('所有iframe预加载完成，准备进行None缝切换');
+            console.log('All iframes preloaded; ready for seamless switching.');
         }
 
         // 更新嵌入页面
@@ -1305,7 +1305,7 @@
                 // 显示当前应用的iframe
                 if (preloadedIframes[app]) {
                     preloadedIframes[app].style.display = 'block';
-                    console.log(`切换到 ${app} 应用 - None刷新切换`);
+                    console.log(`Switched to ${app} application without a page reload.`);
                 }
             } else {
                 // 隐藏所有iframe
@@ -1415,7 +1415,7 @@
                 statusDiv.textContent = 'Error: Choose a .md or .txt file.';
                 statusDiv.className = 'upload-status error';
                 customTemplate = '';
-                event.target.value = ''; // 清空文件输入
+                event.target.value = ''; // Reset the file input.
                 return;
             }
 
@@ -1471,15 +1471,15 @@
             .then(response => response.json())
             .then(data => {
                 if (data.success && data.log_lines.length > forumLogLineCount) {
-                    console.log(`Forum: 发现新消息，当前行数: ${data.log_lines.length}, 上次处理: ${forumLogLineCount}`);
+                    console.log(`Forum: ${data.log_lines.length} log lines found; previously processed ${forumLogLineCount}.`);
                     
                     // 只处理新增的日志行
                     const newLines = data.log_lines.slice(forumLogLineCount);
                     newLines.forEach((line, index) => {
-                        console.log(`Forum: 处理新行 ${forumLogLineCount + index + 1}: ${line}`);
+                        console.log(`Forum: processing new line ${forumLogLineCount + index + 1}: ${line}`);
                         const parsed = parseForumMessage(line);
                         if (parsed) {
-                            console.log(`Forum: 解析成功，添加消息:`, parsed);
+                            console.log('Forum: parsed and added a message:', parsed);
                             addForumMessage(parsed);
                         }
                     });
@@ -1487,7 +1487,7 @@
                 }
             })
             .catch(error => {
-                console.error('刷新论坛消息失败:', error);
+                console.error('Failed to refresh forum messages:', error);
             });
         }
 
@@ -1515,7 +1515,7 @@
                     
                     // 加载控制台日志
                     const consoleOutput = document.getElementById('consoleOutput');
-                    consoleOutput.innerHTML = '<div class="console-line">[System] Forum Engine 日志输出</div>';
+                    consoleOutput.innerHTML = '<div class="console-line">[System] Forum Engine log output</div>';
                     
                     if (data.log_lines && data.log_lines.length > 0) {
                         data.log_lines.forEach(line => {
@@ -1549,7 +1549,7 @@
                 }
             })
             .catch(error => {
-                console.error('加载论坛日志失败:', error);
+                console.error('Failed to load forum log:', error);
             });
         }
 
@@ -1581,7 +1581,7 @@
                 }
             })
             .catch(error => {
-                console.error('刷新论坛日志失败:', error);
+                console.error('Failed to refresh forum log:', error);
             });
         }
 
@@ -1598,7 +1598,7 @@
                 if (data.success && data.engines_ready) {
                     // 文件Ready，解锁按钮
                     reportButton.classList.remove('locked');
-                    reportButton.title = 'Report Engine - 智能报告生成\n所有引擎都有新文件，可以生成报告';
+                    reportButton.title = 'Report Engine - Generate the final report\nAll agent outputs are ready.';
                     
                     // 检查是否已经有报告在显示
                     const reportPreview = document.getElementById('reportPreview');
@@ -1607,7 +1607,7 @@
                     // 如果当前在report页面且还没有触发自动生成且没有正在进行的任务且没有已显示的报告，则自动生成报告
                     if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !hasReport) {
                         autoGenerateTriggered = true;
-                        console.log('检测到锁消失且None现有报告，自动开始生成报告');
+                        console.log('The lock was released and no report exists; starting report generation.');
                         setTimeout(() => {
                             generateReport();
                         }, 1000); // 延迟1秒开始生成
@@ -1629,11 +1629,11 @@
                 }
             })
             .catch(error => {
-                console.error('检查Report Engine状态失败:', error);
+                console.error('Failed to check Report Engine status:', error);
                 // 出错时默认锁定
                 const reportButton = document.querySelector('[data-app="report"]');
                 reportButton.classList.add('locked');
-                reportButton.title = 'Report Engine状态检查失败';
+                reportButton.title = 'Report Engine status check failed';
             });
         }
 
@@ -1658,7 +1658,7 @@
                 }
             })
             .catch(error => {
-                console.error('刷新Report日志失败:', error);
+                console.error('Failed to refresh Report Engine log:', error);
             });
         }
 
@@ -1669,7 +1669,7 @@
             .then(data => {
                 if (data.success) {
                     const consoleOutput = document.getElementById('consoleOutput');
-                    consoleOutput.innerHTML = '<div class="console-line">[System] Report Engine 日志监控已启动</div>';
+                    consoleOutput.innerHTML = '<div class="console-line">[System] Report Engine log monitoring started</div>';
                     
                     if (data.log_lines && data.log_lines.length > 0) {
                         data.log_lines.forEach(line => {
@@ -1690,7 +1690,7 @@
                 }
             })
             .catch(error => {
-                console.error('加载Report日志失败:', error);
+                console.error('Failed to load Report Engine log:', error);
             });
         }
 
@@ -1749,7 +1749,7 @@
                 };
                 
             } catch (error) {
-                console.error('解析论坛消息失败:', error);
+                console.error('Failed to parse forum message:', error);
                 return null;
             }
         }
@@ -1843,7 +1843,7 @@
                 } else {
                     reportContent.innerHTML = `
                         <div class="report-status error">
-                            <strong>错误:</strong> ${data.error}
+                            <strong>Error:</strong> ${data.error}
                         </div>
                     `;
                 }
@@ -1922,7 +1922,7 @@
                 <div class="task-progress-container">
                     <div class="task-progress-header">
                         <div class="task-progress-title">
-                            ${loadingIndicator}报告生成任务
+                            ${loadingIndicator}Report generation task
                         </div>
                         <div class="task-progress-bar">
                             <div class="task-progress-fill" style="width: ${Math.min(Math.max(task.progress || 0, 0), 100)}%"></div>
@@ -1964,7 +1964,7 @@
 
         // 生成报告
         function generateReport() {
-            const query = document.getElementById('searchInput').value.trim() || '智能舆情分析报告';
+            const query = document.getElementById('searchInput').value.trim() || 'Public-opinion analysis report';
             
             // 重置日志计数器，因为后台会清空日志文件
             reportLogLineCount = 0;
@@ -2088,7 +2088,7 @@
                 taskArea.innerHTML = `
                     <div class="task-progress-container">
                         <div class="task-progress-header">
-                            ${loadingIndicator}任务Status: ${message}
+                            ${loadingIndicator}Task status: ${message}
                         </div>
                     </div>
                 `;
@@ -2109,12 +2109,12 @@
             } else if (status && errorMessage) {
                 const loadingIndicator = status === 'loading' ? '<span class="report-loading-spinner"></span>' : '';
                 const statusBadgeClass = status === 'error' ? 'task-status-error' : 'task-status-running';
-                const statusText = status === 'error' ? '错误' : 'Processing';
+                const statusText = status === 'error' ? 'Error' : 'Processing';
                 
                 taskArea.innerHTML = `
                     <div class="task-progress-container">
                         <div class="task-progress-header">
-                            ${loadingIndicator}任务Status: ${statusText}
+                            ${loadingIndicator}Task status: ${statusText}
                         </div>
                         <div style="margin-top: 10px; font-size: 14px;">
                             ${errorMessage}
@@ -2160,18 +2160,18 @@
                         }
                     }
                 } catch (e) {
-                    console.warn('解析JSON格式报告失败，使用原始内容:', e);
+                    console.warn('Could not parse the report as JSON; using the original content:', e);
                 }
                 
                 // 创建iframe来显示HTML内容
                 const iframe = document.createElement('iframe');
                 iframe.style.width = '100%';
                 iframe.style.border = 'none';
-                iframe.style.minHeight = '800px'; // 增加最小高度
-                iframe.style.overflow = 'hidden'; // 强制不显示滚动条
+                iframe.style.minHeight = '800px'; // Set a minimum height.
+                iframe.style.overflow = 'hidden'; // Hide scrollbars.
                 iframe.style.scrollbarWidth = 'none'; // Firefox
                 iframe.style.msOverflowStyle = 'none'; // IE and Edge
-                iframe.scrolling = 'no'; // 传统方式禁用滚动
+                iframe.scrolling = 'no'; // Disable legacy iframe scrolling.
                 iframe.id = 'report-iframe';
                 
                 reportPreview.innerHTML = '';
@@ -2241,21 +2241,21 @@
                             }
                             
                             // 设置iframe高度为内容高度，最小800px
-                            const finalHeight = Math.max(contentHeight + 100, 800); // 添加100px的缓冲
+                            const finalHeight = Math.max(contentHeight + 100, 800); // Add a 100px buffer.
                             iframe.style.height = finalHeight + 'px';
                             
-                            console.log(`报告iframe高度已调整为: ${finalHeight}px (内容高度: ${contentHeight}px)`);
+                            console.log(`Report iframe height set to ${finalHeight}px (content height: ${contentHeight}px).`);
                             
                             // 确保父容器也能正确显示
                             reportPreview.style.minHeight = finalHeight + 'px';
                             
                         } catch (error) {
-                            console.error('调整iframe高度失败:', error);
+                            console.error('Failed to adjust report iframe height:', error);
                             // 如果调整失败，使用更大的默认高度
                             iframe.style.height = '1200px';
                             reportPreview.style.minHeight = '1200px';
                         }
-                    }, 1000); // 延迟1秒等待内容完全渲染
+                    }, 1000); // Wait one second for the content to finish rendering.
                 };
                 
                 // 备用方案：如果onload没有触发，延迟调整高度
@@ -2263,15 +2263,15 @@
                     if (iframe.style.height === 'auto' || iframe.style.height === '') {
                         iframe.style.height = '1200px';
                         reportPreview.style.minHeight = '1200px';
-                        console.log('使用备用高度设置: 1200px');
+                        console.log('Using fallback iframe height: 1200px.');
                     }
                 }, 3000);
             })
             .catch(error => {
-                console.error('查看报告失败:', error);
+                console.error('Failed to display report:', error);
                 reportPreview.innerHTML = `
                     <div class="report-loading">
-                        报告Load failed: ${error.message}
+                        Report load failed: ${error.message}
                     </div>
                 `;
             });
@@ -2305,7 +2305,7 @@
                 }
             })
             .catch(error => {
-                console.error('检查报告状态失败:', error);
+                console.error('Failed to check report status:', error);
                 showMessage('Status check failed: ' + error.message, 'error');
             });
         }
@@ -2323,7 +2323,7 @@
                 if (statusData.initialized) {
                     statusHTML = `
                         <strong>ReportEngineStatus:</strong> Initialized<br>
-                        <strong>文件检查:</strong> ${statusData.engines_ready ? 'Ready' : 'Files are not ready'}<br>
+                        <strong>File check:</strong> ${statusData.engines_ready ? 'Ready' : 'Files are not ready'}<br>
                         <strong>Files found:</strong> ${statusData.files_found ? statusData.files_found.join(', ') : 'None'}<br>
                         ${statusData.missing_files && statusData.missing_files.length > 0 ? 
                           `<strong>Missing files:</strong> ${statusData.missing_files.join(', ')}` : ''}
