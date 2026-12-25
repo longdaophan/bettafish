@@ -31,7 +31,6 @@ from config import (
     MEDIA_ENGINE_API_KEY,
     MEDIA_ENGINE_BASE_URL,
     MEDIA_ENGINE_MODEL_NAME,
-    BOCHA_WEB_SEARCH_API_KEY,
 )
 
 
@@ -43,7 +42,7 @@ def main():
         layout="wide"
     )
 
-    ("Media Agent")
+    st.title("Media Agent")
     st.markdown("An AI agent for multimodal media research")
     st.markdown("Researches media coverage, videos, images, and livestream-related content across the web.")
     st.markdown("Uses local SearXNG for web and image discovery.")
