@@ -21,39 +21,119 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Compile changed Python entry points
+      - name: Compile Python application modules
         run: |
           python -m compileall -q app.py
           python -m compileall -q QueryEngine MediaEngine InsightEngine ReportEngine ForumEngine
           python -m compileall -q MindSpider/schema MindSpider/BroadTopicExtraction
           python -m compileall -q SingleEngineApp
 
-      - name: Verify English-only core UI and configuration
+      - name: Verify English-only user-facing files
         run: |
           python - <<'PY'
           from pathlib import Path
           import re
+
           paths = [
-              "README.md", "README-EN.md", "WINDOWS_SETUP.md",
-              "templates/index.html", "app.py", "config.py",
+              "README.md",
+              "README-EN.md",
+              "WINDOWS_SETUP.md",
+              "templates/index.html",
+              "app.py",
+              "config.py",
               "MindSpider/config.py",
-              "QueryEngine/agent.py", "MediaEngine/agent.py",
-              "QueryEngine/tools/search.py", "MediaEngine/tools/search.py",
+              "QueryEngine/agent.py",
+              "QueryEngine/prompts/prompts.py",
+              "QueryEngine/tools/search.py",
+              "MediaEngine/agent.py",
+              "MediaEngine/prompts/prompts.py",
+              "MediaEngine/tools/search.py",
+              "InsightEngine/agent.py",
+              "InsightEngine/prompts/prompts.py",
+              "InsightEngine/nodes/summary_node.py",
+              "MediaEngine/nodes/summary_node.py",
+              "QueryEngine/nodes/summary_node.py",
               "SingleEngineApp/query_engine_streamlit_app.py",
               "SingleEngineApp/media_engine_streamlit_app.py",
               "SingleEngineApp/insight_engine_streamlit_app.py",
               "ForumEngine/llm_host.py",
-              "MindSpider/BroadTopicExtraction/topic_extractor.py",
+              "ReportEngine/agent.py",
+              "ReportEngine/prompts/prompts.py",
+              "ReportEngine/nodes/template_selection_node.py",
+              "ReportEngine/nodes/html_generation_node.py",
+              "ReportEngine/report_template/enterprise_brand_reputation_analysis.md",
+              "ReportEngine/report_template/market_competitive_landscape_analysis.md",
+              "ReportEngine/report_template/periodic_public_opinion_monitoring.md",
+              "ReportEngine/report_template/policy_or_industry_development_analysis.md",
+              "ReportEngine/report_template/public_hot_topic_event_analysis.md",
+              "ReportEngine/report_template/crisis_and_incident_reputation_report.md",
+              "MindSpider/BroadTopicExtraction/main.py",
+              "MindSpider/BroadTopicExtraction/get_today_news.py",
               "MindSpider/BroadTopicExtraction/database_manager.py",
+              "MindSpider/schema/db_manager.py",
+              "MindSpider/schema/init_database.py",
+              "MindSpider/schema/mindspider_tables.sql",
           ]
           cjk = re.compile(r"[\u3400-\u9fff]")
           offenders = []
           for name in paths:
               path = Path(name)
-              if path.exists() and cjk.search(path.read_text(encoding="utf-8")):
+              if not path.is_file():
+                  offenders.append(f"{name} (missing)")
+                  continue
+              if cjk.search(path.read_text(encoding="utf-8")):
                   offenders.append(name)
           if offenders:
-              raise SystemExit("CJK text remains in core English files: " + ", ".join(offenders))
+              raise SystemExit("CJK text remains in English user-facing files: " + ", ".join(offenders))
+
+          index_html = Path("templates/index.html").read_text(encoding="utf-8")
+          if '<html lang="en">' not in index_html:
+              raise SystemExit("Main page must declare English as its document language.")
+
+          for name in (
+              "InsightEngine/nodes/summary_node.py",
+              "MediaEngine/nodes/summary_node.py",
+              "QueryEngine/nodes/summary_node.py",
+          ):
+              source = Path(name).read_text(encoding="utf-8")
+              if 'Cleaned output: ' not in source:
+                  raise SystemExit(f"Missing English forum-capture marker in {name}.")
+
+          monitor = Path("ForumEngine/monitor.py").read_text(encoding="utf-8")
+          if 'Cleaned output: {' not in monitor:
+              raise SystemExit("Forum monitor does not recognize the English summary marker.")
+          PY
+
+      - name: Verify SearXNG adapter contracts
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          query = Path("QueryEngine/tools/search.py").read_text(encoding="utf-8")
+          media = Path("MediaEngine/tools/search.py").read_text(encoding="utf-8")
+          required_query = (
+              "class TavilyNewsAgency",
+              "def basic_search_news(",
+              "def deep_search_news(",
+              "def search_news_last_24_hours(",
+              "def search_news_last_week(",
+              "def search_images_for_news(",
+              "def search_news_by_date(",
+          )
+          required_media = (
+              "class BochaMultimodalSearch",
+              "def comprehensive_search(",
+              "def web_search_only(",
+              "def search_for_structured_data(",
+              "def search_last_24_hours(",
+              "def search_last_week(",
+          )
+          for item in required_query:
+              if item not in query:
+                  raise SystemExit(f"Query SearXNG adapter is missing: {item}")
+          for item in required_media:
+              if item not in media:
+                  raise SystemExit(f"Media SearXNG adapter is missing: {item}")
           PY
 
       - name: Ensure local secrets are not tracked
