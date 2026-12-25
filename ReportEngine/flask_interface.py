@@ -178,7 +178,7 @@ def prepare_report():
         if current_task and current_task.status == "running":
             return jsonify({
                 'success': False,
-                'error': '请先等待当前报告生成任务完成，再开始新的搜索'
+                'error': 'Wait for the current report to finish before starting a new search.'
             }), 409
 
         try:
@@ -276,7 +276,7 @@ def get_progress(task_id: str):
         if task is None:
             return jsonify({
                 'success': False,
-                'error': '报告任务不存在或已失效'
+                'error': 'Report task does not exist or has expired.'
             }), 404
 
         return jsonify({
@@ -304,7 +304,7 @@ def get_result(task_id: str):
             if not os.path.isdir(output_dir):
                 return jsonify({
                     'success': False,
-                    'error': '尚无已保存的报告'
+                    'error': 'No saved report is available yet.'
                 }), 404
 
             report_files = [
@@ -316,7 +316,7 @@ def get_result(task_id: str):
             if not report_files:
                 return jsonify({
                     'success': False,
-                    'error': '尚无已保存的报告'
+                    'error': 'No saved report is available yet.'
                 }), 404
 
             latest_path = max(report_files, key=os.path.getmtime)
@@ -331,13 +331,13 @@ def get_result(task_id: str):
         if not current_task or current_task.task_id != task_id:
             return jsonify({
                 'success': False,
-                'error': '任务不存在'
+                'error': 'Report task does not exist.'
             }), 404
         
         if current_task.status != "completed":
             return jsonify({
                 'success': False,
-                'error': '报告尚未完成',
+                'error': 'Report generation has not completed yet.',
                 'task': current_task.to_dict()
             }), 400
         
@@ -360,13 +360,13 @@ def get_result_json(task_id: str):
         if not current_task or current_task.task_id != task_id:
             return jsonify({
                 'success': False,
-                'error': '任务不存在'
+                'error': 'Report task does not exist.'
             }), 404
         
         if current_task.status != "completed":
             return jsonify({
                 'success': False,
-                'error': '报告尚未完成',
+                'error': 'Report generation has not completed yet.',
                 'task': current_task.to_dict()
             }), 400
         
@@ -402,7 +402,7 @@ def cancel_task(task_id: str):
             else:
                 return jsonify({
                     'success': False,
-                    'error': '任务不存在或无法取消'
+                    'error': 'Report task does not exist.或无法取消'
                 }), 404
                 
     except Exception as e:
