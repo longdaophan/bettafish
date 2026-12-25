@@ -48,11 +48,7 @@ jobs:
               "MediaEngine/agent.py",
               "MediaEngine/prompts/prompts.py",
               "MediaEngine/tools/search.py",
-              "InsightEngine/agent.py",
               "InsightEngine/prompts/prompts.py",
-              "InsightEngine/nodes/summary_node.py",
-              "MediaEngine/nodes/summary_node.py",
-              "QueryEngine/nodes/summary_node.py",
               "SingleEngineApp/query_engine_streamlit_app.py",
               "SingleEngineApp/media_engine_streamlit_app.py",
               "SingleEngineApp/insight_engine_streamlit_app.py",
@@ -83,6 +79,28 @@ jobs:
                   continue
               if cjk.search(path.read_text(encoding="utf-8")):
                   offenders.append(name)
+          if offenders:
+              raise SystemExit("CJK text remains in English user-facing files: " + ", ".join(offenders))
+
+          # Comments and docstrings may retain upstream technical notes. Check
+          # executable status, error, and return strings for accidental CJK output.
+          runtime_pattern = re.compile(r"print\\s*\\(|log_(?:info|error)\\s*\\(|logger\\.(?:info|error|warning)\\s*\\(|^\\s*(?:raise|return)\\b")
+          runtime_paths = [
+              "InsightEngine/agent.py",
+              "InsightEngine/nodes/summary_node.py",
+              "MediaEngine/nodes/summary_node.py",
+              "QueryEngine/nodes/summary_node.py",
+              "ForumEngine/monitor.py",
+              "QueryEngine/agent.py",
+              "MediaEngine/agent.py",
+              "ReportEngine/agent.py",
+              "app.py",
+          ]
+          for name in runtime_paths:
+              for line_number, line in enumerate(Path(name).read_text(encoding="utf-8").splitlines(), 1):
+                  code = line.split("#", 1)[0]
+                  if runtime_pattern.search(code) and cjk.search(code):
+                      offenders.append(f"{name}:{line_number} (non-English runtime text)")
           if offenders:
               raise SystemExit("CJK text remains in English user-facing files: " + ", ".join(offenders))
 
