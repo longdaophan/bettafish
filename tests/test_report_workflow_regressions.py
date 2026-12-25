@@ -163,7 +163,7 @@ def test_missing_report_task_is_not_reported_as_completed(monkeypatch):
 
     assert response.status_code == 404
     assert response.get_json()["success"] is False
-    assert "不存在" in response.get_json()["error"]
+    assert "does not exist" in response.get_json()["error"]
 
 def test_template_selection_falls_back_to_real_available_template(tmp_path):
     from ReportEngine.nodes.template_selection_node import TemplateSelectionNode
