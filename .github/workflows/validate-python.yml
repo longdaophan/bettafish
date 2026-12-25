@@ -122,6 +122,28 @@ jobs:
               raise SystemExit("Forum monitor does not recognize the English summary marker.")
           PY
 
+      - name: Verify Report Engine prompt compatibility
+        run: |
+          python - <<'PY'
+          import importlib.util
+          from pathlib import Path
+
+          source = Path("ReportEngine/prompts/prompts.py")
+          spec = importlib.util.spec_from_file_location("report_prompts_ci_test", source)
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+
+          assert module.output_schema_template_selection is module.OUTPUT_SCHEMA_TEMPLATE_SELECTION
+          assert module.input_schema_html_generation is module.INPUT_SCHEMA_HTML_GENERATION
+
+          package_init = Path("ReportEngine/prompts/__init__.py").read_text(encoding="utf-8")
+          for required_name in (
+              "output_schema_template_selection",
+              "input_schema_html_generation",
+          ):
+              assert required_name in package_init, required_name
+          PY
+
       - name: Verify shared LiteLLM fallback and optional keyword optimizer
         env:
           LITELLM_API_KEY: ci-shared-key
