@@ -57,8 +57,9 @@ class LLMClient:
 
     @with_retry(LLM_RETRY_CONFIG)
     def invoke(self, system_prompt: str, user_prompt: str, **kwargs) -> str:
+        english_system_prompt = (system_prompt or "").strip() + "\n\nLANGUAGE REQUIREMENT: Respond in English only. Write all explanations, summaries, headings, labels, and report content in clear English. Preserve names, URLs, and verbatim source quotations only when necessary."
         messages = [
-            {"role": "system", "content": system_prompt},
+            {"role": "system", "content": english_system_prompt},
             {"role": "user", "content": user_prompt},
         ]
 
