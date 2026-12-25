@@ -135,11 +135,9 @@ def run_report_generation(task: ReportTask, query: str, custom_template: str = "
         task.update_status("completed", 100)
         
     except Exception as e:
+        # Keep failed tasks available to /status, /progress, and the UI so the
+        # original exception is visible instead of masquerading as completion.
         task.update_status("error", 0, str(e))
-        # 只在出错时清理任务
-        with task_lock:
-            if current_task and current_task.task_id == task.task_id:
-                current_task = None
 
 
 @report_bp.route('/status', methods=['GET'])
@@ -160,6 +158,28 @@ def get_status():
         return jsonify({
             'success': False,
             'error': str(e)
+        }), 500
+
+
+@report_bp.route('/prepare', methods=['POST'])
+def prepare_report():
+    """Reset file-count baselines before the next three-agent research run."""
+    if not report_agent:
+        return jsonify({
+            'success': False,
+            'error': 'Report Engine未初始化'
+        }), 500
+
+    try:
+        baseline = report_agent.reset_file_baseline()
+        return jsonify({
+            'success': True,
+            'baseline_counts': baseline
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': f'无法重置报告输入基准: {str(e)}'
         }), 500
 
 
@@ -239,23 +259,18 @@ def generate_report():
 def get_progress(task_id: str):
     """获取报告生成进度"""
     try:
-        if not current_task or current_task.task_id != task_id:
-            # 如果任务不存在，可能是已经完成并被清理了
-            # 返回一个默认的完成状态而不是404
+        with task_lock:
+            task = current_task if current_task and current_task.task_id == task_id else None
+
+        if task is None:
             return jsonify({
-                'success': True,
-                'task': {
-                    'task_id': task_id,
-                    'status': 'completed',
-                    'progress': 100,
-                    'error_message': '',
-                    'has_result': True
-                }
-            })
-        
+                'success': False,
+                'error': '报告任务不存在或已失效'
+            }), 404
+
         return jsonify({
             'success': True,
-            'task': current_task.to_dict()
+            'task': task.to_dict()
         })
         
     except Exception as e:
