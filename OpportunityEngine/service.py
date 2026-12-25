@@ -60,7 +60,7 @@ def score_result(kind: str, query: str, title: str, snippet: str, url: str) -> t
 
     if kind == "jobs":
         signals = [signal for signal in JOB_SIGNALS if signal in text]
-        score = 24 + min(len(signals), 5) * 9 + min(len(matched_terms), 5) * 5
+        score = 30 + min(len(signals), 5) * 12 + min(len(matched_terms), 5) * 6
         if any(domain in host for domain in ("lever.co", "greenhouse.io", "workday.com", "smartrecruiters.com")):
             signals.append("recognized applicant-tracking domain")
             score += 8
