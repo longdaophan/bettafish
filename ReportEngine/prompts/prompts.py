@@ -5,7 +5,7 @@ import json
 OUTPUT_SCHEMA_TEMPLATE_SELECTION = {
     "type": "object",
     "properties": {
-        "template_name": {"type": "string", "description": "Exact selected template filename."},
+        "template_name": {"type": "string", "description": "Exact selected template identifier without the .md extension."},
         "selection_reason": {"type": "string", "description": "Brief explanation for the selection."},
     },
     "required": ["template_name", "selection_reason"],
