@@ -291,6 +291,39 @@ def get_progress(task_id: str):
 def get_result(task_id: str):
     """获取报告生成结果"""
     try:
+        # The task object is in memory, while generated HTML is also persisted
+        # under the configured output directory. Let the UI restore the newest
+        # saved report after a browser refresh or Flask restart.
+        if task_id == "latest":
+            config = report_agent.config if report_agent else load_config()
+            output_dir = config.output_dir
+            if not os.path.isdir(output_dir):
+                return jsonify({
+                    'success': False,
+                    'error': '尚无已保存的报告'
+                }), 404
+
+            report_files = [
+                os.path.join(output_dir, filename)
+                for filename in os.listdir(output_dir)
+                if filename.startswith("final_report_") and filename.endswith(".html")
+                and os.path.isfile(os.path.join(output_dir, filename))
+            ]
+            if not report_files:
+                return jsonify({
+                    'success': False,
+                    'error': '尚无已保存的报告'
+                }), 404
+
+            latest_path = max(report_files, key=os.path.getmtime)
+            with open(latest_path, "r", encoding="utf-8") as stream:
+                latest_html = stream.read()
+            return Response(
+                latest_html,
+                mimetype="text/html",
+                headers={"X-Report-Filename": os.path.basename(latest_path)}
+            )
+
         if not current_task or current_task.task_id != task_id:
             return jsonify({
                 'success': False,
