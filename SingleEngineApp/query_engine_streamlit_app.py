@@ -38,7 +38,7 @@ def main():
         layout="wide"
     )
 
-    st.title("Query Agent")
+    ("Query Agent")
     st.markdown("An AI agent for comprehensive web research")
     st.markdown("Researches official sources and news from domestic and international publishers.")
 
@@ -122,14 +122,14 @@ def execute_research(query: str, config: Config):
         status_text = st.empty()
 
         # 初始化Agent
-        status_text.text("正在初始化Agent...")
+        status_text.text("Initializing agent...")
         agent = DeepSearchAgent(config)
         st.session_state.agent = agent
 
         progress_bar.progress(10)
 
         # 生成报告结构
-        status_text.text("正在生成报告结构...")
+        status_text.text("Generating report outline...")
         agent._generate_report_structure(query)
         progress_bar.progress(20)
 
@@ -151,40 +151,40 @@ def execute_research(query: str, config: Config):
             progress_bar.progress(int(progress_value))
 
         # 生成最终报告
-        status_text.text("正在生成最终报告...")
+        status_text.text("Generating final report...")
         final_report = agent._generate_final_report()
         progress_bar.progress(90)
 
         # 保存报告
-        status_text.text("正在保存报告...")
+        status_text.text("Saving report...")
         agent._save_report(final_report)
         progress_bar.progress(100)
 
-        status_text.text("研究完成！")
+        status_text.text("Research completed!")
 
         # 显示结果
         display_results(agent, final_report)
 
     except Exception as e:
-        st.error(f"研究过程中发生错误: {str(e)}")
+        st.error(f"Research failed: {str(e)}")
 
 
 def display_results(agent: DeepSearchAgent, final_report: str):
     """显示研究结果"""
-    st.header("研究结果")
+    st.header("Research results")
 
     # 结果标签页（已移除下载选项）
-    tab1, tab2 = st.tabs(["研究小结", "引用信息"])
+    tab1, tab2 = st.tabs(["Research summary", "Sources"])
 
     with tab1:
         st.markdown(final_report)
 
     with tab2:
         # 段落详情
-        st.subheader("段落详情")
+        st.subheader("Section details")
         for i, paragraph in enumerate(agent.state.paragraphs):
             with st.expander(f"段落 {i + 1}: {paragraph.title}"):
-                st.write("**预期内容:**", paragraph.content)
+                st.write("**Expected content:**", paragraph.content)
                 st.write("**最终内容:**", paragraph.research.latest_summary[:300] + "..."
                 if len(paragraph.research.latest_summary) > 300
                 else paragraph.research.latest_summary)
