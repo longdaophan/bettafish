@@ -27,7 +27,7 @@ try:
     FORUM_READER_AVAILABLE = True
 except ImportError:
     FORUM_READER_AVAILABLE = False
-    print("警告: 无法导入forum_reader模块，将跳过HOST发言读取功能")
+    print("Warning: forum_reader is unavailable; HOST speech will be skipped.")
 
 
 class FirstSummaryNode(StateMutationNode):
@@ -84,9 +84,9 @@ class FirstSummaryNode(StateMutationNode):
                     if host_speech:
                         # 将HOST发言添加到输入数据中
                         data['host_speech'] = host_speech
-                        self.log_info(f"已读取HOST发言，长度: {len(host_speech)}字符")
+                        self.log_info(f"Loaded HOST speech ({len(host_speech)} characters).")
                 except Exception as e:
-                    self.log_info(f"读取HOST发言失败: {str(e)}")
+                    self.log_info(f"Could not read HOST speech: {str(e)}")
             
             # 转换为JSON字符串
             message = json.dumps(data, ensure_ascii=False)
@@ -96,7 +96,7 @@ class FirstSummaryNode(StateMutationNode):
                 formatted_host = format_host_speech_for_prompt(data['host_speech'])
                 message = formatted_host + "\n" + message
             
-            self.log_info("正在生成首次段落总结")
+            self.log_info("Generating the initial section summary.")
             
             # 调用LLM生成总结
             response = self.llm_client.invoke(
@@ -107,11 +107,11 @@ class FirstSummaryNode(StateMutationNode):
             # 处理响应
             processed_response = self.process_output(response)
             
-            self.log_info("成功生成首次段落总结")
+            self.log_info("Initial section summary generated.")
             return processed_response
             
         except Exception as e:
-            self.log_error(f"生成首次总结失败: {str(e)}")
+            self.log_error(f"Initial summary generation failed: {str(e)}")
             raise e
     
     def process_output(self, output: str) -> str:
@@ -130,26 +130,26 @@ class FirstSummaryNode(StateMutationNode):
             cleaned_output = clean_json_tags(cleaned_output)
             
             # 记录清理后的输出用于调试
-            self.log_info(f"清理后的输出: {cleaned_output}")
+            self.log_info(f"Cleaned output: {cleaned_output}")
             
             # 解析JSON
             try:
                 result = json.loads(cleaned_output)
-                self.log_info("JSON解析成功")
+                self.log_info("JSON parsed successfully.")
             except JSONDecodeError as e:
-                self.log_info(f"JSON解析失败: {str(e)}")
+                self.log_info(f"JSON parsing failed: {str(e)}")
                 # 尝试修复JSON
                 fixed_json = fix_incomplete_json(cleaned_output)
                 if fixed_json:
                     try:
                         result = json.loads(fixed_json)
-                        self.log_info("JSON修复成功")
+                        self.log_info("JSON repaired successfully.")
                     except JSONDecodeError:
-                        self.log_info("JSON修复失败，直接使用清理后的文本")
+                        self.log_info("JSON repair failed; using the cleaned text.")
                         # 如果不是JSON格式，直接返回清理后的文本
                         return cleaned_output
                 else:
-                    self.log_info("无法修复JSON，直接使用清理后的文本")
+                    self.log_info("Could not repair JSON; using the cleaned text.")
                     # 如果不是JSON格式，直接返回清理后的文本
                     return cleaned_output
             
@@ -186,7 +186,7 @@ class FirstSummaryNode(StateMutationNode):
             # 更新状态
             if 0 <= paragraph_index < len(state.paragraphs):
                 state.paragraphs[paragraph_index].research.latest_summary = summary
-                self.log_info(f"已更新段落 {paragraph_index} 的首次总结")
+                self.log_info(f"Updated the initial summary for section {paragraph_index}.")
             else:
                 raise ValueError(f"段落索引 {paragraph_index} 超出范围")
             
@@ -252,9 +252,9 @@ class ReflectionSummaryNode(StateMutationNode):
                     if host_speech:
                         # 将HOST发言添加到输入数据中
                         data['host_speech'] = host_speech
-                        self.log_info(f"已读取HOST发言，长度: {len(host_speech)}字符")
+                        self.log_info(f"Loaded HOST speech ({len(host_speech)} characters).")
                 except Exception as e:
-                    self.log_info(f"读取HOST发言失败: {str(e)}")
+                    self.log_info(f"Could not read HOST speech: {str(e)}")
             
             # 转换为JSON字符串
             message = json.dumps(data, ensure_ascii=False)
@@ -264,7 +264,7 @@ class ReflectionSummaryNode(StateMutationNode):
                 formatted_host = format_host_speech_for_prompt(data['host_speech'])
                 message = formatted_host + "\n" + message
             
-            self.log_info("正在生成反思总结")
+            self.log_info("Generating the reflection summary.")
             
             # 调用LLM生成总结
             response = self.llm_client.invoke(
@@ -275,11 +275,11 @@ class ReflectionSummaryNode(StateMutationNode):
             # 处理响应
             processed_response = self.process_output(response)
             
-            self.log_info("成功生成反思总结")
+            self.log_info("Reflection summary generated.")
             return processed_response
             
         except Exception as e:
-            self.log_error(f"生成反思总结失败: {str(e)}")
+            self.log_error(f"Reflection summary generation failed: {str(e)}")
             raise e
     
     def process_output(self, output: str) -> str:
@@ -298,26 +298,26 @@ class ReflectionSummaryNode(StateMutationNode):
             cleaned_output = clean_json_tags(cleaned_output)
             
             # 记录清理后的输出用于调试
-            self.log_info(f"清理后的输出: {cleaned_output}")
+            self.log_info(f"Cleaned output: {cleaned_output}")
             
             # 解析JSON
             try:
                 result = json.loads(cleaned_output)
-                self.log_info("JSON解析成功")
+                self.log_info("JSON parsed successfully.")
             except JSONDecodeError as e:
-                self.log_info(f"JSON解析失败: {str(e)}")
+                self.log_info(f"JSON parsing failed: {str(e)}")
                 # 尝试修复JSON
                 fixed_json = fix_incomplete_json(cleaned_output)
                 if fixed_json:
                     try:
                         result = json.loads(fixed_json)
-                        self.log_info("JSON修复成功")
+                        self.log_info("JSON repaired successfully.")
                     except JSONDecodeError:
-                        self.log_info("JSON修复失败，直接使用清理后的文本")
+                        self.log_info("JSON repair failed; using the cleaned text.")
                         # 如果不是JSON格式，直接返回清理后的文本
                         return cleaned_output
                 else:
-                    self.log_info("无法修复JSON，直接使用清理后的文本")
+                    self.log_info("Could not repair JSON; using the cleaned text.")
                     # 如果不是JSON格式，直接返回清理后的文本
                     return cleaned_output
             
@@ -332,7 +332,7 @@ class ReflectionSummaryNode(StateMutationNode):
             
         except Exception as e:
             self.log_error(f"处理输出失败: {str(e)}")
-            return "反思总结生成失败"
+            return "Reflection summary generation failed."
     
     def mutate_state(self, input_data: Any, state: State, paragraph_index: int, **kwargs) -> State:
         """
@@ -355,7 +355,7 @@ class ReflectionSummaryNode(StateMutationNode):
             if 0 <= paragraph_index < len(state.paragraphs):
                 state.paragraphs[paragraph_index].research.latest_summary = updated_summary
                 state.paragraphs[paragraph_index].research.increment_reflection()
-                self.log_info(f"已更新段落 {paragraph_index} 的反思总结")
+                self.log_info(f"Updated the reflection summary for section {paragraph_index}.")
             else:
                 raise ValueError(f"段落索引 {paragraph_index} 超出范围")
             
