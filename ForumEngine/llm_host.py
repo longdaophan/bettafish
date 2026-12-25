@@ -1,6 +1,6 @@
 """
-论坛主持人模块
-使用硅基流动的Qwen3模型作为论坛主持人，引导多个agent进行讨论
+Forum Host module
+Uses the configured OpenAI-compatible model to moderate discussion among the agents.
 """
 
 from openai import OpenAI
@@ -10,11 +10,11 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 import re
 
-# 添加项目根目录到Python路径以导入config
+# Add the repository root to the Python path for configuration imports.
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import FORUM_HOST_API_KEY, FORUM_HOST_BASE_URL, FORUM_HOST_MODEL_NAME
 
-# 添加utils目录到Python路径
+# Add the utility directory to the Python path.
 current_dir = os.path.dirname(os.path.abspath(__file__))
 root_dir = os.path.dirname(current_dir)
 utils_dir = os.path.join(root_dir, 'utils')
@@ -26,17 +26,17 @@ from retry_helper import with_graceful_retry, SEARCH_API_RETRY_CONFIG
 
 class ForumHost:
     """
-    论坛主持人类
-    使用Qwen3-235B模型作为智能主持人
+    Forum moderator class.
+    Uses the configured language model as the intelligent moderator.
     """
     
     def __init__(self, api_key: str = None, base_url: Optional[str] = None, model_name: Optional[str] = None):
         """
-        初始化论坛主持人
+        Initialize the forum moderator.
         
         Args:
-            api_key: 硅基流动API密钥，如果不提供则从配置文件读取
-            base_url: 接口基础地址，默认使用配置文件提供的SiliconFlow地址
+            api_key: Optional API key; defaults to the shared configuration.
+            base_url: Optional API base URL; defaults to the shared configuration.
         """
         self.api_key = api_key or FORUM_HOST_API_KEY
 
@@ -56,32 +56,32 @@ class ForumHost:
     
     def generate_host_speech(self, forum_logs: List[str]) -> Optional[str]:
         """
-        生成主持人发言
+        Generate a moderator message.
         
         Args:
-            forum_logs: 论坛日志内容列表
+            forum_logs: List of forum log lines.
             
         Returns:
-            主持人发言内容，如果生成失败返回None
+            Moderator message, or None if generation fails.
         """
         try:
-            # 解析论坛日志，提取有效内容
+            # Parse the forum logs and extract valid content.
             parsed_content = self._parse_forum_logs(forum_logs)
             
             if not parsed_content['agent_speeches']:
                 print("ForumHost: No valid agent messages were found")
                 return None
             
-            # 构建prompt
+            # Build the prompts.
             system_prompt = self._build_system_prompt()
             user_prompt = self._build_user_prompt(parsed_content)
             
-            # 调用API生成发言
+            # Call the API to generate a moderator message.
             response = self._call_qwen_api(system_prompt, user_prompt)
             
             if response["success"]:
                 speech = response["content"]
-                # 清理和格式化发言
+                # Clean and format the moderator message.
                 speech = self._format_host_speech(speech)
                 return speech
             else:
@@ -94,10 +94,10 @@ class ForumHost:
     
     def _parse_forum_logs(self, forum_logs: List[str]) -> Dict[str, Any]:
         """
-        解析论坛日志，提取agent发言
+        Parse forum logs and extract agent messages.
         
         Returns:
-            包含agent发言的字典
+            Dictionary containing agent messages.
         """
         parsed = {
             'agent_speeches': []
@@ -107,18 +107,18 @@ class ForumHost:
             if not line.strip():
                 continue
             
-            # 解析时间戳和发言者
+            # Parse the timestamp and speaker.
             match = re.match(r'\[(\d{2}:\d{2}:\d{2})\]\s*\[(\w+)\]\s*(.+)', line)
             if match:
                 timestamp, speaker, content = match.groups()
                 
-                # 跳过系统消息和HOST自己的发言
+                # Skip system messages and the host's own messages.
                 if speaker in ['SYSTEM', 'HOST']:
                     continue
                 
-                # 记录agent发言
+                # Record the agent message.
                 if speaker in ['INSIGHT', 'MEDIA', 'QUERY']:
-                    # 处理转义的换行符
+                    # Normalize escaped newline characters.
                     content = content.replace('\\n', '\n')
                     
                     parsed['agent_speeches'].append({
@@ -188,9 +188,9 @@ As the forum moderator, synthesize the agents' findings in English using this st
 
 Keep the response under 1,000 words. Be clear, neutral, analytical, and evidence-led. Respond in English only."""
 
-    @with_graceful_retry(SEARCH_API_RETRY_CONFIG, default_return={"success": False, "error": "API服务暂时不可用"})
+    @with_graceful_retry(SEARCH_API_RETRY_CONFIG, default_return={"success": False, "error": "The API service is temporarily unavailable."})
     def _call_qwen_api(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
-        """调用Qwen API"""
+        """Call the configured chat-completion API."""
         try:
             response = self.client.chat.completions.create(
                 model=self.model,
@@ -206,31 +206,31 @@ Keep the response under 1,000 words. Be clear, neutral, analytical, and evidence
                 content = response.choices[0].message.content
                 return {"success": True, "content": content}
             else:
-                return {"success": False, "error": "API返回格式异常"}
+                return {"success": False, "error": "The API returned an unexpected response format."}
         except Exception as e:
-            return {"success": False, "error": f"API调用异常: {str(e)}"}
+            return {"success": False, "error": f"API call failed: {str(e)}"}
     
     def _format_host_speech(self, speech: str) -> str:
-        """格式化主持人发言"""
-        # 移除多余的空行
+        """Format the moderator message."""
+
         speech = re.sub(r'\n{3,}', '\n\n', speech)
         
-        # 移除可能的引号
+
         speech = speech.strip('"\'""‘’')
         
         return speech.strip()
 
 
-# 创建全局实例
+
 _host_instance = None
 
 def get_forum_host() -> ForumHost:
-    """获取全局论坛主持人实例"""
+    """Get the global forum-host instance."""
     global _host_instance
     if _host_instance is None:
         _host_instance = ForumHost()
     return _host_instance
 
 def generate_host_speech(forum_logs: List[str]) -> Optional[str]:
-    """生成主持人发言的便捷函数"""
+
     return get_forum_host().generate_host_speech(forum_logs)
