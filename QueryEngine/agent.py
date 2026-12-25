@@ -19,7 +19,7 @@ from .nodes import (
     ReportFormattingNode
 )
 from .state import State
-from .tools import SearXNG news search, TavilyResponse
+from .tools import TavilyNewsAgency, TavilyResponse
 from .utils import Config, load_config, format_search_results_for_prompt
 
 
@@ -41,7 +41,7 @@ class DeepSearchAgent:
         self.llm_client = self._initialize_llm()
         
         
-        self.search_agency = SearXNG news search(api_key=self.config.tavily_api_key)
+        self.search_agency = TavilyNewsAgency(api_key=self.config.tavily_api_key)
         
         
         self._initialize_nodes()
@@ -115,7 +115,7 @@ class DeepSearchAgent:
         Returns:
             TavilyResponse object.
         """
-        print(f"  → Execute search tool.: {tool_name}")
+        print(f"  → Executing search tool: {tool_name}")
         
         if tool_name == "basic_search_news":
             max_results = kwargs.get("max_results", 7)
@@ -135,7 +135,7 @@ class DeepSearchAgent:
                 raise ValueError("search_news_by_date requires both start_date and end_date.")
             return self.search_agency.search_news_by_date(query, start_date, end_date)
         else:
-            print(f"  ⚠️  Unknown search tool:  {tool_name}，using the default basic search.")
+            print(f"  ⚠️  Unknown search tool:  {tool_name}; using the default basic search.")
             return self.search_agency.basic_search_news(query)
     
     def research(self, query: str, save_report: bool = True) -> str:
