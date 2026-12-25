@@ -226,7 +226,7 @@ class DeepSearchAgent:
         
         # 去重和整合结果
         unique_results = self._deduplicate_results(all_results)
-        print(f"  总计Found {total_count} results，去重后 {len(unique_results)} ")
+        print(f"  Found {total_count} results in total; {len(unique_results)} remain after deduplication.")
         
         # 构建整合后的响应
         integrated_response = DBResponse(
@@ -244,7 +244,7 @@ class DeepSearchAgent:
         # 检查是否需要进行情感分析
         enable_sentiment = kwargs.get("enable_sentiment", True)
         if enable_sentiment and unique_results and len(unique_results) > 0:
-            print(f"  🎭 开始对搜索结果进行情感分析...")
+            print("  🎭 Starting sentiment analysis for search results...")
             sentiment_analysis = self._perform_sentiment_analysis(unique_results)
             if sentiment_analysis:
                 # 将情感分析结果添加到响应的parameters中
@@ -459,18 +459,18 @@ class DeepSearchAgent:
         }
         
         # 生成搜索Search和工具选择
-        print("  - 生成搜索Search...")
+        print("  - Generating the search query...")
         search_output = self.first_search_node.run(search_input)
         search_query = search_output["search_query"]
         search_tool = search_output.get("search_tool", "search_topic_globally")  # 默认工具
         reasoning = search_output["reasoning"]
         
-        print(f"  - 搜索Search: {search_query}")
+        print(f"  - Search query: {search_query}")
         print(f"  - Selected tool:  {search_tool}")
         print(f"  - Reasoning:  {reasoning}")
         
         # 执行搜索
-        print("  - 执行数据库Search...")
+        print("  - Running the database query...")
         
         # 处理特殊参数
         search_kwargs = {}
@@ -596,9 +596,9 @@ class DeepSearchAgent:
             search_tool = reflection_output.get("search_tool", "search_topic_globally")  # 默认工具
             reasoning = reflection_output["reasoning"]
             
-            print(f"    反思Search: {search_query}")
+            print(f"    Reflection query: {search_query}")
             print(f"    Selected tool:  {search_tool}")
-            print(f"    反思Reasoning:  {reasoning}")
+            print(f"    Reflection reasoning: {reasoning}")
             
             # 执行反思搜索
             # 处理特殊参数
@@ -733,7 +733,7 @@ class DeepSearchAgent:
         self.state.final_report = final_report
         self.state.mark_completed()
         
-        print("最终报告生成completed.")
+        print("Final report generation completed.")
         return final_report
     
     def _save_report(self, report_content: str):
