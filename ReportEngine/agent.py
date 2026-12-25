@@ -177,14 +177,23 @@ class ReportAgent:
 
         self.logger.propagate = False
     
-    def _initialize_file_baseline(self):
-        """Initialize file-count baseline."""
-        directories = {
+    def _report_directories(self) -> Dict[str, str]:
+        """Return the three output directories consumed by Report Engine."""
+        return {
             'insight': 'insight_engine_streamlit_reports',
             'media': 'media_engine_streamlit_reports',
             'query': 'query_engine_streamlit_reports'
         }
-        self.file_baseline.initialize_baseline(directories)
+
+    def _initialize_file_baseline(self):
+        """Initialize file-count baseline."""
+        self.file_baseline.initialize_baseline(self._report_directories())
+
+    def reset_file_baseline(self) -> Dict[str, int]:
+        """Mark the current report counts as old before a new research request."""
+        counts = self.file_baseline.initialize_baseline(self._report_directories())
+        self.logger.info(f"Report input baseline reset before new search: {counts}")
+        return counts
     
     def _initialize_llm(self) -> LLMClient:
         """Initialize the LLM client."""
@@ -218,6 +227,10 @@ class ReportAgent:
             Final HTML report content.
         """
         start_time = datetime.now()
+
+        # Keep state metadata aligned with this task. In particular, _save_report
+        # uses metadata.query when constructing the output filename.
+        self.state = ReportState(query=query)
         
         self.logger.info(f"Starting report generation: {query}")
         self.logger.info(f"Input data - reports: {len(reports)}, forum log length: {len(forum_logs)}")

@@ -809,7 +809,7 @@
                         <span class="status-indicator running" id="status-forum"></span>
                         Forum Engine
                     </button>
-                    <button class="app-button locked" data-app="report" title="Wait for the other three agents to finish">
+                    <button class="app-button" data-app="report" title="Open Report Engine to inspect readiness and report status">
                         <span class="status-indicator" id="status-report"></span>
                         Report Engine
                     </button>
@@ -955,8 +955,12 @@
         }
 
         
-        function performSearch() {
+        async function performSearch() {
             const query = document.getElementById('searchInput').value.trim();
+            if (reportTaskId || reportGenerationStarting) {
+                showMessage('Please let the current report finish before starting another search.', 'error');
+                return;
+            }
             if (!query) {
                 showMessage('Enter a search query.', 'error');
                 return;
@@ -989,6 +993,28 @@
             }
 
             
+            // Mark existing report files as the baseline before a new search.
+            // Otherwise previous outputs can unlock Report Engine prematurely.
+            try {
+                const prepareResponse = await fetch('/api/report/prepare', {
+                    method: 'POST'
+                });
+                const prepareData = await prepareResponse.json();
+                if (prepareResponse.status === 409) {
+                    button.disabled = false;
+                    button.innerHTML = 'Search';
+                    showMessage(prepareData.error || 'Wait for the current report to finish before starting another search.', 'error');
+                    return;
+                }
+                if (!prepareResponse.ok || !prepareData.success) {
+                    throw new Error(prepareData.error || 'Report baseline reset failed');
+                }
+            } catch (error) {
+                console.error('Could not reset Report Engine input baseline:', error);
+                showMessage('Research will continue, but Report Engine readiness could not be reset: ' + error.message, 'error');
+            }
+            checkReportLockStatus();
+
             if (!iframesInitialized) {
                 preloadIframes();
             }
@@ -996,13 +1022,14 @@
             
             let totalRunning = 0;
             const ports = { insight: 8501, media: 8502, query: 8503 };
+            const searchRequestId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
             
             Object.keys(appStatus).forEach(app => {
                 if (appStatus[app] === 'running' && preloadedIframes[app]) {
                     totalRunning++;
                     
                     
-                    const searchUrl = `http://${window.location.hostname}:${ports[app]}?query=${encodeURIComponent(query)}&auto_search=true`;
+                    const searchUrl = `http://${window.location.hostname}:${ports[app]}?query=${encodeURIComponent(query)}&auto_search=true&request_id=${encodeURIComponent(searchRequestId)}`;
                     console.log(`Sending search request to ${app}: ${searchUrl}`);
                     
                     
@@ -1026,14 +1053,6 @@
             if (app === currentApp) return;
 
             
-            if (app === 'report') {
-                const reportButton = document.querySelector(`[data-app="report"]`);
-                if (reportButton.classList.contains('locked')) {
-                    showMessage('Wait for the other three agents to finish', 'error');
-                    return;
-                }
-            }
-
             
             document.querySelectorAll('.app-button').forEach(btn => {
                 btn.classList.remove('active');
@@ -1595,17 +1614,19 @@
             .then(data => {
                 const reportButton = document.querySelector('[data-app="report"]');
                 
+                const generateButton = document.getElementById('generateReportButton');
                 if (data.success && data.engines_ready) {
                     
                     reportButton.classList.remove('locked');
+                    if (generateButton) generateButton.disabled = !!reportTaskId;
                     reportButton.title = 'Report Engine - Generate the final report\nAll agent outputs are ready.';
                     
                     
                     const reportPreview = document.getElementById('reportPreview');
-                    const hasReport = reportPreview && reportPreview.querySelector('iframe');
+                    const hasCurrentTaskReport = reportPreview && reportPreview.querySelector('#report-iframe');
                     
                     
-                    if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !hasReport) {
+                    if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !reportGenerationStarting && !hasCurrentTaskReport) {
                         autoGenerateTriggered = true;
                         console.log('The lock was released and no report exists; starting report generation.');
                         setTimeout(() => {
@@ -1614,7 +1635,8 @@
                     }
                 } else {
                     
-                    reportButton.classList.add('locked');
+                    reportButton.classList.remove('locked');
+                    if (generateButton) generateButton.disabled = true;
                     
                     
                     let titleInfo = '\n';
@@ -1632,8 +1654,10 @@
                 console.error('Failed to check Report Engine status:', error);
                 
                 const reportButton = document.querySelector('[data-app="report"]');
-                reportButton.classList.add('locked');
+                reportButton.classList.remove('locked');
                 reportButton.title = 'Report Engine status check failed';
+                const generateButton = document.getElementById('generateReportButton');
+                if (generateButton) generateButton.disabled = true;
             });
         }
 
@@ -1816,6 +1840,7 @@
         
         let reportTaskId = null;
         let reportPollingInterval = null;
+        let reportGenerationStarting = false;
 
         
         function loadReportInterface() {
@@ -1874,6 +1899,15 @@
                 <div id="taskProgressArea"></div>
                 
 
+                <div class="report-controls">
+                    <button class="report-button primary" id="generateReportButton" ${statusData.engines_ready ? '' : 'disabled'}>
+                        Generate final report
+                    </button>
+                    <button class="report-button" id="refreshReportButton">
+                        Refresh status
+                    </button>
+                </div>
+
                 <div class="report-preview" id="reportPreview">
                     <div class="report-loading">
                         Click “Generate final report” to create the consolidated analysis.
@@ -1882,16 +1916,74 @@
             `;
             
             reportContent.innerHTML = interfaceHTML;
-            
+
+            const generateButton = document.getElementById('generateReportButton');
+            if (generateButton) {
+                generateButton.disabled = !statusData.engines_ready;
+                generateButton.addEventListener('click', () => generateReport());
+            }
+            const refreshButton = document.getElementById('refreshReportButton');
+            if (refreshButton) {
+                refreshButton.addEventListener('click', () => {
+                    checkReportLockStatus();
+                    checkReportStatus();
+                    loadReportLog();
+                });
+            }
+
             
             updateEngineStatusDisplay(statusData);
             
             
             if (statusData.current_task) {
+                const task = statusData.current_task;
                 const taskArea = document.getElementById('taskProgressArea');
                 if (taskArea) {
-                    taskArea.innerHTML = renderTaskStatus(statusData.current_task);
+                    taskArea.innerHTML = renderTaskStatus(task);
                 }
+
+                reportGenerationStarting = false;
+                if (task.status === 'completed' && task.has_result) {
+                    // Restore the actual HTML preview when the browser page is
+                    // reopened while the Flask process still retains the task.
+                    autoGenerateTriggered = true;
+                    reportTaskId = null;
+                    viewReport(task.task_id);
+                } else if (task.status === 'running' || task.status === 'pending') {
+                    reportTaskId = task.task_id;
+                    autoGenerateTriggered = true;
+                    startProgressPolling(task.task_id);
+                } else if (task.status === 'error') {
+                    autoGenerateTriggered = true;
+                    reportTaskId = null;
+                }
+            } else if (!statusData.engines_ready) {
+                // Tasks are in memory only. Recover the most recently saved
+                // HTML report when Flask restarted and lost current_task.
+                autoGenerateTriggered = true;
+                reportTaskId = null;
+                fetch('/api/report/result/latest')
+                    .then(response => {
+                        if (response.ok) {
+                            viewReport('latest');
+                            // A restored older report is a preview, not a
+                            // completed result for the current search. Permit
+                            // automatic generation once fresh agent files arrive.
+                            autoGenerateTriggered = false;
+                            checkReportLockStatus();
+                        } else {
+                            autoGenerateTriggered = false;
+                            checkReportLockStatus();
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Failed to restore the latest saved report:', error);
+                        autoGenerateTriggered = false;
+                        checkReportLockStatus();
+                    });
+            } else {
+                autoGenerateTriggered = false;
+                reportTaskId = null;
             }
         }
 
@@ -1964,6 +2056,11 @@
 
         
         function generateReport() {
+            if (reportTaskId || reportGenerationStarting) return;
+            reportGenerationStarting = true;
+            autoGenerateTriggered = true;
+            const generateButton = document.getElementById('generateReportButton');
+            if (generateButton) generateButton.disabled = true;
             const query = document.getElementById('searchInput').value.trim() || 'Public-opinion analysis report';
             
             
@@ -1995,6 +2092,7 @@
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
+                    reportGenerationStarting = false;
                     reportTaskId = data.task_id;
                     showMessage('Report generation started', 'success');
                     
@@ -2018,16 +2116,20 @@
                 } else {
                     updateTaskProgressStatus(null, 'error', 'Start failed: ' + data.error);
                     
-                    autoGenerateTriggered = false;
+                    reportGenerationStarting = false;
                     reportTaskId = null;
+                    if (generateButton) generateButton.disabled = false;
+                    checkReportLockStatus();
                 }
             })
             .catch(error => {
                 console.error('Report generation failed:', error);
                 updateTaskProgressStatus(null, 'error', 'Report generation failed: ' + error.message);
                 
-                autoGenerateTriggered = false;
+                reportGenerationStarting = false;
                 reportTaskId = null;
+                if (generateButton) generateButton.disabled = false;
+                checkReportLockStatus();
             });
         }
 
@@ -2045,7 +2147,13 @@
         
         function checkTaskProgress(taskId) {
             fetch(`/api/report/progress/${taskId}`)
-            .then(response => response.json())
+            .then(async response => {
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Report task status is unavailable');
+                }
+                return data;
+            })
             .then(data => {
                 if (data.success) {
                     updateProgressDisplay(data.task);
@@ -2063,18 +2171,36 @@
                         
                         autoGenerateTriggered = false;
                         reportTaskId = null;
+                        reportGenerationStarting = false;
+                        reportPollingInterval = null;
+                        const generateButton = document.getElementById('generateReportButton');
+                        if (generateButton) generateButton.disabled = false;
                     } else if (data.task.status === 'error') {
                         clearInterval(reportPollingInterval);
                         showMessage('Report generation failed: ' + data.task.error_message, 'error');
                         
                         
-                        autoGenerateTriggered = false;
+                        autoGenerateTriggered = true;
                         reportTaskId = null;
+                        reportGenerationStarting = false;
+                        reportPollingInterval = null;
+                        const generateButton = document.getElementById('generateReportButton');
+                        if (generateButton) generateButton.disabled = false;
                     }
                 }
             })
             .catch(error => {
                 console.error('Failed to check report progress:', error);
+                if (/unavailable|not found|失效|不存在/i.test(error.message)) {
+                    if (reportPollingInterval) clearInterval(reportPollingInterval);
+                    reportPollingInterval = null;
+                    reportTaskId = null;
+                    reportGenerationStarting = false;
+                    autoGenerateTriggered = true;
+                    const generateButton = document.getElementById('generateReportButton');
+                    if (generateButton) generateButton.disabled = false;
+                    updateTaskProgressStatus(null, 'error', error.message);
+                }
             });
         }
 
@@ -2172,7 +2298,7 @@
                 iframe.style.scrollbarWidth = 'none'; // Firefox
                 iframe.style.msOverflowStyle = 'none'; // IE and Edge
                 iframe.scrolling = 'no'; // Disable legacy iframe scrolling.
-                iframe.id = 'report-iframe';
+                iframe.id = taskId === 'latest' ? 'report-iframe-latest' : 'report-iframe';
                 
                 reportPreview.innerHTML = '';
                 reportPreview.appendChild(iframe);

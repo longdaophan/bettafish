@@ -135,11 +135,9 @@ def run_report_generation(task: ReportTask, query: str, custom_template: str = "
         task.update_status("completed", 100)
         
     except Exception as e:
+        # Keep failed tasks available to /status, /progress, and the UI so the
+        # original exception is visible instead of masquerading as completion.
         task.update_status("error", 0, str(e))
-        # 只在出错时清理任务
-        with task_lock:
-            if current_task and current_task.task_id == task.task_id:
-                current_task = None
 
 
 @report_bp.route('/status', methods=['GET'])
@@ -163,6 +161,39 @@ def get_status():
         }), 500
 
 
+@report_bp.route('/prepare', methods=['POST'])
+def prepare_report():
+    """Reset file-count baselines before the next three-agent research run."""
+    global current_task
+
+    if not report_agent:
+        return jsonify({
+            'success': False,
+            'error': 'Report Engine未初始化'
+        }), 500
+
+    # Serialize baseline reset against report generation. Completed/error task
+    # state belongs to the previous search and must not mask the next run.
+    with task_lock:
+        if current_task and current_task.status == "running":
+            return jsonify({
+                'success': False,
+                'error': '请先等待当前报告生成任务完成，再开始新的搜索'
+            }), 409
+
+        try:
+            baseline = report_agent.reset_file_baseline()
+            current_task = None
+        except Exception as e:
+            return jsonify({
+                'success': False,
+                'error': f'无法重置报告输入基准: {str(e)}'
+            }), 500
+
+    return jsonify({
+        'success': True,
+        'baseline_counts': baseline
+    })
 @report_bp.route('/generate', methods=['POST'])
 def generate_report():
     """开始生成报告"""
@@ -239,23 +270,18 @@ def generate_report():
 def get_progress(task_id: str):
     """获取报告生成进度"""
     try:
-        if not current_task or current_task.task_id != task_id:
-            # 如果任务不存在，可能是已经完成并被清理了
-            # 返回一个默认的完成状态而不是404
+        with task_lock:
+            task = current_task if current_task and current_task.task_id == task_id else None
+
+        if task is None:
             return jsonify({
-                'success': True,
-                'task': {
-                    'task_id': task_id,
-                    'status': 'completed',
-                    'progress': 100,
-                    'error_message': '',
-                    'has_result': True
-                }
-            })
-        
+                'success': False,
+                'error': '报告任务不存在或已失效'
+            }), 404
+
         return jsonify({
             'success': True,
-            'task': current_task.to_dict()
+            'task': task.to_dict()
         })
         
     except Exception as e:
@@ -269,6 +295,39 @@ def get_progress(task_id: str):
 def get_result(task_id: str):
     """获取报告生成结果"""
     try:
+        # The task object is in memory, while generated HTML is also persisted
+        # under the configured output directory. Let the UI restore the newest
+        # saved report after a browser refresh or Flask restart.
+        if task_id == "latest":
+            config = report_agent.config if report_agent else load_config()
+            output_dir = config.output_dir
+            if not os.path.isdir(output_dir):
+                return jsonify({
+                    'success': False,
+                    'error': '尚无已保存的报告'
+                }), 404
+
+            report_files = [
+                os.path.join(output_dir, filename)
+                for filename in os.listdir(output_dir)
+                if filename.startswith("final_report_") and filename.endswith(".html")
+                and os.path.isfile(os.path.join(output_dir, filename))
+            ]
+            if not report_files:
+                return jsonify({
+                    'success': False,
+                    'error': '尚无已保存的报告'
+                }), 404
+
+            latest_path = max(report_files, key=os.path.getmtime)
+            with open(latest_path, "r", encoding="utf-8") as stream:
+                latest_html = stream.read()
+            return Response(
+                latest_html,
+                mimetype="text/html",
+                headers={"X-Report-Filename": os.path.basename(latest_path)}
+            )
+
         if not current_task or current_task.task_id != task_id:
             return jsonify({
                 'success': False,
