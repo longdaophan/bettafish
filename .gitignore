@@ -100,7 +100,7 @@ celerybeat.pid
 # SageMath parsed files
 *.sage.py
 
-# ==== 环境和IDE ====
+# Ignore generated, cached, or local-only files.
 # Environments
 .env
 .venv
@@ -153,30 +153,30 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# ==== 大型模型文件 ====
-# 预训练模型目录
+# Ignore generated, cached, or local-only files.
+# Ignore generated, cached, or local-only files.
 # models/
 # */models/
 # */*/models/
 
-# PyTorch 模型文件
+# Ignore generated, cached, or local-only files.
 # *.pth
 *.pt
 *.bin
 *.ckpt
 *.safetensors
 
-# TensorFlow 模型文件
+# Ignore generated, cached, or local-only files.
 *.pb
 *.h5
 *.hdf5
 saved_model/
 
-# Hugging Face 缓存
+# Ignore generated, cached, or local-only files.
 huggingface_hub/
 transformers_cache/
 
-# 具体模型文件路径
+# Ignore generated, cached, or local-only files.
 SentimentAnalysisModel/WeiboSentiment_Finetuned/GPT2-Lora/models/
 SentimentAnalysisModel/WeiboSentiment_Finetuned/GPT2-AdapterTuning/models/
 SentimentAnalysisModel/WeiboSentiment_Finetuned/BertChinese-Lora/models/
@@ -187,39 +187,39 @@ SentimentAnalysisModel/WeiboSentiment_MachineLearning/model/chinese_wwm_pytorch/
 SentimentAnalysisModel/WeiboSentiment_SmallQwen/models/
 SentimentAnalysisModel/BertTopicDetection_Finetuned/model/
 
-# LoRA 和 Adapter 权重
+# Ignore generated, cached, or local-only files.
 */adapter_model.safetensors
 */pytorch_adapter.bin
 */adapter_config.json
 best_weibo_sentiment_lora/
 best_weibo_sentiment_model.pth
 
-# 微调后的模型
+# Ignore generated, cached, or local-only files.
 checkpoints/
 */checkpoints/
 
-# ==== 数据集文件 ====
-# 大型数据集压缩包
+# Ignore generated, cached, or local-only files.
+# Ignore generated, cached, or local-only files.
 *.zip
 *.tar
 *.tar.gz
 *.rar
 *.7z
 
-# CSV 数据文件 (大型)
+# Ignore generated, cached, or local-only files.
 # ChineseNlpCorpus/datasets/*/*.csv
 # */weibo_senti_100k.csv
 # */ChnSentiCorp_htl_all.csv
 # */waimai_10k.csv
 
-# 其他数据文件
+# Ignore generated, cached, or local-only files.
 # *.pkl
 # *.pickle
 *.json.gz
 *.jsonl
 *.parquet
 
-# 数据集目录
+# Ignore generated, cached, or local-only files.
 # data/
 # */data/
 # dataset/
@@ -227,14 +227,14 @@ checkpoints/
 # datasets/raw/
 # datasets/processed/
 
-# ==== MediaCrawler 相关 ====
-# 临时图片和媒体文件
+# Ignore generated, cached, or local-only files.
+# Ignore generated, cached, or local-only files.
 temp_image/
 */temp_image/
 browser_data/
 */browser_data/
 
-# 爬虫数据输出
+# Ignore generated, cached, or local-only files.
 /data/
 crawled_data/
 output/
@@ -243,19 +243,19 @@ output/
 node_modules/
 *.tgz
 
-# 数据库文件
+# Ignore generated, cached, or local-only files.
 # *.db
 # *.sqlite
 # *.sqlite3
 # subtitle_db
 
-# ==== UI 和 Web 相关 ====
-# 前端构建文件
+# Ignore generated, cached, or local-only files.
+# Ignore generated, cached, or local-only files.
 dist/
 build/
 public/build/
 
-# 图片和媒体文件 (大型)
+# Ignore generated, cached, or local-only files.
 # *.png
 # *.jpg
 # *.jpeg
@@ -268,16 +268,16 @@ public/build/
 # !docs/static/images/*.jpeg
 # !UIexample/*.png
 
-# VitePress 缓存
+# Ignore generated, cached, or local-only files.
 docs/.vitepress/cache
 
-# ==== 日志和临时文件 ====
-# 日志文件
+# Ignore generated, cached, or local-only files.
+# Ignore generated, cached, or local-only files.
 # *.log
 # logs/
 # */logs/
 
-# 临时文件
+# Ignore generated, cached, or local-only files.
 temp/
 tmp/
 *.tmp
@@ -286,8 +286,8 @@ tmp/
 *.swo
 *~
 
-# ==== 配置和密钥 ====
-# 敏感配置文件
+# Ignore generated, cached, or local-only files.
+# Ignore generated, cached, or local-only files.
 /config.py
 config.ini
 secrets.json
@@ -296,33 +296,33 @@ secrets.json
 *.pem
 *.crt
 
-# API 密钥
+# Ignore generated, cached, or local-only files.
 api_keys.txt
 credentials.json
 
-# ==== 其他项目特定文件 ====
-# 词云生成的临时文件
+# Ignore generated, cached, or local-only files.
+# Ignore generated, cached, or local-only files.
 wordcloud_temp/
 *.ttf
 
-# 测试输出
+# Ignore generated, cached, or local-only files.
 test_output/
 test_results/
 
-# 备份文件
+# Ignore generated, cached, or local-only files.
 *.bak
 *.backup
 *.old
 
-# 压缩文件
+# Ignore generated, cached, or local-only files.
 *.gz
 *.bz2
 *.xz
 
-# Office 文件临时
+# Ignore generated, cached, or local-only files.
 ~$*
 
-# ==== 版本控制 ====
+# Ignore generated, cached, or local-only files.
 # Git
 .git/
 *.orig
@@ -335,7 +335,7 @@ test_results/
 
 .cursor/
 
-# Ai操作指引文件
+# Ignore generated, cached, or local-only files.
 OperationGuidance/
 # Local secrets and Python environments
 .env
