@@ -143,3 +143,32 @@ def test_missing_report_task_is_not_reported_as_completed(monkeypatch):
     assert response.status_code == 404
     assert response.get_json()["success"] is False
     assert "不存在" in response.get_json()["error"]
+
+def test_template_selection_falls_back_to_real_available_template(tmp_path):
+    from ReportEngine.nodes.template_selection_node import TemplateSelectionNode
+
+    class EmptyLLMClient:
+        def invoke(self, system_prompt, user_prompt, **kwargs):
+            return ""
+
+    template_dir = tmp_path / "templates"
+    template_dir.mkdir()
+    (template_dir / "public_hot_topic_event_analysis.md").write_text(
+        "# Public Hot-Topic Analysis\\n\\n## Executive Summary\\nUse the supplied evidence.",
+        encoding="utf-8",
+    )
+    (template_dir / "periodic_public_opinion_monitoring.md").write_text(
+        "# Periodic Monitoring\\n\\n## Metrics\\nTrack changes over time.",
+        encoding="utf-8",
+    )
+
+    node = TemplateSelectionNode(EmptyLLMClient(), str(template_dir))
+    selected = node.run({
+        "query": "a public event",
+        "reports": ["query findings", "media findings", "insight findings"],
+        "forum_logs": "",
+    })
+
+    assert selected["template_name"] == "public_hot_topic_event_analysis"
+    assert "## Executive Summary" in selected["template_content"]
+    assert selected["selection_reason"]
