@@ -957,6 +957,10 @@
         
         async function performSearch() {
             const query = document.getElementById('searchInput').value.trim();
+            if (reportTaskId || reportGenerationStarting) {
+                showMessage('Please let the current report finish before starting another search.', 'error');
+                return;
+            }
             if (!query) {
                 showMessage('Enter a search query.', 'error');
                 return;
@@ -1616,7 +1620,7 @@
                     const hasReport = reportPreview && reportPreview.querySelector('iframe');
                     
                     
-                    if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !hasReport) {
+                    if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !reportGenerationStarting && !hasReport) {
                         autoGenerateTriggered = true;
                         console.log('The lock was released and no report exists; starting report generation.');
                         setTimeout(() => {
@@ -1830,6 +1834,7 @@
         
         let reportTaskId = null;
         let reportPollingInterval = null;
+        let reportGenerationStarting = false;
 
         
         function loadReportInterface() {
@@ -2001,7 +2006,9 @@
 
         
         function generateReport() {
-            if (reportTaskId) return;
+            if (reportTaskId || reportGenerationStarting) return;
+            reportGenerationStarting = true;
+            autoGenerateTriggered = true;
             const generateButton = document.getElementById('generateReportButton');
             if (generateButton) generateButton.disabled = true;
             const query = document.getElementById('searchInput').value.trim() || 'Public-opinion analysis report';
@@ -2035,6 +2042,7 @@
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
+                    reportGenerationStarting = false;
                     reportTaskId = data.task_id;
                     showMessage('Report generation started', 'success');
                     
@@ -2058,7 +2066,7 @@
                 } else {
                     updateTaskProgressStatus(null, 'error', 'Start failed: ' + data.error);
                     
-                    autoGenerateTriggered = false;
+                    reportGenerationStarting = false;
                     reportTaskId = null;
                     if (generateButton) generateButton.disabled = false;
                     checkReportLockStatus();
@@ -2068,7 +2076,7 @@
                 console.error('Report generation failed:', error);
                 updateTaskProgressStatus(null, 'error', 'Report generation failed: ' + error.message);
                 
-                autoGenerateTriggered = false;
+                reportGenerationStarting = false;
                 reportTaskId = null;
                 if (generateButton) generateButton.disabled = false;
                 checkReportLockStatus();
@@ -2113,6 +2121,7 @@
                         
                         autoGenerateTriggered = false;
                         reportTaskId = null;
+                        reportGenerationStarting = false;
                         reportPollingInterval = null;
                         const generateButton = document.getElementById('generateReportButton');
                         if (generateButton) generateButton.disabled = false;
@@ -2121,8 +2130,9 @@
                         showMessage('Report generation failed: ' + data.task.error_message, 'error');
                         
                         
-                        autoGenerateTriggered = false;
+                        autoGenerateTriggered = true;
                         reportTaskId = null;
+                        reportGenerationStarting = false;
                         reportPollingInterval = null;
                         const generateButton = document.getElementById('generateReportButton');
                         if (generateButton) generateButton.disabled = false;
@@ -2135,7 +2145,8 @@
                     if (reportPollingInterval) clearInterval(reportPollingInterval);
                     reportPollingInterval = null;
                     reportTaskId = null;
-                    autoGenerateTriggered = false;
+                    reportGenerationStarting = false;
+                    autoGenerateTriggered = true;
                     const generateButton = document.getElementById('generateReportButton');
                     if (generateButton) generateButton.disabled = false;
                     updateTaskProgressStatus(null, 'error', error.message);
