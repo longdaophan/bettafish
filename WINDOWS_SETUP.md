@@ -1,0 +1,46 @@
+# Windows local setup
+
+Tested target: Windows 10/11, Python 3.11, MySQL 8.4, local SearXNG, and an OpenAI-compatible LiteLLM gateway.
+
+## Python environment (Command Prompt)
+
+```bat
+py -3.11 -m venv .venv311
+.venv311\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+The pinned `pyarrow==17.0.0` avoids the PyArrow/NumPy import incompatibility observed with newer PyArrow builds in this environment.
+
+## Configure services
+
+Copy `.env.example` to `.env`. Set `DB_PASSWORD` and `LITELLM_API_KEY`. The six agent roles inherit the shared LiteLLM key, base URL, and model unless overridden.
+
+Defaults:
+- MySQL: `127.0.0.1:3307`, database `mindspider`
+- LiteLLM: `https://litellm.toiraovat.com:404/`
+- Model: `glm-4.5-flash`
+- SearXNG: `http://127.0.0.1:8888`
+
+Start MySQL and SearXNG separately. Enable JSON in SearXNG's `settings.yml` under `search.formats`, then test `http://127.0.0.1:8888/search?q=BettaFish&format=json`.
+
+Query and Media agents use local SearXNG. Tavily and Bocha API keys are not required.
+
+## Database initialization
+
+Back up existing databases before schema changes. Run the MindSpider initializer only against an empty database:
+
+```bat
+python MindSpider\schema\init_database.py
+```
+
+The initializer refuses to proceed if tables or views already exist unless `--force` is supplied. The schema contains DROP statements; using `--force` can delete existing data. Never use it against a populated database without a verified backup.
+
+## Start
+
+```bat
+python app.py
+```
+
+Optional PyTorch/Transformers sentiment analysis is not required for the core agents. Keep secrets in ignored `.env`; never commit keys, passwords, database dumps, logs, or private reports.
