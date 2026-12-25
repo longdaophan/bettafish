@@ -27,7 +27,7 @@ except locale.Error:
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from QueryEngine import DeepSearchAgent, Config
-from config import QUERY_ENGINE_API_KEY, QUERY_ENGINE_BASE_URL, QUERY_ENGINE_MODEL_NAME, TAVILY_API_KEY
+from config import QUERY_ENGINE_API_KEY, QUERY_ENGINE_BASE_URL, QUERY_ENGINE_MODEL_NAME
 
 
 def main():
@@ -38,7 +38,7 @@ def main():
         layout="wide"
     )
 
-    ("Query Agent")
+    st.title("Query Agent")
     st.markdown("An AI agent for comprehensive web research")
     st.markdown("Researches official sources and news from domestic and international publishers.")
 
