@@ -809,7 +809,7 @@
                         <span class="status-indicator running" id="status-forum"></span>
                         Forum Engine
                     </button>
-                    <button class="app-button locked" data-app="report" title="Wait for the other three agents to finish">
+                    <button class="app-button" data-app="report" title="Open Report Engine to inspect readiness and report status">
                         <span class="status-indicator" id="status-report"></span>
                         Report Engine
                     </button>
@@ -955,7 +955,7 @@
         }
 
         
-        function performSearch() {
+        async function performSearch() {
             const query = document.getElementById('searchInput').value.trim();
             if (!query) {
                 showMessage('Enter a search query.', 'error');
@@ -989,6 +989,22 @@
             }
 
             
+            // Mark existing report files as the baseline before a new search.
+            // Otherwise previous outputs can unlock Report Engine prematurely.
+            try {
+                const prepareResponse = await fetch('/api/report/prepare', {
+                    method: 'POST'
+                });
+                const prepareData = await prepareResponse.json();
+                if (!prepareResponse.ok || !prepareData.success) {
+                    throw new Error(prepareData.error || 'Report baseline reset failed');
+                }
+            } catch (error) {
+                console.error('Could not reset Report Engine input baseline:', error);
+                showMessage('Research will continue, but Report Engine readiness could not be reset: ' + error.message, 'error');
+            }
+            checkReportLockStatus();
+
             if (!iframesInitialized) {
                 preloadIframes();
             }
@@ -996,13 +1012,14 @@
             
             let totalRunning = 0;
             const ports = { insight: 8501, media: 8502, query: 8503 };
+            const searchRequestId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
             
             Object.keys(appStatus).forEach(app => {
                 if (appStatus[app] === 'running' && preloadedIframes[app]) {
                     totalRunning++;
                     
                     
-                    const searchUrl = `http://${window.location.hostname}:${ports[app]}?query=${encodeURIComponent(query)}&auto_search=true`;
+                    const searchUrl = `http://${window.location.hostname}:${ports[app]}?query=${encodeURIComponent(query)}&auto_search=true&request_id=${encodeURIComponent(searchRequestId)}`;
                     console.log(`Sending search request to ${app}: ${searchUrl}`);
                     
                     
@@ -1026,14 +1043,6 @@
             if (app === currentApp) return;
 
             
-            if (app === 'report') {
-                const reportButton = document.querySelector(`[data-app="report"]`);
-                if (reportButton.classList.contains('locked')) {
-                    showMessage('Wait for the other three agents to finish', 'error');
-                    return;
-                }
-            }
-
             
             document.querySelectorAll('.app-button').forEach(btn => {
                 btn.classList.remove('active');
@@ -1595,9 +1604,11 @@
             .then(data => {
                 const reportButton = document.querySelector('[data-app="report"]');
                 
+                const generateButton = document.getElementById('generateReportButton');
                 if (data.success && data.engines_ready) {
                     
                     reportButton.classList.remove('locked');
+                    if (generateButton) generateButton.disabled = !!reportTaskId;
                     reportButton.title = 'Report Engine - Generate the final report\nAll agent outputs are ready.';
                     
                     
@@ -1614,7 +1625,8 @@
                     }
                 } else {
                     
-                    reportButton.classList.add('locked');
+                    reportButton.classList.remove('locked');
+                    if (generateButton) generateButton.disabled = true;
                     
                     
                     let titleInfo = '\n';
@@ -1632,7 +1644,7 @@
                 console.error('Failed to check Report Engine status:', error);
                 
                 const reportButton = document.querySelector('[data-app="report"]');
-                reportButton.classList.add('locked');
+                reportButton.classList.remove('locked');
                 reportButton.title = 'Report Engine status check failed';
             });
         }
@@ -1874,6 +1886,15 @@
                 <div id="taskProgressArea"></div>
                 
 
+                <div class="report-controls">
+                    <button class="report-button primary" id="generateReportButton" ${statusData.engines_ready ? '' : 'disabled'}>
+                        Generate final report
+                    </button>
+                    <button class="report-button" id="refreshReportButton">
+                        Refresh status
+                    </button>
+                </div>
+
                 <div class="report-preview" id="reportPreview">
                     <div class="report-loading">
                         Click “Generate final report” to create the consolidated analysis.
@@ -1882,7 +1903,21 @@
             `;
             
             reportContent.innerHTML = interfaceHTML;
-            
+
+            const generateButton = document.getElementById('generateReportButton');
+            if (generateButton) {
+                generateButton.disabled = !statusData.engines_ready;
+                generateButton.addEventListener('click', () => generateReport());
+            }
+            const refreshButton = document.getElementById('refreshReportButton');
+            if (refreshButton) {
+                refreshButton.addEventListener('click', () => {
+                    checkReportLockStatus();
+                    checkReportStatus();
+                    loadReportLog();
+                });
+            }
+
             
             updateEngineStatusDisplay(statusData);
             
@@ -1964,6 +1999,9 @@
 
         
         function generateReport() {
+            if (reportTaskId) return;
+            const generateButton = document.getElementById('generateReportButton');
+            if (generateButton) generateButton.disabled = true;
             const query = document.getElementById('searchInput').value.trim() || 'Public-opinion analysis report';
             
             
@@ -2045,7 +2083,13 @@
         
         function checkTaskProgress(taskId) {
             fetch(`/api/report/progress/${taskId}`)
-            .then(response => response.json())
+            .then(async response => {
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Report task status is unavailable');
+                }
+                return data;
+            })
             .then(data => {
                 if (data.success) {
                     updateProgressDisplay(data.task);
