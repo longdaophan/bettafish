@@ -16,7 +16,12 @@ from typing import Any, Dict, List, Optional
 from openai import OpenAI
 
 # Add the project root so the shared application config can be imported.
-sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Prefer this checkout's config.py even if Streamlit was launched from another
+# project directory while reusing its virtual environment.
+if project_root in sys.path:
+    sys.path.remove(project_root)
+sys.path.insert(0, project_root)
 from config import (
     KEYWORD_OPTIMIZER_API_KEY,
     KEYWORD_OPTIMIZER_BASE_URL,
