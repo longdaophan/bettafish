@@ -172,3 +172,30 @@ def test_template_selection_falls_back_to_real_available_template(tmp_path):
     assert selected["template_name"] == "public_hot_topic_event_analysis"
     assert "## Executive Summary" in selected["template_content"]
     assert selected["selection_reason"]
+
+
+def test_html_fallback_keeps_report_navigation_and_source_content():
+    from ReportEngine.nodes.html_generation_node import HTMLGenerationNode
+
+    class DummyLLMClient:
+        pass
+
+    node = HTMLGenerationNode(DummyLLMClient())
+    report = node._generate_fallback_html({
+        "query": "Test <topic>",
+        "query_engine_report": "Query finding <script>alert(1)</script>",
+        "media_engine_report": "Media finding",
+        "insight_engine_report": "Insight finding",
+        "forum_logs": "Forum discussion",
+    })
+
+    assert "<!DOCTYPE html>" in report
+    assert 'id="executive-summary"' in report
+    assert 'href="#query-agent-findings"' in report
+    assert 'id="query-agent-findings"' in report
+    assert "Print / Save as PDF" in report
+    assert "Toggle dark mode" in report
+    assert "Query finding &lt;script&gt;" in report
+    assert "Test &lt;topic&gt;" in report
+    assert "Charts are omitted in fallback mode" in report
+
