@@ -34,7 +34,7 @@ class BroadTopicExtraction:
         self.topic_extractor = TopicExtractor()
         self.db_manager = DatabaseManager()
         
-        print("BroadTopicExtraction Initialize resources.")
+        print("BroadTopicExtraction initialized.")
     
     def close(self):
         """Close resources."""
