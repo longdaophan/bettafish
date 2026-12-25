@@ -29,3 +29,88 @@ jobs:
 
       - name: Run Report Engine regression tests
         run: python -m pytest -q tests/test_report_workflow_regressions.py
+
+      - name: Package complete fix folder
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          root = Path("bettafish_report_engine_fix")
+          paths = [
+              ".github/workflows/report-engine-regressions.yml",
+              "ReportEngine/agent.py",
+              "ReportEngine/flask_interface.py",
+              "ReportEngine/nodes/html_generation_node.py",
+              "ReportEngine/nodes/template_selection_node.py",
+              "SingleEngineApp/auto_search.py",
+              "SingleEngineApp/insight_engine_streamlit_app.py",
+              "SingleEngineApp/media_engine_streamlit_app.py",
+              "SingleEngineApp/query_engine_streamlit_app.py",
+              "templates/index.html",
+              "tests/test_report_workflow_regressions.py",
+          ]
+
+          readme = """# BettaFish Report Engine Fix Package
+
+          This archive contains complete versions of all 11 files changed by the
+          Report Engine workflow fix. Original repository-relative paths are preserved.
+
+          Repository: https://github.com/longdaophan/bettafish
+          Target branch: work/mysql84-searxng-english
+          Source commit: ${GITHUB_SHA}
+
+          ## Included repairs
+
+          - Repeatable per-request Streamlit searches, including identical queries.
+          - Fresh Report Engine file baselines and previous-task cleanup per search.
+          - Accessible Report Engine panel with Generate and Refresh controls.
+          - Visible failed-task errors and proper missing-task responses.
+          - Completed and saved report recovery after browser or Flask restart.
+          - Real report-template fallback if LLM selection fails.
+          - Navigable fallback HTML with source sections, print/PDF, and dark mode.
+          - Regression tests and this GitHub Actions workflow.
+
+          ## Install
+
+          1. Back up your checkout or commit/stash local changes.
+          2. Extract this ZIP into the root of your BettaFish checkout, preserving
+             the included folder paths and allowing the fix files to overwrite.
+          3. Use branch work/mysql84-searxng-english.
+          4. Run:
+             python -m pytest -q tests/test_report_workflow_regressions.py
+          5. Restart BettaFish.
+
+          This archive contains changed files only, not the full application,
+          dependencies, configuration, credentials, or database.
+          """
+
+          root.mkdir(parents=True, exist_ok=True)
+          (root / "README_FIX.md").write_text(readme, encoding="utf-8")
+
+          archive = Path("bettafish_report_engine_fix.zip")
+          with ZipFile(archive, "w", ZIP_DEFLATED) as output:
+              output.write(root / "README_FIX.md", (root / "README_FIX.md").as_posix())
+              for name in paths:
+                  source = Path(name)
+                  if not source.is_file():
+                      raise FileNotFoundError(name)
+                  target = root / name
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(source.read_bytes())
+                  output.write(target, target.as_posix())
+
+          with ZipFile(archive) as check:
+              bad = check.testzip()
+              if bad:
+                  raise RuntimeError(f"Corrupt ZIP member: {bad}")
+          print(f"Created {archive} ({archive.stat().st_size} bytes)")
+          PY
+
+      - name: Upload fix folder archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: bettafish-report-engine-fix
+          path: bettafish_report_engine_fix.zip
+          if-no-files-found: error
+          retention-days: 14
