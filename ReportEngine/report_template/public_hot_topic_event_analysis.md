@@ -1,0 +1,25 @@
+# Public Hot-Topic and Event Analysis
+
+- **1.0 Executive Summary**
+  - 1.1 Event classification
+  - 1.2 Key insights
+  - 1.3 Relevance and recommendations
+- **2.0 Event Overview and Evolution**
+  - 2.1 Background and origins
+  - 2.2 Timeline of public discussion
+  - 2.3 Current situation
+- **3.0 Distribution Pathways and Trigger Analysis**
+  - 3.1 Main distribution pathways
+  - 3.2 Key triggers
+  - 3.3 Influential participants and organizations
+- **4.0 Viewpoints and Sentiment Across Stakeholders**
+  - 4.1 Main issues and discussion themes
+  - 4.2 Range of viewpoints
+  - 4.3 Public sentiment analysis
+- **5.0 Underlying Drivers and Values**
+  - 5.1 Social attitudes reflected by the event
+  - 5.2 Related cultural trends and online memes
+- **6.0 Relevance Assessment and Action Recommendations**
+  - 6.1 Risk assessment
+  - 6.2 Opportunity assessment
+  - 6.3 Recommended action (engage, monitor, or avoid)
