@@ -1,253 +1,165 @@
-"""
-HTML生成节点
-将整合后的内容转换为美观的HTML报告
-"""
+"""Generate an English HTML report from the agent findings."""
 
+import html
 import json
 from datetime import datetime
-from typing import Dict, Any
+from typing import Any, Dict
 
-from .base_node import StateMutationNode
-from ..llms.base import LLMClient
-from ..state.state import ReportState
-from ..prompts import SYSTEM_PROMPT_HTML_GENERATION
-# 不再需要text_processing依赖
+from ..prompts import (
+    SYSTEM_PROMPT_HTML_GENERATION,
+)
+from ..state import ReportState
+from .base_node import BaseNode
 
 
-class HTMLGenerationNode(StateMutationNode):
-    """HTML生成处理节点"""
-    
-    def __init__(self, llm_client: LLMClient):
-        """
-        初始化HTML生成节点
-        
-        Args:
-            llm_client: LLM客户端
-        """
+class HTMLGenerationNode(BaseNode):
+    """Generate, clean, and store the final HTML report."""
+
+    def __init__(self, llm_client):
         super().__init__(llm_client, "HTMLGenerationNode")
-    
+
     def run(self, input_data: Dict[str, Any], **kwargs) -> str:
-        """
-        执行HTML生成
-        
-        Args:
-            input_data: 包含报告数据的字典
-                - query: 原始查询
-                - query_engine_report: QueryEngine报告内容
-                - media_engine_report: MediaEngine报告内容  
-                - insight_engine_report: InsightEngine报告内容
-                - forum_logs: 论坛日志内容
-                - selected_template: 选择的模板内容
-                
-        Returns:
-            生成的HTML内容
-        """
-        self.log_info("开始生成HTML报告...")
-        
+        """Generate an HTML report using the selected template and agent inputs."""
+        self.log_info("Starting HTML report generation.")
+        llm_input = {
+            "query": input_data.get("query", ""),
+            "query_engine_report": input_data.get("query_engine_report", ""),
+            "media_engine_report": input_data.get("media_engine_report", ""),
+            "insight_engine_report": input_data.get("insight_engine_report", ""),
+            "forum_logs": input_data.get("forum_logs", ""),
+            "selected_template": input_data.get("selected_template", ""),
+        }
+
         try:
-            # 准备LLM输入数据
-            llm_input = {
-                "query": input_data.get('query', ''),
-                "query_engine_report": input_data.get('query_engine_report', ''),
-                "media_engine_report": input_data.get('media_engine_report', ''),
-                "insight_engine_report": input_data.get('insight_engine_report', ''),
-                "forum_logs": input_data.get('forum_logs', ''),
-                "selected_template": input_data.get('selected_template', '')
-            }
-            
-            # 转换为JSON格式传递给LLM
             message = json.dumps(llm_input, ensure_ascii=False, indent=2)
-            
-            # 调用LLM生成HTML
             response = self.llm_client.invoke(SYSTEM_PROMPT_HTML_GENERATION, message)
-            
-            # 处理响应（简化版）
-            processed_response = self.process_output(response)
-            
-            self.log_info("HTML报告生成完成")
-            return processed_response
-            
-        except Exception as e:
-            self.log_error(f"HTML生成失败: {str(e)}")
-            # 返回备用HTML
-            return self._generate_fallback_html(input_data)
-    
+            result = self.process_output(response or "")
+            if result.strip():
+                self.log_info("HTML report generation completed.")
+                return result
+            self.log_error("The HTML response was empty; using the fallback report.")
+        except Exception as exc:
+            self.log_error(f"HTML report generation failed: {exc}")
+        return self._generate_fallback_html(input_data)
+
     def mutate_state(self, input_data: Dict[str, Any], state: ReportState, **kwargs) -> ReportState:
-        """
-        修改报告状态，添加生成的HTML内容
-        
-        Args:
-            input_data: 输入数据
-            state: 当前报告状态
-            **kwargs: 额外参数
-            
-        Returns:
-            更新后的报告状态
-        """
-        # 生成HTML
-        html_content = self.run(input_data, **kwargs)
-        
-        # 更新状态
-        state.html_content = html_content
+        """Add generated HTML to the report state and mark it complete."""
+        state.html_content = self.run(input_data, **kwargs)
         state.mark_completed()
-        
         return state
-    
+
     def process_output(self, output: str) -> str:
-        """
-        处理LLM输出，提取HTML内容
-        
-        Args:
-            output: LLM原始输出
-            
-        Returns:
-            HTML内容
-        """
-        try:
-            self.log_info(f"处理LLM原始输出，长度: {len(output)} 字符")
-            
-            html_content = output.strip()
-            
-            # 清理markdown代码块标记（如果存在）
-            if html_content.startswith('```html'):
-                html_content = html_content[7:]  # 移除 '```html'
-                if html_content.endswith('```'):
-                    html_content = html_content[:-3]  # 移除结尾的 '```'
-            elif html_content.startswith('```') and html_content.endswith('```'):
-                html_content = html_content[3:-3]  # 移除前后的 '```'
-            
-            html_content = html_content.strip()
-            
-            # 如果内容为空，返回原始输出
-            if not html_content:
-                self.log_info("处理后内容为空，返回原始输出")
-                html_content = output
-            
-            self.log_info(f"HTML处理完成，最终长度: {len(html_content)} 字符")
-            return html_content
-            
-        except Exception as e:
-            self.log_error(f"处理HTML输出失败: {str(e)}，返回原始输出")
-            return output
-    
+        """Extract the HTML document from the model response."""
+        self.log_info(f"Processing HTML response ({len(output)} characters).")
+        value = (output or "").strip()
+        if value.startswith("```html"):
+            value = value[len("```html"):]
+            if value.endswith("```"):
+                value = value[:-3]
+        elif value.startswith("```") and value.endswith("```"):
+            value = value[3:-3]
+        return value.strip()
+
+    @staticmethod
+    def _render_report_section(title: str, body: str) -> str:
+        """Render an escaped text section for the fallback report."""
+        return (
+            f"<section><h2>{html.escape(title)}</h2>"
+            f"<pre>{html.escape(body or '')}</pre></section>"
+        )
+
     def _generate_fallback_html(self, input_data: Dict[str, Any]) -> str:
-        """
-        生成备用HTML报告（当LLM失败时使用）
-        
-        Args:
-            input_data: 输入数据
-            
-        Returns:
-            备用HTML内容
-        """
-        self.log_info("使用备用HTML生成方法")
-        
-        query = input_data.get('query', '智能舆情分析报告')
-        query_report = input_data.get('query_engine_report', '')
-        media_report = input_data.get('media_engine_report', '')
-        insight_report = input_data.get('insight_engine_report', '')
-        forum_logs = input_data.get('forum_logs', '')
-        
-        generation_time = datetime.now().strftime("%Y年%m月%d日 %H:%M:%S")
-        
-        html_content = f"""<!DOCTYPE html>
-<html lang="zh-CN">
+        """Create a readable English HTML report when the LLM is unavailable."""
+        self.log_info("Using the fallback HTML report generator.")
+        query = str(input_data.get("query") or "Public-opinion analysis")
+        query_html = html.escape(query)
+        query_report = str(input_data.get("query_engine_report") or "")
+        media_report = str(input_data.get("media_engine_report") or "")
+        insight_report = str(input_data.get("insight_engine_report") or "")
+        forum_logs = str(input_data.get("forum_logs") or "")
+        generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        sections = []
+        for title, body in (
+            ("Query Agent findings", query_report),
+            ("Media Agent findings", media_report),
+            ("Insight Agent findings", insight_report),
+            ("Forum discussion", forum_logs),
+        ):
+            if body.strip():
+                sections.append(self._render_report_section(title, body))
+
+        details = "\n".join(sections) or (
+            "<p>No agent report content was supplied. Run the research agents "
+            "and generate the report again.</p>"
+        )
+
+        return f"""<!DOCTYPE html>
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{query} - 智能舆情分析报告</title>
-    <style>
-        body {{
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            line-height: 1.6;
-            color: #333;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-            background: #f5f5f5;
-        }}
-        .container {{
-            background: white;
-            padding: 40px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }}
-        h1 {{
-            color: #2c3e50;
-            border-bottom: 3px solid #3498db;
-            padding-bottom: 10px;
-        }}
-        h2 {{
-            color: #34495e;
-            margin-top: 30px;
-            margin-bottom: 15px;
-        }}
-        .section {{
-            margin-bottom: 30px;
-            padding: 20px;
-            border-left: 4px solid #3498db;
-            background: #f8f9fa;
-        }}
-        .meta {{
-            background: #e9ecef;
-            padding: 15px;
-            border-radius: 5px;
-            margin-bottom: 20px;
-        }}
-        .footer {{
-            margin-top: 40px;
-            padding-top: 20px;
-            border-top: 1px solid #eee;
-            text-align: center;
-            color: #666;
-        }}
-        pre {{
-            background: #f4f4f4;
-            padding: 15px;
-            border-radius: 5px;
-            overflow-x: auto;
-            white-space: pre-wrap;
-        }}
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{query_html} - Research Report</title>
+  <style>
+    :root {{ color-scheme: light; }}
+    body {{
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.65;
+      color: #202b3c;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 20px;
+      background: #f3f5f8;
+    }}
+    main {{
+      background: #fff;
+      padding: clamp(22px, 4vw, 48px);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(20, 35, 55, .08);
+    }}
+    h1 {{ color: #15243a; line-height: 1.2; }}
+    h2 {{ margin-top: 34px; color: #243d5a; }}
+    .metadata {{
+      padding: 16px 18px;
+      background: #f3f7fb;
+      border-left: 4px solid #4378ad;
+      border-radius: 6px;
+      margin: 24px 0;
+    }}
+    section {{
+      margin: 26px 0;
+      padding: 18px 20px;
+      border: 1px solid #e4eaf1;
+      border-radius: 8px;
+      background: #fcfdff;
+    }}
+    pre {{ white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }}
+    footer {{ margin-top: 42px; color: #69778a; font-size: .9rem; }}
+    @media print {{
+      body {{ background: #fff; padding: 0; }}
+      main {{ box-shadow: none; }}
+    }}
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>{query}</h1>
-        
-        <div class="meta">
-            <strong>报告生成时间:</strong> {generation_time}<br>
-            <strong>数据来源:</strong> QueryEngine、MediaEngine、InsightEngine、ForumEngine<br>
-            <strong>报告类型:</strong> 综合舆情分析报告
-        </div>
-        
-        <h2>执行摘要</h2>
-        <div class="section">
-            本报告整合了多个分析引擎的研究结果，为您提供全面的舆情分析洞察。
-            通过对查询主题"{query}"的深度分析，我们从多个维度展现了当前的舆情态势。
-        </div>
-        
-        {f'<h2>QueryEngine分析结果</h2><div class="section"><pre>{query_report}</pre></div>' if query_report else ''}
-        
-        {f'<h2>MediaEngine分析结果</h2><div class="section"><pre>{media_report}</pre></div>' if media_report else ''}
-        
-        {f'<h2>InsightEngine分析结果</h2><div class="section"><pre>{insight_report}</pre></div>' if insight_report else ''}
-        
-        {f'<h2>论坛监控数据</h2><div class="section"><pre>{forum_logs}</pre></div>' if forum_logs else ''}
-        
-        <h2>综合结论</h2>
-        <div class="section">
-            基于多个分析引擎的综合研究，我们对"{query}"主题进行了全面分析。
-            各引擎从不同角度提供了深入洞察，为决策提供了重要参考。
-        </div>
-        
-        <div class="footer">
-            <p>本报告由智能舆情分析平台自动生成</p>
-            <p>ReportEngine v1.0 | 生成时间: {generation_time}</p>
-        </div>
-    </div>
+<main>
+  <h1>{query_html}</h1>
+  <div class="metadata">
+    <strong>Generated:</strong> {generated_at}<br>
+    <strong>Sources:</strong> Query Agent, Media Agent, Insight Agent, Forum Engine<br>
+    <strong>Report type:</strong> Consolidated research report
+  </div>
+  <h2>Executive Summary</h2>
+  <p>This report consolidates the available research findings and discussion
+  from the analysis agents. Review each section for its evidence, source context,
+  limitations, and implications. This fallback report does not add findings
+  beyond the supplied agent outputs.</p>
+  {details}
+  <h2>Conclusions and Next Steps</h2>
+  <p>Use the source material above to validate key claims and decide which
+  findings require further investigation. Where evidence is incomplete or
+  conflicting, record the uncertainty rather than assuming a single conclusion.</p>
+  <footer>Generated automatically by BettaFish Report Engine · {generated_at}</footer>
+</main>
 </body>
 </html>"""
-        
-        return html_content
-    
-
