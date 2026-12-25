@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - work/mysql84-searxng-english
+      - fix/report-engine-workflow-regressions
 
 jobs:
   report-engine-regressions:

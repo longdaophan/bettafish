@@ -26,6 +26,8 @@ except ImportError as e:
     print(f"Report Engine import failed: {e}")
     REPORT_ENGINE_AVAILABLE = False
 
+from OpportunityEngine.flask_interface import create_opportunities_blueprint
+
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'Dedicated-to-creating-a-concise-and-versatile-public-opinion-analysis-platform'
 socketio = SocketIO(app, cors_allowed_origins="*")
@@ -36,6 +38,8 @@ if REPORT_ENGINE_AVAILABLE:
     print("Report Engine routes registered")
 else:
     print("Report Engine unavailable; skipping route registration")
+
+app.register_blueprint(create_opportunities_blueprint(), url_prefix="/api/opportunities")
 
 
 os.environ['PYTHONIOENCODING'] = 'utf-8'
@@ -459,6 +463,11 @@ atexit.register(cleanup_processes)
 def index():
     """Application helper."""
     return render_template('index.html')
+
+@app.route('/opportunities')
+def opportunities_page():
+    """Open the separate Job and Customer Opportunity Intelligence workspace."""
+    return render_template('opportunities.html')
 
 @app.route('/api/status')
 def get_status():
