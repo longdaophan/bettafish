@@ -1966,6 +1966,11 @@
                     .then(response => {
                         if (response.ok) {
                             viewReport('latest');
+                            // A restored older report is a preview, not a
+                            // completed result for the current search. Permit
+                            // automatic generation once fresh agent files arrive.
+                            autoGenerateTriggered = false;
+                            checkReportLockStatus();
                         } else {
                             autoGenerateTriggered = false;
                             checkReportLockStatus();
