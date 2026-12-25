@@ -19,7 +19,7 @@ from .nodes import (
     ReportFormattingNode
 )
 from .state import State
-from .tools import SearXNG multimodal search, BochaResponse
+from .tools import BochaMultimodalSearch, BochaResponse
 from .utils import Config, load_config, format_search_results_for_prompt
 
 
@@ -42,7 +42,7 @@ class DeepSearchAgent:
         self.llm_client = self._initialize_llm()
         
         
-        self.search_agency = SearXNG multimodal search(api_key=self.config.bocha_api_key)
+        self.search_agency = BochaMultimodalSearch(api_key=self.config.bocha_api_key)
         
         
         self._initialize_nodes()
@@ -115,7 +115,7 @@ class DeepSearchAgent:
         Returns:
             BochaResponse object.
         """
-        print(f"  → Execute search tool.: {tool_name}")
+        print(f"  → Executing search tool: {tool_name}")
         
         if tool_name == "comprehensive_search":
             max_results = kwargs.get("max_results", 10)
@@ -130,7 +130,7 @@ class DeepSearchAgent:
         elif tool_name == "search_last_week":
             return self.search_agency.search_last_week(query)
         else:
-            print(f"  ⚠️  Unknown search tool:  {tool_name}，using the default comprehensive search.")
+            print(f"  ⚠️  Unknown search tool:  {tool_name}; using the default comprehensive search.")
             return self.search_agency.comprehensive_search(query)
     
     def research(self, query: str, save_report: bool = True) -> str:
