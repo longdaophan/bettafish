@@ -1,5 +1,5 @@
 """
-Flask主应用 - 统一管理三个Streamlit应用
+Flask application for managing the three Streamlit applications
 """
 
 import os
@@ -23,7 +23,7 @@ try:
     from ReportEngine.flask_interface import report_bp, initialize_report_engine
     REPORT_ENGINE_AVAILABLE = True
 except ImportError as e:
-    print(f"ReportEngine导入失败: {e}")
+    print(f"Report Engine import failed: {e}")
     REPORT_ENGINE_AVAILABLE = False
 
 app = Flask(__name__)
@@ -33,9 +33,9 @@ socketio = SocketIO(app, cors_allowed_origins="*")
 # 注册ReportEngine Blueprint
 if REPORT_ENGINE_AVAILABLE:
     app.register_blueprint(report_bp, url_prefix='/api/report')
-    print("ReportEngine接口已注册")
+    print("Report Engine routes registered")
 else:
-    print("ReportEngine不可用，跳过接口注册")
+    print("Report Engine unavailable; skipping route registration")
 
 # 设置UTF-8编码环境
 os.environ['PYTHONIOENCODING'] = 'utf-8'
@@ -47,51 +47,51 @@ LOG_DIR.mkdir(exist_ok=True)
 
 # 初始化ForumEngine的forum.log文件
 def init_forum_log():
-    """初始化forum.log文件"""
+    """Initialize forum.log"""
     try:
         forum_log_file = LOG_DIR / "forum.log"
-        # 检查文件不存在则创建并且写一个开始，存在就清空写一个开始
+        # 检查File not found则创建并且写一个开始，存在就清空写一个开始
         if not forum_log_file.exists():
             with open(forum_log_file, 'w', encoding='utf-8') as f:
                 start_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                f.write(f"=== ForumEngine 系统初始化 - {start_time} ===\n")
-            print(f"ForumEngine: forum.log 已初始化")
+                f.write(f"=== ForumEngine initialization - {start_time} ===\n")
+            print(f"ForumEngine: forum.log initialized")
         else:
             with open(forum_log_file, 'w', encoding='utf-8') as f:
                 start_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                f.write(f"=== ForumEngine 系统初始化 - {start_time} ===\n")
-            print(f"ForumEngine: forum.log 已初始化")
+                f.write(f"=== ForumEngine initialization - {start_time} ===\n")
+            print(f"ForumEngine: forum.log initialized")
     except Exception as e:
-        print(f"ForumEngine: 初始化forum.log失败: {e}")
+        print(f"ForumEngine: failed to initialize forum.log: {e}")
 
 # 初始化forum.log
 init_forum_log()
 
-# 启动ForumEngine智能监控
+# StartingForumEngine智能监控
 def start_forum_engine():
-    """启动ForumEngine论坛"""
+    """Start the ForumEngine"""
     try:
         from ForumEngine.monitor import start_forum_monitoring
-        print("ForumEngine: 启动论坛...")
+        print("ForumEngine: starting forum...")
         success = start_forum_monitoring()
         if not success:
-            print("ForumEngine: 论坛启动失败")
+            print("ForumEngine: forum startup failed")
     except Exception as e:
-        print(f"ForumEngine: 启动论坛失败: {e}")
+        print(f"ForumEngine: failed to start forum: {e}")
 
 # 停止ForumEngine智能监控
 def stop_forum_engine():
-    """停止ForumEngine论坛"""
+    """Stop the ForumEngine"""
     try:
         from ForumEngine.monitor import stop_forum_monitoring
-        print("ForumEngine: 停止论坛...")
+        print("ForumEngine: stopping forum...")
         stop_forum_monitoring()
-        print("ForumEngine: 论坛已停止")
+        print("ForumEngine: forum stopped")
     except Exception as e:
-        print(f"ForumEngine: 停止论坛失败: {e}")
+        print(f"ForumEngine: failed to stop forum: {e}")
 
 def parse_forum_log_line(line):
-    """解析forum.log行内容，提取对话信息"""
+    """Parse a forum.log line and extract dialogue information"""
     import re
     
     # 匹配格式: [时间] [来源] 内容
@@ -105,7 +105,7 @@ def parse_forum_log_line(line):
         if source == 'SYSTEM' or not content.strip():
             return None
         
-        # 只处理三个Engine的消息
+        # 只Process三个Engine的消息
         if source not in ['QUERY', 'INSIGHT', 'MEDIA']:
             return None
         
@@ -125,18 +125,18 @@ def parse_forum_log_line(line):
 
 # Forum日志监听器
 def monitor_forum_log():
-    """监听forum.log文件变化并推送到前端"""
+    """Watch forum.log changes and push updates to the frontend"""
     import time
     from pathlib import Path
     
     forum_log_file = LOG_DIR / "forum.log"
     last_position = 0
-    processed_lines = set()  # 用于跟踪已处理的行，避免重复
+    processed_lines = set()  # 用于跟踪已Process的行，避免重复
     
     # 如果文件存在，获取初始位置
     if forum_log_file.exists():
         with open(forum_log_file, 'r', encoding='utf-8', errors='ignore') as f:
-            # 初始化时读取所有现有行，避免重复处理
+            # 初始化时读取所有现有行，避免重复Process
             existing_lines = f.readlines()
             for line in existing_lines:
                 line_hash = hash(line.strip())
@@ -156,7 +156,7 @@ def monitor_forum_log():
                             if line.strip():
                                 line_hash = hash(line.strip())
                                 
-                                # 避免重复处理同一行
+                                # 避免重复Process同一行
                                 if line_hash in processed_lines:
                                     continue
                                 
@@ -183,10 +183,10 @@ def monitor_forum_log():
             
             time.sleep(1)  # 每秒检查一次
         except Exception as e:
-            print(f"Forum日志监听错误: {e}")
+            print(f"Forum log monitor error: {e}")
             time.sleep(5)
 
-# 启动Forum日志监听线程
+# StartingForum日志监听线程
 forum_monitor_thread = threading.Thread(target=monitor_forum_log, daemon=True)
 forum_monitor_thread.start()
 
@@ -306,22 +306,22 @@ def read_process_output(process, app_name):
             break
 
 def start_streamlit_app(app_name, script_path, port):
-    """启动Streamlit应用"""
+    """StartingStreamlit应用"""
     try:
         if processes[app_name]['process'] is not None:
-            return False, "应用已经在运行"
+            return False, "Application is already running"
         
         # 检查文件是否存在
         if not os.path.exists(script_path):
-            return False, f"文件不存在: {script_path}"
+            return False, f"File not found: {script_path}"
         
         # 清空之前的日志文件
         log_file_path = LOG_DIR / f"{app_name}.log"
         if log_file_path.exists():
             log_file_path.unlink()
         
-        # 创建启动日志
-        start_msg = f"[{datetime.now().strftime('%H:%M:%S')}] 启动 {app_name} 应用..."
+        # 创建Starting日志
+        start_msg = f"[{datetime.now().strftime('%H:%M:%S')}] Starting {app_name} 应用..."
         write_log_to_file(app_name, start_msg)
         
         cmd = [
@@ -355,7 +355,7 @@ def start_streamlit_app(app_name, script_path, port):
             universal_newlines=False,
             cwd=os.getcwd(),
             env=env,
-            encoding=None,  # 让我们手动处理编码
+            encoding=None,  # 让我们手动Process编码
             creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
         )
         
@@ -363,7 +363,7 @@ def start_streamlit_app(app_name, script_path, port):
         processes[app_name]['status'] = 'starting'
         processes[app_name]['output'] = []
         
-        # 启动输出读取线程
+        # Starting输出读取线程
         output_thread = threading.Thread(
             target=read_process_output,
             args=(process, app_name),
@@ -371,10 +371,10 @@ def start_streamlit_app(app_name, script_path, port):
         )
         output_thread.start()
         
-        return True, f"{app_name} 应用启动中..."
+        return True, f"{app_name} 应用Starting中..."
         
     except Exception as e:
-        error_msg = f"启动失败: {str(e)}"
+        error_msg = f"Starting失败: {str(e)}"
         write_log_to_file(app_name, f"[{datetime.now().strftime('%H:%M:%S')}] {error_msg}")
         return False, error_msg
 
@@ -382,7 +382,7 @@ def stop_streamlit_app(app_name):
     """停止Streamlit应用"""
     try:
         if processes[app_name]['process'] is None:
-            return False, "应用未运行"
+            return False, "Application is not running"
         
         process = processes[app_name]['process']
         process.terminate()
@@ -397,10 +397,10 @@ def stop_streamlit_app(app_name):
         processes[app_name]['process'] = None
         processes[app_name]['status'] = 'stopped'
         
-        return True, f"{app_name} 应用已停止"
+        return True, f"{app_name} Application stopped"
         
     except Exception as e:
-        return False, f"停止失败: {str(e)}"
+        return False, f"Stop failed: {str(e)}"
 
 def check_app_status():
     """检查应用状态"""
@@ -424,31 +424,31 @@ def check_app_status():
                 info['status'] = 'stopped'
 
 def wait_for_app_startup(app_name, max_wait_time=30):
-    """等待应用启动完成"""
+    """等待应用Starting完成"""
     import time
     start_time = time.time()
     while time.time() - start_time < max_wait_time:
         info = processes[app_name]
         if info['process'] is None:
-            return False, "进程已停止"
+            return False, "Process has stopped"
         
         if info['process'].poll() is not None:
-            return False, "进程启动失败"
+            return False, "进程Starting失败"
         
         try:
             response = requests.get(f"http://localhost:{info['port']}", timeout=2)
             if response.status_code == 200:
                 info['status'] = 'running'
-                return True, "启动成功"
+                return True, "Starting成功"
         except:
             pass
         
         time.sleep(1)
     
-    return False, "启动超时"
+    return False, "Starting超时"
 
 def cleanup_processes():
-    """清理所有进程"""
+    """Clean up all processes"""
     for app_name in processes:
         stop_streamlit_app(app_name)
 
@@ -457,7 +457,7 @@ atexit.register(cleanup_processes)
 
 @app.route('/')
 def index():
-    """主页"""
+    """Home page"""
     return render_template('index.html')
 
 @app.route('/api/status')
@@ -475,9 +475,9 @@ def get_status():
 
 @app.route('/api/start/<app_name>')
 def start_app(app_name):
-    """启动指定应用"""
+    """Starting指定应用"""
     if app_name not in processes:
-        return jsonify({'success': False, 'message': '未知应用'})
+        return jsonify({'success': False, 'message': 'Unknown application'})
     
     script_paths = {
         'insight': 'SingleEngineApp/insight_engine_streamlit_app.py',
@@ -493,29 +493,29 @@ def start_app(app_name):
     
     
     if success:
-        # 等待应用启动
+        # 等待应用Starting
         startup_success, startup_message = wait_for_app_startup(app_name, 15)
         if not startup_success:
-            message += f" 但启动检查失败: {startup_message}"
+            message += f" 但Starting检查失败: {startup_message}"
     
     return jsonify({'success': success, 'message': message})
 
 @app.route('/api/stop/<app_name>')
 def stop_app(app_name):
-    """停止指定应用"""
+    """Stop the selected application"""
     if app_name not in processes:
-        return jsonify({'success': False, 'message': '未知应用'})
+        return jsonify({'success': False, 'message': 'Unknown application'})
     
     success, message = stop_streamlit_app(app_name)
     return jsonify({'success': success, 'message': message})
 
 @app.route('/api/output/<app_name>')
 def get_output(app_name):
-    """获取应用输出"""
+    """Get application output"""
     if app_name not in processes:
-        return jsonify({'success': False, 'message': '未知应用'})
+        return jsonify({'success': False, 'message': 'Unknown application'})
     
-    # 特殊处理Forum Engine
+    # 特殊ProcessForum Engine
     if app_name == 'forum':
         try:
             forum_log_content = read_log_from_file('forum')
@@ -525,7 +525,7 @@ def get_output(app_name):
                 'total_lines': len(forum_log_content)
             })
         except Exception as e:
-            return jsonify({'success': False, 'message': f'读取forum日志失败: {str(e)}'})
+            return jsonify({'success': False, 'message': f'Failed to read forum log: {str(e)}'})
     
     # 从文件读取完整日志
     output_lines = read_log_from_file(app_name)
@@ -539,10 +539,10 @@ def get_output(app_name):
 def test_log(app_name):
     """测试日志写入功能"""
     if app_name not in processes:
-        return jsonify({'success': False, 'message': '未知应用'})
+        return jsonify({'success': False, 'message': 'Unknown application'})
     
     # 写入测试消息
-    test_msg = f"[{datetime.now().strftime('%H:%M:%S')}] 测试日志消息 - {datetime.now()}"
+    test_msg = f"[{datetime.now().strftime('%H:%M:%S')}] Test log message - {datetime.now()}"
     write_log_to_file(app_name, test_msg)
     
     # 通过Socket.IO发送
@@ -553,31 +553,31 @@ def test_log(app_name):
     
     return jsonify({
         'success': True,
-        'message': f'测试消息已写入 {app_name} 日志'
+        'message': f'Test message written to {app_name} 日志'
     })
 
 @app.route('/api/forum/start')
 def start_forum_monitoring_api():
-    """手动启动ForumEngine论坛"""
+    """手动Start the ForumEngine"""
     try:
         from ForumEngine.monitor import start_forum_monitoring
         success = start_forum_monitoring()
         if success:
-            return jsonify({'success': True, 'message': 'ForumEngine论坛已启动'})
+            return jsonify({'success': True, 'message': 'ForumEngine论坛已Starting'})
         else:
-            return jsonify({'success': False, 'message': 'ForumEngine论坛启动失败'})
+            return jsonify({'success': False, 'message': 'ForumEngine论坛Starting失败'})
     except Exception as e:
-        return jsonify({'success': False, 'message': f'启动论坛失败: {str(e)}'})
+        return jsonify({'success': False, 'message': f'Starting论坛失败: {str(e)}'})
 
 @app.route('/api/forum/stop')
 def stop_forum_monitoring_api():
-    """手动停止ForumEngine论坛"""
+    """手动Stop the ForumEngine"""
     try:
         from ForumEngine.monitor import stop_forum_monitoring
         stop_forum_monitoring()
-        return jsonify({'success': True, 'message': 'ForumEngine论坛已停止'})
+        return jsonify({'success': True, 'message': 'ForumEngine forum stopped'})
     except Exception as e:
-        return jsonify({'success': False, 'message': f'停止论坛失败: {str(e)}'})
+        return jsonify({'success': False, 'message': f'Failed to stop forum: {str(e)}'})
 
 @app.route('/api/forum/log')
 def get_forum_log():
@@ -610,7 +610,7 @@ def get_forum_log():
             'total_lines': len(lines)
         })
     except Exception as e:
-        return jsonify({'success': False, 'message': f'读取forum.log失败: {str(e)}'})
+        return jsonify({'success': False, 'message': f'Failed to read forum.log: {str(e)}'})
 
 @app.route('/api/search', methods=['POST'])
 def search():
@@ -619,7 +619,7 @@ def search():
     query = data.get('query', '').strip()
     
     if not query:
-        return jsonify({'success': False, 'message': '搜索查询不能为空'})
+        return jsonify({'success': False, 'message': 'Search query cannot be empty'})
     
     # ForumEngine论坛已经在后台运行，会自动检测搜索活动
     # print("ForumEngine: 搜索请求已收到，论坛将自动检测日志变化")
@@ -629,7 +629,7 @@ def search():
     running_apps = [name for name, info in processes.items() if info['status'] == 'running']
     
     if not running_apps:
-        return jsonify({'success': False, 'message': '没有运行中的应用'})
+        return jsonify({'success': False, 'message': 'No applications are running'})
     
     # 向运行中的应用发送搜索请求
     results = {}
@@ -647,11 +647,11 @@ def search():
             if response.status_code == 200:
                 results[app_name] = response.json()
             else:
-                results[app_name] = {'success': False, 'message': 'API调用失败'}
+                results[app_name] = {'success': False, 'message': 'API call failed'}
         except Exception as e:
             results[app_name] = {'success': False, 'message': str(e)}
     
-    # 搜索完成后可以选择停止监控，或者让它继续运行以捕获后续的处理日志
+    # 搜索完成后可以选择停止监控，或者让它继续运行以捕获后续的Process日志
     # 这里我们让监控继续运行，用户可以通过其他接口手动停止
     
     return jsonify({
@@ -662,12 +662,12 @@ def search():
 
 @socketio.on('connect')
 def handle_connect():
-    """客户端连接"""
+    """Client connection"""
     emit('status', 'Connected to Flask server')
 
 @socketio.on('request_status')
 def handle_status_request():
-    """请求状态更新"""
+    """Request a status update"""
     check_app_status()
     emit('status_update', {
         app_name: {
@@ -678,11 +678,11 @@ def handle_status_request():
     })
 
 if __name__ == '__main__':
-    # 启动时自动启动所有Streamlit应用
-    print("正在启动Streamlit应用...")
+    # Starting时自动Starting所有Streamlit应用
+    print("正在StartingStreamlit应用...")
     
     # 先停止ForumEngine监控器，避免文件占用冲突
-    print("停止ForumEngine监控器以避免文件冲突...")
+    print("Stopping ForumEngine monitoring to avoid file conflicts...")
     stop_forum_engine()
     
     script_paths = {
@@ -692,37 +692,37 @@ if __name__ == '__main__':
     }
     
     for app_name, script_path in script_paths.items():
-        print(f"检查文件: {script_path}")
+        print(f"Checking file:  {script_path}")
         if os.path.exists(script_path):
-            print(f"启动 {app_name}...")
+            print(f"Starting {app_name}...")
             success, message = start_streamlit_app(app_name, script_path, processes[app_name]['port'])
             print(f"{app_name}: {message}")
             
             if success:
-                print(f"等待 {app_name} 启动完成...")
+                print(f"Waiting for {app_name} Starting完成...")
                 startup_success, startup_message = wait_for_app_startup(app_name, 30)
-                print(f"{app_name} 启动检查: {startup_message}")
+                print(f"{app_name} Starting检查: {startup_message}")
         else:
-            print(f"错误: {script_path} 不存在")
+            print(f"Error: {script_path} 不存在")
     
     start_forum_engine()
     
     # 初始化ReportEngine
     if REPORT_ENGINE_AVAILABLE:
-        print("初始化ReportEngine...")
+        print("Initializing Report Engine...")
         if initialize_report_engine():
-            print("ReportEngine初始化成功")
-            print("ReportEngine文件基准已建立，开始监控文件变化")
+            print("Report Engine initialized successfully")
+            print("Report Engine baseline established; watching for file changes")
         else:
-            print("ReportEngine初始化失败")
+            print("Report Engine initialization failed")
     
-    print("启动Flask服务器...")
+    print("StartingFlask服务器...")
     
     try:
-        # 启动Flask应用
+        # StartingFlask应用
         socketio.run(app, host='0.0.0.0', port=5000, debug=False)
     except KeyboardInterrupt:
-        print("\n正在关闭应用...")
+        print("\nShutting down applications...")
         cleanup_processes()
         
     
