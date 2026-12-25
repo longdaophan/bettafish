@@ -1000,6 +1000,12 @@
                     method: 'POST'
                 });
                 const prepareData = await prepareResponse.json();
+                if (prepareResponse.status === 409) {
+                    button.disabled = false;
+                    button.innerHTML = 'Search';
+                    showMessage(prepareData.error || 'Wait for the current report to finish before starting another search.', 'error');
+                    return;
+                }
                 if (!prepareResponse.ok || !prepareData.success) {
                     throw new Error(prepareData.error || 'Report baseline reset failed');
                 }
