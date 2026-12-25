@@ -220,7 +220,7 @@ class DeepSearchAgent:
         print("  - Generating search query...")
         search_output = self.first_search_node.run(search_input)
         search_query = search_output["search_query"]
-        search_tool = search_output.get("search_tool", "comprehensive_search")  # 默认工具
+        search_tool = search_output.get("search_tool", "comprehensive_search")  # Default tool
         reasoning = search_output["reasoning"]
         
         print(f"  - Search query:  {search_query}")
@@ -248,18 +248,18 @@ class DeepSearchAgent:
                     'title': result.name,
                     'url': result.url,
                     'content': result.snippet,
-                    'score': None,  # Bocha API不提供score
+                    'score': None,  # SearXNG results may not include a relevance score
                     'raw_content': result.snippet,
-                    'published_date': result.date_last_crawled  # 使用爬取日期
+                    'published_date': result.date_last_crawled  # Uses the result's published/crawl date
                 })
         
         if search_results:
-            print(f"  - 找to {len(search_results)}  search results")
+            print(f"  - Found  {len(search_results)} search results")
             for j, result in enumerate(search_results, 1):
                 date_info = f" (published:  {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
                 print(f"    {j}. {result['title'][:50]}...{date_info}")
         else:
-            print("  - 未找to搜索结果")
+            print("  - 未Found 搜索结果")
         
         # 更新状态中的搜索历史
         paragraph.research.add_search_results(search_query, search_results)
@@ -299,12 +299,12 @@ class DeepSearchAgent:
             # 生成反思搜索查询
             reflection_output = self.reflection_node.run(reflection_input)
             search_query = reflection_output["search_query"]
-            search_tool = reflection_output.get("search_tool", "comprehensive_search")  # 默认工具
+            search_tool = reflection_output.get("search_tool", "comprehensive_search")  # Default tool
             reasoning = reflection_output["reasoning"]
             
             print(f"    Reflection query:  {search_query}")
             print(f"    Selected tool:  {search_tool}")
-            print(f"    反思Reasoning:  {reasoning}")
+            print(f"    Reflection reasoning:  {reasoning}")
             
             # 执行反思搜索
             # 处理特殊参数
@@ -325,18 +325,18 @@ class DeepSearchAgent:
                         'title': result.name,
                         'url': result.url,
                         'content': result.snippet,
-                        'score': None,  # Bocha API不提供score
+                        'score': None,  # SearXNG results may not include a relevance score
                         'raw_content': result.snippet,
                         'published_date': result.date_last_crawled
                     })
             
             if search_results:
-                print(f"    找to {len(search_results)}  reflection search results")
+                print(f"    Found  {len(search_results)}  reflection search results")
                 for j, result in enumerate(search_results, 1):
                     date_info = f" (published:  {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
                     print(f"      {j}. {result['title'][:50]}...{date_info}")
             else:
-                print("    未找to反思搜索结果")
+                print("    未Found 反思搜索结果")
             
             # 更新搜索历史
             paragraph.research.add_search_results(search_query, search_results)
@@ -401,14 +401,14 @@ class DeepSearchAgent:
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(report_content)
         
-        print(f"报告已保存to: {filepath}")
+        print(f"Report saved to: {filepath}")
         
         # 保存状态（如果配置允许）
         if self.config.save_intermediate_states:
             state_filename = f"state_{query_safe}_{timestamp}.json"
             state_filepath = os.path.join(self.config.output_dir, state_filename)
             self.state.save_to_file(state_filepath)
-            print(f"状态已保存to: {state_filepath}")
+            print(f"State saved to: {state_filepath}")
     
     def get_progress_summary(self) -> Dict[str, Any]:
         """获取进度摘要"""
@@ -422,7 +422,7 @@ class DeepSearchAgent:
     def save_state(self, filepath: str):
         """保存状态to文件"""
         self.state.save_to_file(filepath)
-        print(f"状态已保存to {filepath}")
+        print(f"State saved to {filepath}")
 
 
 def create_agent(config_file: Optional[str] = None) -> DeepSearchAgent:
