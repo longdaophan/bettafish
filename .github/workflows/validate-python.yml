@@ -1,0 +1,64 @@
+name: Validate English Windows branch
+
+on:
+  push:
+    branches:
+      - work/mysql84-searxng-english
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile changed Python entry points
+        run: |
+          python -m compileall -q app.py
+          python -m compileall -q QueryEngine MediaEngine InsightEngine ReportEngine ForumEngine
+          python -m compileall -q MindSpider/schema MindSpider/BroadTopicExtraction
+          python -m compileall -q SingleEngineApp
+
+      - name: Verify English-only core UI and configuration
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          paths = [
+              "README.md", "README-EN.md", "WINDOWS_SETUP.md",
+              "templates/index.html", "app.py", "config.py",
+              "MindSpider/config.py",
+              "QueryEngine/agent.py", "MediaEngine/agent.py",
+              "QueryEngine/tools/search.py", "MediaEngine/tools/search.py",
+              "SingleEngineApp/query_engine_streamlit_app.py",
+              "SingleEngineApp/media_engine_streamlit_app.py",
+              "SingleEngineApp/insight_engine_streamlit_app.py",
+              "ForumEngine/llm_host.py",
+              "MindSpider/BroadTopicExtraction/topic_extractor.py",
+              "MindSpider/BroadTopicExtraction/database_manager.py",
+          ]
+          cjk = re.compile(r"[\u3400-\u9fff]")
+          offenders = []
+          for name in paths:
+              path = Path(name)
+              if path.exists() and cjk.search(path.read_text(encoding="utf-8")):
+                  offenders.append(name)
+          if offenders:
+              raise SystemExit("CJK text remains in core English files: " + ", ".join(offenders))
+          PY
+
+      - name: Ensure local secrets are not tracked
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "ERROR: .env must never be tracked."
+            exit 1
+          fi
