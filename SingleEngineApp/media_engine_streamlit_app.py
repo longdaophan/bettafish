@@ -1,6 +1,6 @@
 """
-Streamlit Web界面
-为Media Agent提供友好的Web界面
+Streamlit web interface
+A dedicated interface for the Media Agent.
 """
 
 import os
@@ -10,11 +10,11 @@ from datetime import datetime
 import json
 import locale
 
-# 设置UTF-8编码环境
+# Set the UTF-8 encoding environment.
 os.environ['PYTHONIOENCODING'] = 'utf-8'
 os.environ['PYTHONUTF8'] = '1'
 
-# 设置系统编码
+# Set the system encoding.
 try:
     locale.setlocale(locale.LC_ALL, 'en_US.UTF-8')
 except locale.Error:
@@ -23,7 +23,7 @@ except locale.Error:
     except locale.Error:
         pass
 
-# 添加src目录到Python路径
+# Add the source directory to the Python path.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from MediaEngine import DeepSearchAgent, Config
@@ -36,7 +36,7 @@ from config import (
 
 
 def main():
-    """主函数"""
+    """Run the application entry point."""
     st.set_page_config(
         page_title="Media Agent",
         page_icon="",
@@ -48,31 +48,31 @@ def main():
     st.markdown("Researches media coverage, videos, images, and livestream-related content across the web.")
     st.markdown("Uses local SearXNG for web and image discovery.")
 
-    # 检查URL参数
+    # Read URL parameters.
     try:
-        # 尝试使用新版本的query_params
+        # Use the current query_params API when available.
         query_params = st.query_params
         auto_query = query_params.get('query', '')
         auto_search = query_params.get('auto_search', 'false').lower() == 'true'
     except AttributeError:
-        # 兼容旧版本
+        # Fall back for older Streamlit versions.
         query_params = st.experimental_get_query_params()
         auto_query = query_params.get('query', [''])[0]
         auto_search = query_params.get('auto_search', ['false'])[0].lower() == 'true'
 
-    # ----- 配置被硬编码 -----
+    # ----- Runtime configuration -----
     # Use the configured OpenAI-compatible model
     model_name = MEDIA_ENGINE_MODEL_NAME or "glm-4.5-flash"
-    # 默认高级配置
+    # Default research settings.
     max_reflections = 2
     max_content_length = 20000
 
-    # 简化的研究查询展示区域
+    # Display the incoming research query.
     
-    # 如果有自动查询，使用它作为默认值，否则显示占位符
+    # Use the supplied query or show a placeholder.
     display_query = auto_query if auto_query else "Waiting for a research query from the main application..."
     
-    # 只读的查询展示区域
+    # Read-only query display.
     st.text_area(
         "Current query",
         value=display_query,
@@ -82,7 +82,7 @@ def main():
         label_visibility="hidden"
     )
 
-    # 自动搜索逻辑
+    # Automatic search handling.
     start_research = False
     query = auto_query
     
@@ -92,21 +92,21 @@ def main():
     elif auto_query and not auto_search:
         st.warning("Waiting for the search-start signal...")
 
-    # 验证配置
+    # Validate configuration.
     if start_research:
         if not query.strip():
             st.error("Enter a research query.")
             return
 
-        # 由于强制使用Gemini，检查相关的API密钥
+
         if not MEDIA_ENGINE_API_KEY:
             st.error("Set MEDIA_ENGINE_API_KEY or LITELLM_API_KEY in the repository .env file.")
             return
 
-        # 自动使用配置文件中的API密钥
+        # Use credentials from the environment-backed configuration.
         engine_key = MEDIA_ENGINE_API_KEY
 
-        # 创建配置
+        # Build the agent configuration.
         config = Config(
             llm_api_key=engine_key,
             llm_base_url=MEDIA_ENGINE_BASE_URL,
@@ -116,59 +116,59 @@ def main():
             output_dir="media_engine_streamlit_reports"
         )
 
-        # 执行研究
+        # Execute the research workflow.
         execute_research(query, config)
 
 
 def execute_research(query: str, config: Config):
-    """执行研究"""
+    """Execute the research workflow."""
     try:
-        # 创建进度条
+        # Create progress indicators.
         progress_bar = st.progress(0)
         status_text = st.empty()
 
-        # 初始化Agent
+        # Initialize the agent.
         status_text.text("Initializing agent...")
         agent = DeepSearchAgent(config)
         st.session_state.agent = agent
 
         progress_bar.progress(10)
 
-        # 生成报告结构
+        # Generate the report outline.
         status_text.text("Generating report outline...")
         agent._generate_report_structure(query)
         progress_bar.progress(20)
 
-        # 处理段落
+        # Process report sections.
         total_paragraphs = len(agent.state.paragraphs)
         for i in range(total_paragraphs):
-            status_text.text(f"正在处理段落 {i + 1}/{total_paragraphs}: {agent.state.paragraphs[i].title}")
+            status_text.text(f"Researching section {i + 1}/{total_paragraphs}: {agent.state.paragraphs[i].title}")
 
-            # 初始搜索和总结
+            # Run the initial search and summary.
             agent._initial_search_and_summary(i)
             progress_value = 20 + (i + 0.5) / total_paragraphs * 60
             progress_bar.progress(int(progress_value))
 
-            # 反思循环
+            # Run the reflection loop.
             agent._reflection_loop(i)
             agent.state.paragraphs[i].research.mark_completed()
 
             progress_value = 20 + (i + 1) / total_paragraphs * 60
             progress_bar.progress(int(progress_value))
 
-        # 生成最终报告
+        # Generate the final report.
         status_text.text("Generating final report...")
         final_report = agent._generate_final_report()
         progress_bar.progress(90)
 
-        # 保存报告
+        # Save the report.
         status_text.text("Saving report...")
         agent._save_report(final_report)
         progress_bar.progress(100)
 
         status_text.text("Research completed!")
 
-        # 显示结果
+        # Display results.
         display_results(agent, final_report)
 
     except Exception as e:
@@ -176,20 +176,20 @@ def execute_research(query: str, config: Config):
 
 
 def display_results(agent: DeepSearchAgent, final_report: str):
-    """显示研究结果"""
+    """Render the research results."""
     st.header("Research results")
 
-    # 结果标签页（已移除下载选项）
+    # Results tabs (download option removed).
     tab1, tab2 = st.tabs(["Research summary", "Sources"])
 
     with tab1:
         st.markdown(final_report)
 
     with tab2:
-        # 段落详情
+        # Section details
         st.subheader("Section details")
         for i, paragraph in enumerate(agent.state.paragraphs):
-            with st.expander(f"段落 {i + 1}: {paragraph.title}"):
+            with st.expander(f"Section {i + 1}: {paragraph.title}"):
                 st.write("**Expected content:**", paragraph.content)
                 st.write("**Final content:**", paragraph.research.latest_summary[:300] + "..."
                 if len(paragraph.research.latest_summary) > 300
@@ -197,7 +197,7 @@ def display_results(agent: DeepSearchAgent, final_report: str):
                 st.write("**Searches:**", paragraph.research.get_search_count())
                 st.write("**Reflection iterations:**", paragraph.research.reflection_iteration)
 
-        # 搜索历史
+        # Search history
         st.subheader("Search history")
         all_searches = []
         for paragraph in agent.state.paragraphs:
@@ -205,7 +205,7 @@ def display_results(agent: DeepSearchAgent, final_report: str):
 
         if all_searches:
             for i, search in enumerate(all_searches):
-                with st.expander(f"搜索 {i + 1}: {search.query}"):
+                with st.expander(f"Search {i + 1}: {search.query}"):
                     st.write("**URL:**", search.url)
                     st.write("**Title:**", search.title)
                     st.write("**Content preview:**",
