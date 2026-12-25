@@ -1,0 +1,30 @@
+# Enterprise Brand Reputation Analysis
+
+- **1.0 Executive Summary and Key Findings**
+  - 1.1 Overall brand reputation
+  - 1.2 Key performance indicators
+  - 1.3 Main conclusions and strategic implications
+- **2.0 Brand Visibility and Influence**
+  - 2.1 Overall visibility trends
+  - 2.2 Visibility by channel
+  - 2.3 Visibility by region
+- **3.0 Key Events During the Reporting Period**
+  - 3.1 Key marketing-campaign timeline
+  - 3.2 Major reputation-incident timeline
+- **4.0 Brand Image and Customer Perception**
+  - 4.1 Sentiment and attitude analysis
+  - 4.2 Brand-association themes
+  - 4.3 Analysis of major discussion topics
+- **5.0 Audience Profile**
+  - 5.1 Audience attributes
+  - 5.2 Interest segments
+  - 5.3 Core media-consumption habits
+- **6.0 Reputation Risks and Opportunities**
+  - 6.1 Tracking of major negative topics
+  - 6.2 Early warning of potential risks
+  - 6.3 Identification of positive opportunities
+- **7.0 Conclusions and Strategic Recommendations**
+  - 7.1 Brand SWOT summary
+  - 7.2 Brand-communication improvements
+  - 7.3 Product and service improvements
+  - 7.4 Monitoring priorities for the next period
