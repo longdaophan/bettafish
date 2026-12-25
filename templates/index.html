@@ -22,14 +22,14 @@
 
         .container {
             max-width: 100vw;
-            height: 100vh; /* 固定高度为视口高度 */
+            height: 100vh; 
             display: flex;
             flex-direction: column;
             border: 2px solid #000000;
-            overflow: hidden; /* 防止整体滚动 */
+            overflow: hidden; 
         }
 
-        /* 搜索框区域 */
+        
         .search-section {
             border-bottom: 2px solid #000000;
             padding: 20px;
@@ -124,17 +124,17 @@
             color: #8b4513;
         }
 
-        /* 主内容区域 */
+        
         .main-content {
             flex: 1;
             display: flex;
             height: calc(100vh - 140px);
-            min-height: 0; /* 允许子元素缩小 */
+            min-height: 0; 
         }
 
-        /* 嵌入页面区域 */
+        
         .embedded-section {
-            flex: 1.8; /* 稍微缩小左侧区域 */
+            flex: 1.8; 
             border-right: 2px solid #000000;
             background-color: #ffffff;
             position: relative;
@@ -154,17 +154,17 @@
             overflow: hidden;
         }
 
-        /* 控制台输出区域 */
+        
         .console-section {
-            flex: 1.2; /* 稍微扩大右侧区域 */
+            flex: 1.2; 
             display: flex;
             flex-direction: column;
             background-color: #ffffff;
-            min-height: 0; /* 允许子元素缩小 */
-            overflow: hidden; /* 防止内容溢出 */
+            min-height: 0; 
+            overflow: hidden; 
         }
 
-        /* 应用切换按钮 */
+        
         .app-switcher {
             display: flex;
             border-bottom: 2px solid #000000;
@@ -238,7 +238,7 @@
             background-color: #ffff00;
         }
 
-        /* 控制台输出 */
+        
         .console-output {
             flex: 1;
             padding: 15px;
@@ -250,14 +250,14 @@
             overflow-x: hidden;
             white-space: pre-wrap;
             word-break: break-all;
-            min-height: 0; /* 允许内容缩小 */
+            min-height: 0; 
         }
 
         .console-line {
             margin-bottom: 2px;
         }
 
-        /* 状态信息 */
+        
         .status-bar {
             padding: 10px 20px;
             border-top: 2px solid #000000;
@@ -278,7 +278,7 @@
             animation: spin 1s ease-in-out infinite;
         }
 
-        /* 专门用于报告状态的加载指示器，不会让整个容器旋转 */
+        
         .report-loading-spinner {
             display: inline-block;
             width: 16px;
@@ -291,9 +291,9 @@
             vertical-align: middle;
         }
 
-        /* 任务进度条样式 */
+        
         .task-progress-container {
-            margin: 0; /* 移除margin，使用父容器的gap控制间距 */
+            margin: 0; 
             padding: 20px;
             border: 2px solid #000000;
             background-color: #f5f5f0;
@@ -334,7 +334,7 @@
             top: 0;
             left: 0;
             z-index: 1;
-            min-width: 2px; /* 确保即使是0%也有一点显示 */
+            min-width: 2px; 
         }
 
         .task-progress-text {
@@ -420,7 +420,7 @@
             to { transform: rotate(360deg); }
         }
 
-        /* 响应式设计 */
+        
         @media (max-width: 768px) {
             .main-content {
                 flex-direction: column;
@@ -438,7 +438,7 @@
             }
         }
 
-        /* 消息提示 */
+        
         .message {
             position: fixed;
             top: 20px;
@@ -467,7 +467,7 @@
             background-color: #fff0f0;
         }
 
-        /* Forum Engine 专用样式 */
+        
         .forum-container {
             display: none;
             height: 100%;
@@ -510,14 +510,14 @@
         }
 
         .forum-message.agent {
-            align-self: stretch; /* 占满整个宽度 */
+            align-self: stretch; 
             color: #000000;
-            width: 100%; /* 确保占满宽度 */
-            max-width: 100%; /* 移除最大宽度限制 */
-            margin: 0 0 20px 0; /* 移除左右边距 */
+            width: 100%; 
+            max-width: 100%; 
+            margin: 0 0 20px 0; 
         }
 
-        /* 不同Engine的颜色区分 */
+        
         .forum-message.agent:has(.forum-message-header:contains("Query Engine")) {
             background-color: #eaf1f8;
             border-color: #608ab1;
@@ -548,7 +548,7 @@
             border-color: #6a9a6e;
         }
 
-        /* 备用方案：通过JavaScript添加的类 */
+        
         .forum-message.query-engine {
             background-color: #eaf1f8;
             border-color: #608ab1;
@@ -594,16 +594,16 @@
             border-color: #8e6a9f;
         }
         
-        /* HOST主持人样式 */
+        
         .forum-message.host {
             align-self: stretch;
-            background-color: #fff8dc;  /* 浅黄色背景 */
-            border-color: #daa520;  /* 金色边框 */
+            background-color: #fff8dc;  
+            border-color: #daa520;  
             color: #000000;
             width: 100%;
             max-width: 100%;
             margin: 0 0 20px 0;
-            font-style: italic;  /* 斜体字体显示主持人发言 */
+            font-style: italic;  
         }
 
         .forum-message-header {
@@ -624,7 +624,7 @@
             margin-top: 5px;
         }
 
-        /* Report Engine 专用样式 */
+        
         .report-container {
             display: none;
             height: 100%;
@@ -638,14 +638,14 @@
 
         .report-content {
             flex: 1;
-            padding: 10px 20px 20px 20px; /* 减少上边距 */
+            padding: 10px 20px 20px 20px; 
             overflow-y: auto;
             overflow-x: hidden;
             background-color: #ffffff;
             display: flex;
             flex-direction: column;
-            min-height: 0; /* 允许子元素缩小 */
-            gap: 15px; /* 统一子元素间距 */
+            min-height: 0; 
+            gap: 15px; 
         }
 
         .report-controls {
@@ -687,7 +687,7 @@
 
         .report-status {
             padding: 15px;
-            margin: 0; /* 移除margin，使用父容器的gap控制间距 */
+            margin: 0; 
             border: 2px solid #000000;
             background-color: #f8f9fa;
             font-family: 'Courier New', monospace;
@@ -696,7 +696,7 @@
         .report-status.loading {
             border-color: #b8860b;
             background-color: #faf5e6;
-            /* 确保loading状态的报告框不会旋转 */
+            
             animation: none;
         }
 
@@ -714,25 +714,25 @@
             border: 2px solid #000000;
             background-color: #ffffff;
             min-height: 400px;
-            max-height: none; /* 移除最大高度限制 */
-            overflow-y: hidden; /* 强制不显示垂直滚动条 */
-            overflow-x: hidden; /* 强制不显示水平滚动条 */
-            flex: 1; /* 让预览区域占用剩余空间 */
+            max-height: none; 
+            overflow-y: hidden; 
+            overflow-x: hidden; 
+            flex: 1; 
         }
 
         .report-preview iframe {
             width: 100%;
             min-height: 400px;
             border: none;
-            /* 让iframe自适应内容高度 */
+            
             height: auto;
-            /* 强制不显示滚动条 */
+            
             overflow: hidden;
             scrollbar-width: none; /* Firefox */
             -ms-overflow-style: none; /* IE and Edge */
         }
         
-        /* 隐藏webkit浏览器的滚动条 */
+        
         .report-preview iframe::-webkit-scrollbar {
             display: none;
         }
@@ -749,7 +749,7 @@
 </head>
 <body>
     <div class="container">
-        <!-- 搜索框区域 -->
+
         <div class="search-section">
             <div class="search-title">BettaFish - A simple, extensible public-opinion analysis platform</div>
             <div class="search-box">
@@ -763,23 +763,23 @@
             <div class="upload-status" id="uploadStatus"></div>
         </div>
 
-        <!-- 主内容区域 -->
+
         <div class="main-content">
-            <!-- 嵌入页面区域 -->
+
             <div class="embedded-section">
                 <div class="embedded-header" id="embeddedHeader">Embedded application</div>
                 <div class="embedded-content" id="embeddedContent">
-                    <!-- 论坛聊天界面 -->
+
                     <div class="forum-container" id="forumContainer">
                         <div class="forum-chat-area" id="forumChatArea">
-                            <!-- 动态添加的Engine对话消息将在这里显示 -->
+
                         </div>
                     </div>
                     
-                    <!-- 报告引擎界面 -->
+
                     <div class="report-container" id="reportContainer">
                         <div class="report-content" id="reportContent">
-                            <!-- 报告内容将在这里显示 -->
+
                         </div>
                     </div>
                     
@@ -789,9 +789,9 @@
                 </div>
             </div>
 
-            <!-- 控制台输出区域 -->
+
             <div class="console-section">
-                <!-- 应用切换按钮 -->
+
                 <div class="app-switcher">
                     <button class="app-button active" data-app="insight">
                         <span class="status-indicator" id="status-insight"></span>
@@ -815,37 +815,37 @@
                     </button>
                 </div>
 
-                <!-- 控制台输出 -->
+
                 <div class="console-output" id="consoleOutput">
                     <div class="console-line">[System] Waiting for connection...</div>
                 </div>
             </div>
         </div>
 
-        <!-- 状态栏 -->
+
         <div class="status-bar">
             <span id="connectionStatus">Connecting...</span>
             <span id="systemTime"></span>
         </div>
     </div>
 
-    <!-- 消息提示 -->
+
     <div class="message" id="message"></div>
 
     <script>
-        // 全局变量
+        
         let socket;
         let currentApp = 'insight';
         let appStatus = {
             insight: 'stopped',
             media: 'stopped',
             query: 'stopped',
-            forum: 'running',  // Forum Engine 默认运行
+            forum: 'running',  
             report: 'stopped'  // Report Engine
         };
-        let customTemplate = ''; // 存储User上传的自定义模板内容
+        let customTemplate = ''; 
 
-        // 应用名称映射
+        
         const appNames = {
             insight: 'Insight Engine',
             media: 'Media Engine', 
@@ -854,7 +854,7 @@
             report: 'Report Engine'
         };
 
-        // 页面头部显示的完整Agent介绍
+        
         const agentTitles = {
             insight: 'Insight Agent - Private database analysis',
             media: 'Media Agent - Multimodal media analysis', 
@@ -863,7 +863,7 @@
             report: 'Report Agent - Final report generation'
         };
 
-        // 初始化
+        
         document.addEventListener('DOMContentLoaded', function() {
             initializeSocket();
             initializeEventListeners();
@@ -872,30 +872,30 @@
             checkStatus();
             setInterval(checkStatus, 5000);
             
-            // 初始化Report Engine锁定状态检查
-            checkReportLockStatus();
-            reportLockCheckInterval = setInterval(checkReportLockStatus, 10000); // 每10秒检查一次
             
-            // 定期刷新控制台输出
+            checkReportLockStatus();
+            reportLockCheckInterval = setInterval(checkReportLockStatus, 10000); 
+            
+            
             setInterval(() => {
                 refreshConsoleOutput();
             }, 1000);
             
-            // 定期刷新论坛对话（实时更新）
+            
             setInterval(() => {
                 refreshForumMessages();
             }, 2000);
             
-            // 初始化论坛相关功能
+            
             initializeForum();
             
-            // 延迟预加载iframe以确保应用启动完成
+            
             setTimeout(() => {
                 preloadIframes();
             }, 3000);
         });
 
-        // Socket.IO连接
+        
         function initializeSocket() {
             socket = io();
 
@@ -909,12 +909,12 @@
             });
 
             socket.on('console_output', function(data) {
-                // 处理控制台输出
+                
                 if (data.app === currentApp) {
                     addConsoleOutput(data.line);
                 }
                 
-                // 如果是forum的输出，同时也处理为论坛消息
+                
                 if (data.app === 'forum') {
                     const parsed = parseForumMessage(data.line);
                     if (parsed) {
@@ -932,9 +932,9 @@
             });
         }
 
-        // 事件监听器
+        
         function initializeEventListeners() {
-            // 搜索按钮
+            
             document.getElementById('searchButton').addEventListener('click', performSearch);
             document.getElementById('searchInput').addEventListener('keypress', function(e) {
                 if (e.key === 'Enter') {
@@ -942,10 +942,10 @@
                 }
             });
 
-            // 文件上传
+            
             document.getElementById('templateFileInput').addEventListener('change', handleTemplateUpload);
 
-            // 应用切换按钮
+            
             document.querySelectorAll('.app-button').forEach(button => {
                 button.addEventListener('click', function() {
                     const app = this.dataset.app;
@@ -954,7 +954,7 @@
             });
         }
 
-        // 执行搜索
+        
         function performSearch() {
             const query = document.getElementById('searchInput').value.trim();
             if (!query) {
@@ -966,34 +966,34 @@
             button.disabled = true;
             button.innerHTML = '<span class="loading"></span> Searching...';
 
-            // 清除现有报告，重置自动生成标志，为新搜索做准备
+            
             const reportPreview = document.getElementById('reportPreview');
             if (reportPreview) {
                 reportPreview.innerHTML = '<div class="report-loading">Waiting for new search results before generating the report...</div>';
             }
             
-            // 清除任务进度显示
+            
             const taskProgressArea = document.getElementById('taskProgressArea');
             if (taskProgressArea) {
                 taskProgressArea.innerHTML = '';
             }
             
-            // 重置自动生成相关标志
+            
             autoGenerateTriggered = false;
             reportTaskId = null;
             
-            // 停止可能正在进行的轮询
+            
             if (reportPollingInterval) {
                 clearInterval(reportPollingInterval);
                 reportPollingInterval = null;
             }
 
-            // 确保所有iframeInitialized
+            
             if (!iframesInitialized) {
                 preloadIframes();
             }
             
-            // 向所有运行中的应用发送搜索请求（通过刷新iframe传递参数）
+            
             let totalRunning = 0;
             const ports = { insight: 8501, media: 8502, query: 8503 };
             
@@ -1001,11 +1001,11 @@
                 if (appStatus[app] === 'running' && preloadedIframes[app]) {
                     totalRunning++;
                     
-                    // 构建搜索URL
+                    
                     const searchUrl = `http://${window.location.hostname}:${ports[app]}?query=${encodeURIComponent(query)}&auto_search=true`;
                     console.log(`Sending search request to ${app}: ${searchUrl}`);
                     
-                    // 直接更新主iframe的src来传递搜索参数
+                    
                     preloadedIframes[app].src = searchUrl;
                 }
             });
@@ -1021,11 +1021,11 @@
             }
         }
 
-        // 切换应用
+        
         function switchToApp(app) {
             if (app === currentApp) return;
 
-            // 检查Report Engine是否被锁定
+            
             if (app === 'report') {
                 const reportButton = document.querySelector(`[data-app="report"]`);
                 if (reportButton.classList.contains('locked')) {
@@ -1034,7 +1034,7 @@
                 }
             }
 
-            // 更新按钮状态
+            
             document.querySelectorAll('.app-button').forEach(btn => {
                 btn.classList.remove('active');
             });
@@ -1042,66 +1042,66 @@
 
             currentApp = app;
 
-            // 根据应用类型处理不同的显示逻辑
+            
             if (app === 'forum') {
                 // Switched to forum view
                 document.getElementById('embeddedHeader').textContent = 'Forum Engine - Multi-agent discussion';
                 
-                // 显示论坛容器，隐藏其他内容
+                
                 document.getElementById('forumContainer').classList.add('active');
                 document.getElementById('reportContainer').classList.remove('active');
                 
-                // 清空控制台并加载forum日志
+                
                 document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[System] Switched to forum view</div>';
                 loadForumLog();
                 
             } else if (app === 'report') {
-                // 切换到报告模式
+                
                 document.getElementById('embeddedHeader').textContent = 'Report Agent - Final report generation';
                 
-                // 显示报告容器，隐藏其他内容
+                
                 document.getElementById('reportContainer').classList.add('active');
                 document.getElementById('forumContainer').classList.remove('active');
                 
-                // 清空控制台并加载report日志
+                
                 document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[System] Switched to report generation view</div>';
                 loadReportLog();
                 
-                // 只在报告界面Not initialized时才重新加载
+                
                 const reportContent = document.getElementById('reportContent');
                 if (!reportContent || reportContent.children.length === 0) {
                     loadReportInterface();
                 }
                 
-                // 切换到report页面时检查是否可以自动生成报告
+                
                 setTimeout(() => {
                     checkReportLockStatus();
                 }, 500);
                 
             } else {
-                // 切换到普通Engine模式
+                
                 document.getElementById('embeddedHeader').textContent = agentTitles[app] || appNames[app];
                 
-                // 隐藏论坛和报告容器
+                
                 document.getElementById('forumContainer').classList.remove('active');
                 document.getElementById('reportContainer').classList.remove('active');
                 
-                // 清空并加载新的控制台输出
+                
                 document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[System] Switched to ' + appNames[app] + '</div>';
                 
-                // 重置行计数
+                
                 lastLineCount[app] = 0;
                 loadConsoleOutput(app);
             }
 
-            // 更新嵌入页面
+            
             updateEmbeddedPage(app);
         }
 
-        // 存储最后显示的行数，避免重复加载
+        
         let lastLineCount = {};
         
-        // 加载控制台输出
+        
         function loadConsoleOutput(app) {
             if (app === 'forum') {
                 loadForumLog();
@@ -1119,7 +1119,7 @@
                 if (data.success && data.output.length > 0) {
                     const consoleOutput = document.getElementById('consoleOutput');
                     
-                    // 只添加新的行
+                    
                     const lastCount = lastLineCount[app] || 0;
                     const newLines = data.output.slice(lastCount);
                     
@@ -1139,7 +1139,7 @@
             });
         }
         
-        // 刷新当前应用的控制台输出
+        
         function refreshConsoleOutput() {
             if (currentApp === 'forum') {
                 refreshForumLog();
@@ -1158,7 +1158,7 @@
                     if (data.success && data.output.length > 0) {
                         const consoleOutput = document.getElementById('consoleOutput');
                         
-                        // 只添加新的行
+                        
                         const lastCount = lastLineCount[currentApp] || 0;
                         const newLines = data.output.slice(lastCount);
                         
@@ -1181,7 +1181,7 @@
             }
         }
 
-        // 添加控制台输出
+        
         function addConsoleOutput(line) {
             const consoleOutput = document.getElementById('consoleOutput');
             const div = document.createElement('div');
@@ -1189,15 +1189,15 @@
             div.textContent = line;
             consoleOutput.appendChild(div);
 
-            // 自动滚动到底部显示最新内容
+            
             consoleOutput.scrollTop = consoleOutput.scrollHeight;
         }
 
-        // 预加载的iframe存储
+        
         let preloadedIframes = {};
         let iframesInitialized = false;
         
-        // 预加载所有iframe（只执行一次）
+        
         function preloadIframes() {
             if (iframesInitialized) return;
             
@@ -1216,7 +1216,7 @@
                 iframe.style.display = 'none';
                 iframe.id = `iframe-${app}`;
                 
-                // 直接添加到content区域
+                
                 content.appendChild(iframe);
                 preloadedIframes[app] = iframe;
                 
@@ -1227,93 +1227,93 @@
             console.log('All iframes preloaded; ready for seamless switching.');
         }
 
-        // 更新嵌入页面
+        
         function updateEmbeddedPage(app) {
             const header = document.getElementById('embeddedHeader');
             const content = document.getElementById('embeddedContent');
             
-            // 如果是Forum Engine，直接显示论坛界面
+            
             if (app === 'forum') {
                 header.textContent = 'Forum Engine - Multi-agent discussion';
                 
-                // 隐藏所有iframe
+                
                 if (typeof preloadedIframes !== 'undefined') {
                     Object.values(preloadedIframes).forEach(iframe => {
                         iframe.style.display = 'none';
                     });
                 }
                 
-                // 移除占位符
+                
                 const placeholder = content.querySelector('.status-placeholder');
                 if (placeholder) {
                     placeholder.remove();
                 }
                 
-                // 显示论坛容器，隐藏报告容器
+                
                 document.getElementById('forumContainer').classList.add('active');
                 document.getElementById('reportContainer').classList.remove('active');
                 return;
             }
             
-            // 如果是Report Engine，显示报告界面
+            
             if (app === 'report') {
                 header.textContent = 'Report Agent - Final report generation';
                 
-                // 隐藏所有iframe
+                
                 if (typeof preloadedIframes !== 'undefined') {
                     Object.values(preloadedIframes).forEach(iframe => {
                         iframe.style.display = 'none';
                     });
                 }
                 
-                // 移除占位符
+                
                 const placeholder = content.querySelector('.status-placeholder');
                 if (placeholder) {
                     placeholder.remove();
                 }
                 
-                // 显示报告容器，隐藏论坛容器
+                
                 document.getElementById('reportContainer').classList.add('active');
                 document.getElementById('forumContainer').classList.remove('active');
                 return;
             }
             
-            // 隐藏论坛和报告容器
+            
             document.getElementById('forumContainer').classList.remove('active');
             document.getElementById('reportContainer').classList.remove('active');
 
             header.textContent = agentTitles[app] || appNames[app] || app;
 
-            // 如果应用正在运行，显示对应的iframe
+            
             if (appStatus[app] === 'running') {
-                // 确保iframeInitialized
+                
                 if (!iframesInitialized) {
                     preloadIframes();
                 }
                 
-                // 隐藏所有iframe
+                
                 Object.values(preloadedIframes).forEach(iframe => {
                     iframe.style.display = 'none';
                 });
                 
-                // 移除占位符
+                
                 const placeholder = content.querySelector('.status-placeholder');
                 if (placeholder) {
                     placeholder.remove();
                 }
                 
-                // 显示当前应用的iframe
+                
                 if (preloadedIframes[app]) {
                     preloadedIframes[app].style.display = 'block';
                     console.log(`Switched to ${app} application without a page reload.`);
                 }
             } else {
-                // 隐藏所有iframe
+                
                 Object.values(preloadedIframes).forEach(iframe => {
                     iframe.style.display = 'none';
                 });
                 
-                // 显示状态信息
+                
                 let placeholder = content.querySelector('.status-placeholder');
                 if (!placeholder) {
                     placeholder = document.createElement('div');
@@ -1329,7 +1329,7 @@
             }
         }
 
-        // 检查应用状态
+        
         function checkStatus() {
             fetch('/api/status')
             .then(response => response.json())
@@ -1341,10 +1341,10 @@
             });
         }
 
-        // 更新应用状态
+        
         function updateAppStatus(data) {
             for (const [app, info] of Object.entries(data)) {
-                // 适配实际的API格式：{app: {status: string, port: int, output_lines: int}}
+                
                 const status = info.status === 'running' ? 'running' : 'stopped';
                 appStatus[app] = status;
                 
@@ -1354,27 +1354,27 @@
                 }
             }
 
-            // 如果当前显示的应用状态发生变化，更新嵌入页面
+            
             updateEmbeddedPage(currentApp);
         }
 
-        // 更新连接状态
+        
         function updateConnectionStatus(status) {
             document.getElementById('connectionStatus').textContent = status;
         }
 
-        // 更新时间
+        
         function updateTime() {
             const now = new Date();
             const timeString = now.toLocaleTimeString('zh-CN');
             document.getElementById('systemTime').textContent = timeString;
         }
 
-        // 显示消息
+        
         function showMessage(text, type = 'info') {
             const message = document.getElementById('message');
             
-            // 清除之前的定时器
+            
             if (message.hideTimer) {
                 clearTimeout(message.hideTimer);
             }
@@ -1385,7 +1385,7 @@
 
             message.hideTimer = setTimeout(() => {
                 message.classList.remove('show');
-                // 延迟清除内容，等待动画完成
+                
                 setTimeout(() => {
                     message.textContent = '';
                     message.className = 'message';
@@ -1393,7 +1393,7 @@
             }, 3000);
         }
 
-        // 处理模板文件上传
+        
         function handleTemplateUpload(event) {
             const file = event.target.files[0];
             const statusDiv = document.getElementById('uploadStatus');
@@ -1405,7 +1405,7 @@
                 return;
             }
 
-            // 检查文件类型
+            
             const allowedTypes = ['text/markdown', 'text/plain', '.md', '.txt'];
             const fileName = file.name.toLowerCase();
             const isValidType = fileName.endsWith('.md') || fileName.endsWith('.txt') || 
@@ -1419,7 +1419,7 @@
                 return;
             }
 
-            // 检查文件大小 (最大 1MB)
+            
             const maxSize = 1024 * 1024; // 1MB
             if (file.size > maxSize) {
                 statusDiv.textContent = 'Error: File size must not exceed 1 MB.';
@@ -1432,7 +1432,7 @@
             statusDiv.textContent = 'Reading file...';
             statusDiv.className = 'upload-status';
 
-            // 读取文件内容
+            
             const reader = new FileReader();
             reader.onload = function(e) {
                 try {
@@ -1458,14 +1458,14 @@
             reader.readAsText(file, 'utf-8');
         }
 
-        // Forum Engine 相关函数
+        
         let forumLogLineCount = 0;
         
-        // Report Engine 相关函数
+        
         let reportLogLineCount = 0;
         let reportLockCheckInterval = null;
 
-        // 实时刷新论坛消息（适用于所有页面）
+        
         function refreshForumMessages() {
             fetch('/api/forum/log')
             .then(response => response.json())
@@ -1473,7 +1473,7 @@
                 if (data.success && data.log_lines.length > forumLogLineCount) {
                     console.log(`Forum: ${data.log_lines.length} log lines found; previously processed ${forumLogLineCount}.`);
                     
-                    // 只处理新增的日志行
+                    
                     const newLines = data.log_lines.slice(forumLogLineCount);
                     newLines.forEach((line, index) => {
                         console.log(`Forum: processing new line ${forumLogLineCount + index + 1}: ${line}`);
@@ -1491,19 +1491,19 @@
             });
         }
 
-        // 初始化论坛功能
+        
         function initializeForum() {
-            // 初始化时加载一次论坛日志
+            
             refreshForumMessages();
         }
 
-        // 加载论坛日志
+        
         function loadForumLog() {
             fetch('/api/forum/log')
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    // 清空对话区
+                    
                     const chatArea = document.getElementById('forumChatArea');
                     chatArea.innerHTML += `
                         <div class="forum-message system">
@@ -1513,7 +1513,7 @@
                         </div>
                     `;
                     
-                    // 加载控制台日志
+                    
                     const consoleOutput = document.getElementById('consoleOutput');
                     consoleOutput.innerHTML = '<div class="console-line">[System] Forum Engine log output</div>';
                     
@@ -1524,21 +1524,21 @@
                             div.textContent = line;
                             consoleOutput.appendChild(div);
                             
-                            // 解析并添加到对话区
+                            
                             const parsed = parseForumMessage(line);
                             //if (parsed) {
                                 //addForumMessage(parsed);
                             //}
                         });
                         
-                        // 重置计数器以确保后续消息能正确显示
+                        
                         forumLogLineCount = data.log_lines.length;
                     } else {
-                        // 如果没有日志，重置计数器
+                        
                         forumLogLineCount = 0;
                     }
                     
-                    // 如果有解析的消息，直接使用
+                    
                     if (data.parsed_messages && data.parsed_messages.length > 0) {
                         data.parsed_messages.forEach(message => {
                             // addForumMessage(message);
@@ -1553,7 +1553,7 @@
             });
         }
 
-        // 刷新论坛日志
+        
         function refreshForumLog() {
             fetch('/api/forum/log')
             .then(response => response.json())
@@ -1561,7 +1561,7 @@
                 if (data.success && data.log_lines.length > forumLogLineCount) {
                     const consoleOutput = document.getElementById('consoleOutput');
                     
-                    // 只添加新的行
+                    
                     const newLines = data.log_lines.slice(forumLogLineCount);
                     newLines.forEach(line => {
                         const div = document.createElement('div');
@@ -1569,7 +1569,7 @@
                         div.textContent = line;
                         consoleOutput.appendChild(div);
                         
-                        // 如果是论坛对话内容，也显示到左侧对话区
+                        
                         const parsed = parseForumMessage(line);
                         if (parsed) {
                             addForumMessage(parsed);
@@ -1585,9 +1585,9 @@
             });
         }
 
-        // 刷新Report Engine日志
-        // 检查Report Engine锁定状态并自动生成报告
-        let autoGenerateTriggered = false; // 防止重复触发
+        
+        
+        let autoGenerateTriggered = false; 
         
         function checkReportLockStatus() {
             fetch('/api/report/status')
@@ -1596,27 +1596,27 @@
                 const reportButton = document.querySelector('[data-app="report"]');
                 
                 if (data.success && data.engines_ready) {
-                    // 文件Ready，解锁按钮
+                    
                     reportButton.classList.remove('locked');
                     reportButton.title = 'Report Engine - Generate the final report\nAll agent outputs are ready.';
                     
-                    // 检查是否已经有报告在显示
+                    
                     const reportPreview = document.getElementById('reportPreview');
                     const hasReport = reportPreview && reportPreview.querySelector('iframe');
                     
-                    // 如果当前在report页面且还没有触发自动生成且没有正在进行的任务且没有已显示的报告，则自动生成报告
+                    
                     if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !hasReport) {
                         autoGenerateTriggered = true;
                         console.log('The lock was released and no report exists; starting report generation.');
                         setTimeout(() => {
                             generateReport();
-                        }, 1000); // 延迟1秒开始生成
+                        }, 1000); 
                     }
                 } else {
-                    // 文件未Ready，锁定按钮
+                    
                     reportButton.classList.add('locked');
                     
-                    // 构建详细的提示信息
+                    
                     let titleInfo = '\n';
                     
                     if (data.missing_files && data.missing_files.length > 0) {
@@ -1630,7 +1630,7 @@
             })
             .catch(error => {
                 console.error('Failed to check Report Engine status:', error);
-                // 出错时默认锁定
+                
                 const reportButton = document.querySelector('[data-app="report"]');
                 reportButton.classList.add('locked');
                 reportButton.title = 'Report Engine status check failed';
@@ -1644,7 +1644,7 @@
                 if (data.success && data.log_lines.length > reportLogLineCount) {
                     const consoleOutput = document.getElementById('consoleOutput');
                     
-                    // 只添加新的行
+                    
                     const newLines = data.log_lines.slice(reportLogLineCount);
                     newLines.forEach(line => {
                         const div = document.createElement('div');
@@ -1662,7 +1662,7 @@
             });
         }
 
-        // 加载Report Engine日志
+        
         function loadReportLog() {
             fetch('/api/report/log')
             .then(response => response.json())
@@ -1679,10 +1679,10 @@
                             consoleOutput.appendChild(div);
                         });
                         
-                        // 重置计数器以确保后续消息能正确显示
+                        
                         reportLogLineCount = data.log_lines.length;
                     } else {
-                        // 如果没有日志，重置计数器
+                        
                         reportLogLineCount = 0;
                     }
                     
@@ -1694,30 +1694,30 @@
             });
         }
 
-        // 解析论坛消息并添加到对话区
+        
         function parseForumMessage(logLine) {
             try {
-                // 解析日志行格式: [HH:MM:SS] [SOURCE] content
+                
                 const timeMatch = logLine.match(/^\[(\d{2}:\d{2}:\d{2})\]/);
                 if (!timeMatch) return null;
                 
                 const timestamp = timeMatch[1];
                 const restContent = logLine.substring(timeMatch[0].length).trim();
                 
-                // 解析源标签
+                
                 const sourceMatch = restContent.match(/^\[([^\]]+)\]\s*(.*)$/);
                 if (!sourceMatch) return null;
                 
                 const source = sourceMatch[1];
                 const content = sourceMatch[2];
                 
-                // 处理四种消息类型：三个Engine和HOST，过滤掉System消息和空内容
+                
                 if (!['QUERY', 'INSIGHT', 'MEDIA', 'HOST'].includes(source.toUpperCase()) || 
                     !content || content.includes('=== ForumEngine')) {
                     return null;
                 }
                 
-                // 根据源类型确定消息类型
+                
                 let messageType = 'agent';
                 let displayName = '';
                 
@@ -1737,10 +1737,10 @@
                         break;
                 }
                 
-                // 处理内容中的转义字符
+                
                 const displayContent = content.replace(/\\n/g, '\n').replace(/\\r/g, '');
                 
-                // 返回解析后的消息对象
+                
                 return {
                     type: messageType,
                     source: displayName,
@@ -1754,7 +1754,7 @@
             }
         }
 
-        // 添加论坛消息到对话区
+        
         function addForumMessage(data) {
             const chatArea = document.getElementById('forumChatArea');
             const messageDiv = document.createElement('div');
@@ -1762,12 +1762,12 @@
             const messageType = data.type || 'system';
             messageDiv.className = `forum-message ${messageType}`;
             
-            // 根据来源添加特定的CSS类用于颜色区分
+            
             if (data.source) {
                 const sourceClass = data.source.toLowerCase().replace(/\s+/g, '-');
                 messageDiv.classList.add(sourceClass);
                 
-                // 添加具体的engine类
+                
                 if (data.source.toLowerCase().includes('query')) {
                     messageDiv.classList.add('query-engine');
                 } else if (data.source.toLowerCase().includes('insight')) {
@@ -1779,7 +1779,7 @@
                 }
             }
             
-            // 构建消息头部，显示来源名称
+            
             const headerText = data.sender || data.source || getMessageHeader(messageType);
             
             messageDiv.innerHTML = `
@@ -1790,19 +1790,19 @@
             
             chatArea.appendChild(messageDiv);
             
-            // 自动滚动到底部
+            
             chatArea.scrollTop = chatArea.scrollHeight;
         }
 
-        // 格式化消息内容
+        
         function formatMessageContent(content) {
             if (!content) return '';
             
-            // 将换行符转换为HTML换行
+            
             return content.replace(/\n/g, '<br>');
         }
 
-        // 获取消息头部
+        
         function getMessageHeader(type) {
             switch(type) {
                 case 'user': return 'User';
@@ -1813,20 +1813,20 @@
             }
         }
 
-        // Report Engine 相关函数
+        
         let reportTaskId = null;
         let reportPollingInterval = null;
 
-        // 加载报告界面
+        
         function loadReportInterface() {
             const reportContent = document.getElementById('reportContent');
             
-            // 检查ReportEngine状态
+            
             fetch('/api/report/status')
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    // 更新ReportEngine状态指示器
+                    
                     const indicator = document.getElementById('status-report');
                     if (indicator) {
                         if (data.initialized) {
@@ -1838,7 +1838,7 @@
                         }
                     }
                     
-                    // 渲染报告界面
+                    
                     renderReportInterface(data);
                 } else {
                     reportContent.innerHTML = `
@@ -1849,7 +1849,7 @@
                 }
             })
             .catch(error => {
-                console.error('加载报告界面失败:', error);
+                console.error('Failed to load the report interface:', error);
                 reportContent.innerHTML = `
                     <div class="report-status error">
                         <strong>Load failed:</strong> ${error.message}
@@ -1858,22 +1858,22 @@
             });
         }
 
-        // 渲染报告界面
+        
         function renderReportInterface(statusData) {
             const reportContent = document.getElementById('reportContent');
             
             let interfaceHTML = `
-                <!-- 固定的状态信息块 -->
+
                 <div class="engine-status-info" id="engineStatusBlock">
                     <div class="report-status" id="engineStatusContent">
                         <div>Initializing...</div>
                     </div>
                 </div>
                 
-                <!-- 任务进度区域 -->
+
                 <div id="taskProgressArea"></div>
                 
-                <!-- 报告预览区域 -->
+
                 <div class="report-preview" id="reportPreview">
                     <div class="report-loading">
                         Click “Generate final report” to create the consolidated analysis.
@@ -1883,10 +1883,10 @@
             
             reportContent.innerHTML = interfaceHTML;
             
-            // 立即更新状态信息
+            
             updateEngineStatusDisplay(statusData);
             
-            // 如果有当前任务，显示任务状态
+            
             if (statusData.current_task) {
                 const taskArea = document.getElementById('taskProgressArea');
                 if (taskArea) {
@@ -1895,9 +1895,9 @@
             }
         }
 
-        // 渲染任务状态（使用新的进度条样式）
+        
         function renderTaskStatus(task) {
-            // 状态文本的中文映射
+            
             const statusText = {
                 'running': 'Generating',
                 'completed': 'Completed',
@@ -1905,7 +1905,7 @@
                 'pending': 'Waiting'
             };
             
-            // 状态徽章样式
+            
             const statusBadgeClass = {
                 'running': 'task-status-running',
                 'completed': 'task-status-completed',
@@ -1913,7 +1913,7 @@
                 'pending': 'task-status-running'
             };
             
-            // 为运行状态添加加载指示器
+            
             const loadingIndicator = task.status !== 'completed' && task.status !== 'error' 
                 ? '<span class="report-loading-spinner"></span>' 
                 : '';
@@ -1962,23 +1962,23 @@
             return statusHTML;
         }
 
-        // 生成报告
+        
         function generateReport() {
             const query = document.getElementById('searchInput').value.trim() || 'Public-opinion analysis report';
             
-            // 重置日志计数器，因为后台会清空日志文件
+            
             reportLogLineCount = 0;
             
-            // 清空控制台显示
+            
             const consoleOutput = document.getElementById('consoleOutput');
             consoleOutput.innerHTML = '<div class="console-line">[System] Starting report generation; logs have been reset</div>';
             
-            // 按钮已移除，None需操作按钮状态
             
-            // 在现有状态信息后添加任务进度状态，而不是替换
+            
+            
             addTaskProgressStatus('Starting the report-generation task...', 'loading');
             
-            // 构建请求数据，包含自定义模板（如果有的话）
+            
             const requestData = { query: query };
             if (customTemplate && customTemplate.trim()) {
                 requestData.custom_template = customTemplate;
@@ -1998,26 +1998,26 @@
                     reportTaskId = data.task_id;
                     showMessage('Report generation started', 'success');
                     
-                    // 更新任务状态显示
+                    
                     updateTaskProgressStatus({
                         task_id: data.task_id,
                         query: query,
                         status: 'running',
-                        progress: 5, // 初始进度设为5%，确保进度条可见
+                        progress: 5, 
                         created_at: new Date().toISOString(),
                         updated_at: new Date().toISOString()
                     });
                     
-                    // 立即刷新一次日志以确保同步
+                    
                     setTimeout(() => {
                         refreshReportLog();
                     }, 500);
                     
-                    // 开始轮询任务状态
+                    
                     startProgressPolling(data.task_id);
                 } else {
                     updateTaskProgressStatus(null, 'error', 'Start failed: ' + data.error);
-                    // 重置标志允许重新尝试
+                    
                     autoGenerateTriggered = false;
                     reportTaskId = null;
                 }
@@ -2025,13 +2025,13 @@
             .catch(error => {
                 console.error('Report generation failed:', error);
                 updateTaskProgressStatus(null, 'error', 'Report generation failed: ' + error.message);
-                // 重置标志允许重新尝试
+                
                 autoGenerateTriggered = false;
                 reportTaskId = null;
             });
         }
 
-        // 开始进度轮询
+        
         function startProgressPolling(taskId) {
             if (reportPollingInterval) {
                 clearInterval(reportPollingInterval);
@@ -2042,7 +2042,7 @@
             }, 2000);
         }
 
-        // 检查任务进度
+        
         function checkTaskProgress(taskId) {
             fetch(`/api/report/progress/${taskId}`)
             .then(response => response.json())
@@ -2050,35 +2050,35 @@
                 if (data.success) {
                     updateProgressDisplay(data.task);
                     
-                    // 在检查进度时也刷新日志
+                    
                     refreshReportLog();
                     
                     if (data.task.status === 'completed') {
                         clearInterval(reportPollingInterval);
                         showMessage('Report generation completed!', 'success');
                         
-                        // 自动显示报告
+                        
                         viewReport(taskId);
                         
-                        // 重置自动生成标志，允许下次有新内容时自动生成
+                        
                         autoGenerateTriggered = false;
                         reportTaskId = null;
                     } else if (data.task.status === 'error') {
                         clearInterval(reportPollingInterval);
-                        showMessage('报告Generation failed: ' + data.task.error_message, 'error');
+                        showMessage('Report generation failed: ' + data.task.error_message, 'error');
                         
-                        // 重置自动生成标志，允许重新尝试
+                        
                         autoGenerateTriggered = false;
                         reportTaskId = null;
                     }
                 }
             })
             .catch(error => {
-                console.error('检查进度失败:', error);
+                console.error('Failed to check report progress:', error);
             });
         }
 
-        // 添加任务进度状态（使用固定区域）
+        
         function addTaskProgressStatus(message, status) {
             const taskArea = document.getElementById('taskProgressArea');
             
@@ -2095,7 +2095,7 @@
             }
         }
         
-        // 更新任务进度状态（使用固定区域）
+        
         function updateTaskProgressStatus(task, status = null, errorMessage = null) {
             const taskArea = document.getElementById('taskProgressArea');
             
@@ -2124,12 +2124,12 @@
             }
         }
 
-        // 更新进度显示（保持向后兼容）
+        
         function updateProgressDisplay(task) {
             updateTaskProgressStatus(task);
         }
 
-        // 查看报告
+        
         function viewReport(taskId) {
             const reportPreview = document.getElementById('reportPreview');
             reportPreview.innerHTML = '<div class="report-loading"><span class="report-loading-spinner"></span>Loading report...</div>';
@@ -2145,16 +2145,16 @@
             .then(rawContent => {
                 let htmlContent = rawContent;
                 
-                // 检查是否是JSON格式的响应（包含html_content字段）
+                
                 try {
                     if (rawContent.includes('"html_content":')) {
-                        // 提取JSON中的html_content
+                        
                         const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
                         if (jsonMatch) {
                             const jsonData = JSON.parse(jsonMatch[0]);
                             if (jsonData.html_content) {
                                 htmlContent = jsonData.html_content;
-                                // 处理转义字符
+                                
                                 htmlContent = htmlContent.replace(/\\"/g, '"').replace(/\\n/g, '\n');
                             }
                         }
@@ -2163,7 +2163,7 @@
                     console.warn('Could not parse the report as JSON; using the original content:', e);
                 }
                 
-                // 创建iframe来显示HTML内容
+                
                 const iframe = document.createElement('iframe');
                 iframe.style.width = '100%';
                 iframe.style.border = 'none';
@@ -2177,27 +2177,27 @@
                 reportPreview.innerHTML = '';
                 reportPreview.appendChild(iframe);
                 
-                // 将HTML内容写入iframe
+                
                 iframe.contentDocument.open();
                 iframe.contentDocument.write(htmlContent);
                 iframe.contentDocument.close();
                 
-                // 确保iframe内部文档也不显示滚动条
+                
                 const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
                 if (iframeDoc) {
-                    // 设置body样式
+                    
                     if (iframeDoc.body) {
                         iframeDoc.body.style.overflow = 'hidden';
                         iframeDoc.body.style.scrollbarWidth = 'none';
                         iframeDoc.body.style.msOverflowStyle = 'none';
                     }
-                    // 设置html样式
+                    
                     if (iframeDoc.documentElement) {
                         iframeDoc.documentElement.style.overflow = 'hidden';
                         iframeDoc.documentElement.style.scrollbarWidth = 'none';
                         iframeDoc.documentElement.style.msOverflowStyle = 'none';
                     }
-                    // 添加CSS规则隐藏webkit滚动条
+                    
                     const style = iframeDoc.createElement('style');
                     style.textContent = `
                         body::-webkit-scrollbar, html::-webkit-scrollbar {
@@ -2212,17 +2212,17 @@
                     iframeDoc.head.appendChild(style);
                 }
                 
-                // 等待内容加载完成后调整iframe高度
+                
                 iframe.onload = function() {
                     setTimeout(() => {
                         try {
-                            // 获取iframe内容的实际高度
+                            
                             const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
                             
-                            // 等待所有资源加载完成
+                            
                             let contentHeight = 0;
                             
-                            // 尝试多种方式获取内容高度
+                            
                             if (iframeDoc.body) {
                                 contentHeight = Math.max(
                                     iframeDoc.body.scrollHeight || 0,
@@ -2240,25 +2240,25 @@
                                 );
                             }
                             
-                            // 设置iframe高度为内容高度，最小800px
+                            
                             const finalHeight = Math.max(contentHeight + 100, 800); // Add a 100px buffer.
                             iframe.style.height = finalHeight + 'px';
                             
                             console.log(`Report iframe height set to ${finalHeight}px (content height: ${contentHeight}px).`);
                             
-                            // 确保父容器也能正确显示
+                            
                             reportPreview.style.minHeight = finalHeight + 'px';
                             
                         } catch (error) {
                             console.error('Failed to adjust report iframe height:', error);
-                            // 如果调整失败，使用更大的默认高度
+                            
                             iframe.style.height = '1200px';
                             reportPreview.style.minHeight = '1200px';
                         }
                     }, 1000); // Wait one second for the content to finish rendering.
                 };
                 
-                // 备用方案：如果onload没有触发，延迟调整高度
+                
                 setTimeout(() => {
                     if (iframe.style.height === 'auto' || iframe.style.height === '') {
                         iframe.style.height = '1200px';
@@ -2277,14 +2277,14 @@
             });
         }
 
-        // 检查报告状态（不重新加载整个界面）
+        
         function checkReportStatus() {
-            // 只更新状态信息，不重新渲染整个界面
+            
             fetch('/api/report/status')
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    // 更新ReportEngine状态指示器
+                    
                     const indicator = document.getElementById('status-report');
                     if (indicator) {
                         if (data.initialized) {
@@ -2296,7 +2296,7 @@
                         }
                     }
                     
-                    // 更新状态信息（如果存在）
+                    
                     updateEngineStatusDisplay(data);
                     
                     showMessage('Status check completed', 'success');
@@ -2310,15 +2310,15 @@
             });
         }
         
-        // 更新引擎状态显示（只更新文本内容）
+        
         function updateEngineStatusDisplay(statusData) {
             const statusContent = document.getElementById('engineStatusContent');
             
             if (statusContent) {
-                // 确定状态样式
+                
                 const statusClass = statusData.initialized ? 'success' : 'error';
                 
-                // 更新状态信息内容
+                
                 let statusHTML = '';
                 if (statusData.initialized) {
                     statusHTML = `
@@ -2332,7 +2332,7 @@
                     statusHTML = `<strong>ReportEngineStatus:</strong> Not initialized`;
                 }
                 
-                // 更新内容和样式
+                
                 statusContent.innerHTML = statusHTML;
                 statusContent.className = `report-status ${statusClass}`;
             }
