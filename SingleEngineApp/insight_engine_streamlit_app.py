@@ -48,7 +48,7 @@ def main():
         layout="wide"
     )
 
-    ("Insight Agent")
+    st.title("Insight Agent")
     st.markdown("AI agent for deep analysis of the private public-opinion database")
     st.markdown("Analyzes historical discussions and trends collected from supported social platforms and technology communities.")
 
