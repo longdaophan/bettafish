@@ -17,7 +17,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Build-2496ED?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/)
 
 
-[English](./README-EN.md) | [中文文档](./README.md)
+[English documentation](./README-EN.md)
 
 </div>
 
@@ -133,8 +133,8 @@ Weibo_PublicOpinion_AnalysisSystem/
 │   │   ├── template_selection.py  # Template selection node
 │   │   └── html_generation.py     # HTML generation node
 │   ├── report_template/           # Report template library
-│   │   ├── 社会公共热点事件分析.md
-│   │   ├── 商业品牌舆情监测.md
+│   │   ├── Public Social-Issue Analysis Template
+│   │   ├── Commercial Brand Monitoring Template
 │   │   └── ...                    # More templates
 │   └── flask_interface.py         # Flask API interface
 ├── ForumEngine/                   # Forum engine simple implementation
@@ -593,3 +593,12 @@ Thanks to these excellent contributors:
 </a>
 
 ![Alt](https://repobeats.axiom.co/api/embed/e04e3eea4674edc39c148a7845c8d09c1b7b1922.svg "Repobeats analytics image")
+
+
+## Windows local deployment
+
+This fork includes a tested Windows-oriented configuration for Python 3.11, MySQL 8.4, local SearXNG, and an OpenAI-compatible LiteLLM gateway. Follow [WINDOWS_SETUP.md](./WINDOWS_SETUP.md) for the exact Command Prompt commands and configuration.
+
+The default local endpoints are MySQL at `127.0.0.1:3307`, SearXNG at `http://127.0.0.1:8888`, and LiteLLM at `https://litellm.toiraovat.com:404/` using `glm-4.5-flash`. The six agent roles inherit the shared LiteLLM credential and model unless overridden in `.env`.
+
+**Keep secrets out of Git.** Copy `.env.example` to `.env` and enter your own credentials there. The real `.env` file is ignored by Git.
