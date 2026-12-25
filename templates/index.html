@@ -958,7 +958,7 @@
         function performSearch() {
             const query = document.getElementById('searchInput').value.trim();
             if (!query) {
-                showMessage('请输入搜索内容', 'error');
+                showMessage('Enter a search query.', 'error');
                 return;
             }
 
@@ -1003,7 +1003,7 @@
                     
                     // 构建搜索URL
                     const searchUrl = `http://${window.location.hostname}:${ports[app]}?query=${encodeURIComponent(query)}&auto_search=true`;
-                    console.log(`向 ${app} 发送搜索请求: ${searchUrl}`);
+                    console.log(`Sending search request to ${app}: ${searchUrl}`);
                     
                     // 直接更新主iframe的src来传递搜索参数
                     preloadedIframes[app].src = searchUrl;
@@ -1012,11 +1012,11 @@
             
             if (totalRunning === 0) {
                 button.disabled = false;
-                button.innerHTML = '搜索';
+                button.innerHTML = 'Search';
                 showMessage('No application is running, so the search cannot start.', 'error');
             } else {
                 button.disabled = false;
-                button.innerHTML = '搜索';
+                button.innerHTML = 'Search';
                 showMessage(`Search request sent to ${totalRunning} application(s). The page will refresh to begin research.`, 'success');
             }
         }
@@ -1135,7 +1135,7 @@
                 }
             })
             .catch(error => {
-                console.error('加载输出失败:', error);
+                console.error('Failed to load output:', error);
             });
         }
         
@@ -1176,7 +1176,7 @@
                     }
                 })
                 .catch(error => {
-                    console.error('刷新输出失败:', error);
+                    console.error('Failed to refresh output:', error);
                 });
             }
         }
