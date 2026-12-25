@@ -23,7 +23,7 @@ class TemplateSelectionNode(BaseNode):
 
         available_templates = self._get_available_templates()
         if not available_templates:
-            self.log_info("No predefined templates found; using the default template.")
+            self.log_info("No predefined templates found; using the built-in fallback.")
             return self._get_fallback_template()
 
         try:
@@ -35,7 +35,7 @@ class TemplateSelectionNode(BaseNode):
         except Exception as exc:
             self.log_error(f"LLM template selection failed: {exc}")
 
-        return self._get_fallback_template()
+        return self._get_fallback_template(available_templates)
 
     def _llm_template_selection(
         self,
@@ -190,14 +190,56 @@ Explain the reason briefly in English."""
         }
         return descriptions.get(template_name, "General-purpose research report template.")
 
-    def _get_fallback_template(self) -> Dict[str, Any]:
-        """Return an empty fallback so the HTML generator can create a structure."""
-        self.log_info("Using an empty fallback template.")
+    def _get_fallback_template(
+        self,
+        available_templates: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """Select a real available template when LLM selection fails.
+
+        The previous fallback returned an empty template even when all six
+        predefined templates were present. That silently discarded the
+        application's report structure whenever template selection failed.
+        """
+        templates = available_templates or []
+        preferred_name = "public_hot_topic_event_analysis"
+        selected = next(
+            (item for item in templates if item.get("name") == preferred_name),
+            None,
+        )
+        if selected is None and templates:
+            selected = templates[0]
+
+        if selected is not None:
+            self.log_info(
+                f"Using available fallback template: {selected['name']}"
+            )
+            return {
+                "template_name": selected["name"],
+                "template_content": selected["content"],
+                "selection_reason": (
+                    "Template selection did not produce a valid choice; "
+                    "the available public hot-topic template was used as a "
+                    "deterministic fallback."
+                    if selected["name"] == preferred_name
+                    else "Template selection did not produce a valid choice; "
+                         "the first available template was used as a fallback."
+                ),
+            }
+
+        self.log_info("No template files are available; using the built-in default.")
         return {
             "template_name": "default_report_template",
-            "template_content": "",
+            "template_content": (
+                "# Research Analysis Report\n\n"
+                "## Executive Summary\n"
+                "Summarize the evidence and key findings for the research query.\n\n"
+                "## Analysis\n"
+                "Integrate the available agent findings and forum discussion.\n\n"
+                "## Conclusions and Recommendations\n"
+                "State evidence-backed conclusions, limitations, and next steps.\n"
+            ),
             "selection_reason": (
-                "No predefined template was selected; the report structure will "
-                "be generated from the supplied evidence."
+                "No predefined template files were available; a built-in "
+                "general-purpose report structure was used."
             ),
         }
