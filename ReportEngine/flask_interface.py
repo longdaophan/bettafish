@@ -170,6 +170,13 @@ def prepare_report():
             'error': 'Report Engine未初始化'
         }), 500
 
+    with task_lock:
+        if current_task and current_task.status == "running":
+            return jsonify({
+                'success': False,
+                'error': '请先等待当前报告生成任务完成，再开始新的搜索'
+            }), 409
+
     try:
         baseline = report_agent.reset_file_baseline()
         return jsonify({
