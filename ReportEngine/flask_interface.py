@@ -164,12 +164,16 @@ def get_status():
 @report_bp.route('/prepare', methods=['POST'])
 def prepare_report():
     """Reset file-count baselines before the next three-agent research run."""
+    global current_task
+
     if not report_agent:
         return jsonify({
             'success': False,
             'error': 'Report Engine未初始化'
         }), 500
 
+    # Serialize baseline reset against report generation. Completed/error task
+    # state belongs to the previous search and must not mask the next run.
     with task_lock:
         if current_task and current_task.status == "running":
             return jsonify({
@@ -177,19 +181,19 @@ def prepare_report():
                 'error': '请先等待当前报告生成任务完成，再开始新的搜索'
             }), 409
 
-    try:
-        baseline = report_agent.reset_file_baseline()
-        return jsonify({
-            'success': True,
-            'baseline_counts': baseline
-        })
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': f'无法重置报告输入基准: {str(e)}'
-        }), 500
+        try:
+            baseline = report_agent.reset_file_baseline()
+            current_task = None
+        except Exception as e:
+            return jsonify({
+                'success': False,
+                'error': f'无法重置报告输入基准: {str(e)}'
+            }), 500
 
-
+    return jsonify({
+        'success': True,
+        'baseline_counts': baseline
+    })
 @report_bp.route('/generate', methods=['POST'])
 def generate_report():
     """开始生成报告"""
