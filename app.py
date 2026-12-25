@@ -69,7 +69,7 @@ init_forum_log()
 
 
 def start_forum_engine():
-    """Start the ForumEngine"""
+    """Start ForumEngine monitoring"""
     try:
         from ForumEngine.monitor import start_forum_monitoring
         print("ForumEngine: starting forum...")
@@ -81,7 +81,7 @@ def start_forum_engine():
 
 
 def stop_forum_engine():
-    """Stop the ForumEngine"""
+    """Stop ForumEngine monitoring"""
     try:
         from ForumEngine.monitor import stop_forum_monitoring
         print("ForumEngine: stopping forum...")
@@ -91,7 +91,7 @@ def stop_forum_engine():
         print(f"ForumEngine: failed to stop forum: {e}")
 
 def parse_forum_log_line(line):
-    """Parse a forum.log line and extract dialogue information"""
+    """Parse a forum.log line and extract dialogue information."""
     import re
     
 
@@ -125,7 +125,7 @@ def parse_forum_log_line(line):
 
 
 def monitor_forum_log():
-    """Watch forum.log changes and push updates to the frontend"""
+    """Watch forum.log changes and push updates to the frontend."""
     import time
     from pathlib import Path
     
@@ -207,7 +207,7 @@ output_queues = {
 }
 
 def write_log_to_file(app_name, line):
-""""""
+    """Write log data to a file."""
     try:
         log_file_path = LOG_DIR / f"{app_name}.log"
         with open(log_file_path, 'a', encoding='utf-8') as f:
@@ -217,7 +217,7 @@ def write_log_to_file(app_name, line):
         print(f"Error writing log for {app_name}: {e}")
 
 def read_log_from_file(app_name, tail_lines=None):
-""""""
+    """Read log data from a file."""
     try:
         log_file_path = LOG_DIR / f"{app_name}.log"
         if not log_file_path.exists():
@@ -235,7 +235,7 @@ def read_log_from_file(app_name, tail_lines=None):
         return []
 
 def read_process_output(process, app_name):
-""""""
+    """Read process output and write it to a log file."""
     import select
     import sys
     
@@ -313,7 +313,7 @@ def start_streamlit_app(app_name, script_path, port):
         
 
         if not os.path.exists(script_path):
-            return False, f"File not found: {script_path}"
+            return False, f"File does not exist: {script_path}"
         
 
         log_file_path = LOG_DIR / f"{app_name}.log"
@@ -321,7 +321,7 @@ def start_streamlit_app(app_name, script_path, port):
             log_file_path.unlink()
         
 
-        start_msg = f"[{datetime.now().strftime('%H:%M:%S')}] Starting {app_name} application..."
+        start_msg = f"[{datetime.now().strftime('%H:%M:%S')}] Starting {app_name} ..."
         write_log_to_file(app_name, start_msg)
         
         cmd = [
@@ -371,10 +371,10 @@ def start_streamlit_app(app_name, script_path, port):
         )
         output_thread.start()
         
-        return True, f"{app_name} application is starting..."
+        return True, f"{app_name} Starting..."
         
     except Exception as e:
-        error_msg = f"Startup failed:  {str(e)}"
+        error_msg = f"Starting: {str(e)}"
         write_log_to_file(app_name, f"[{datetime.now().strftime('%H:%M:%S')}] {error_msg}")
         return False, error_msg
 
@@ -424,7 +424,7 @@ def check_app_status():
                 info['status'] = 'stopped'
 
 def wait_for_app_startup(app_name, max_wait_time=30):
-    """Wait for an application to finish starting."""
+"""Starting"""
     import time
     start_time = time.time()
     while time.time() - start_time < max_wait_time:
@@ -433,22 +433,22 @@ def wait_for_app_startup(app_name, max_wait_time=30):
             return False, "Process has stopped"
         
         if info['process'].poll() is not None:
-            return False, "Process failed to start."
+            return False, "Starting"
         
         try:
             response = requests.get(f"http://localhost:{info['port']}", timeout=2)
             if response.status_code == 200:
                 info['status'] = 'running'
-                return True, "Started successfully."
+                return True, "Starting"
         except:
             pass
         
         time.sleep(1)
     
-    return False, "Startup timed out."
+    return False, "Starting"
 
 def cleanup_processes():
-    """Clean up all processes"""
+    """Clean up all application processes."""
     for app_name in processes:
         stop_streamlit_app(app_name)
 
@@ -457,7 +457,7 @@ atexit.register(cleanup_processes)
 
 @app.route('/')
 def index():
-    """Home page"""
+    """Home page."""
     return render_template('index.html')
 
 @app.route('/api/status')
@@ -496,13 +496,13 @@ def start_app(app_name):
 
         startup_success, startup_message = wait_for_app_startup(app_name, 15)
         if not startup_success:
-            message += f" but the startup health check failed: {startup_message}"
+            message += f" Starting: {startup_message}"
     
     return jsonify({'success': success, 'message': message})
 
 @app.route('/api/stop/<app_name>')
 def stop_app(app_name):
-    """Stop the selected application"""
+    """Stop the selected application."""
     if app_name not in processes:
         return jsonify({'success': False, 'message': 'Unknown application'})
     
@@ -511,7 +511,7 @@ def stop_app(app_name):
 
 @app.route('/api/output/<app_name>')
 def get_output(app_name):
-    """Get application output"""
+    """Get application output."""
     if app_name not in processes:
         return jsonify({'success': False, 'message': 'Unknown application'})
     
@@ -553,25 +553,25 @@ def test_log(app_name):
     
     return jsonify({
         'success': True,
-        'message': f'Test message written to {app_name} log'
+        'message': f'Test message written to {app_name} '
     })
 
 @app.route('/api/forum/start')
 def start_forum_monitoring_api():
-    """Manually start the ForumEngine."""
+"""Start ForumEngine monitoring"""
     try:
         from ForumEngine.monitor import start_forum_monitoring
         success = start_forum_monitoring()
         if success:
-            return jsonify({'success': True, 'message': 'ForumEngine forum started'})
+            return jsonify({'success': True, 'message': 'ForumEngineStarting'})
         else:
-            return jsonify({'success': False, 'message': 'ForumEngine forum failed to start'})
+            return jsonify({'success': False, 'message': 'ForumEngineStarting'})
     except Exception as e:
-        return jsonify({'success': False, 'message': f'Failed to start forum:  {str(e)}'})
+        return jsonify({'success': False, 'message': f'Starting: {str(e)}'})
 
 @app.route('/api/forum/stop')
 def stop_forum_monitoring_api():
-    """Manually stop the ForumEngine."""
+"""Stop ForumEngine monitoring"""
     try:
         from ForumEngine.monitor import stop_forum_monitoring
         stop_forum_monitoring()
@@ -662,12 +662,12 @@ def search():
 
 @socketio.on('connect')
 def handle_connect():
-    """Client connection"""
+    """Client connection."""
     emit('status', 'Connected to Flask server')
 
 @socketio.on('request_status')
 def handle_status_request():
-    """Request a status update"""
+    """Request a status update."""
     check_app_status()
     emit('status_update', {
         app_name: {
@@ -679,7 +679,7 @@ def handle_status_request():
 
 if __name__ == '__main__':
 
-    print("Starting Streamlit applications...")
+    print("StartingStreamlit...")
     
 
     print("Stopping ForumEngine monitoring to avoid file conflicts...")
@@ -699,11 +699,11 @@ if __name__ == '__main__':
             print(f"{app_name}: {message}")
             
             if success:
-                print(f"Waiting for {app_name} to finish starting...")
+                print(f"Waiting for {app_name} Starting...")
                 startup_success, startup_message = wait_for_app_startup(app_name, 30)
-                print(f"{app_name} startup check:  {startup_message}")
+                print(f"{app_name} Starting: {startup_message}")
         else:
-            print(f"Error: {script_path} does not exist")
+            print(f"Error: {script_path} ")
     
     start_forum_engine()
     
@@ -712,11 +712,11 @@ if __name__ == '__main__':
         print("Initializing Report Engine...")
         if initialize_report_engine():
             print("Report Engine initialized successfully")
-            print("Report Engine baseline established; watching for file changes")
+            print("Report Engine baseline established; monitoring file changes")
         else:
             print("Report Engine initialization failed")
     
-    print("Starting Flask server...")
+    print("StartingFlask...")
     
     try:
 
