@@ -33,7 +33,7 @@ class DeepSearchAgent:
         Args:
             config: 配置对象，如果不提供则自动加载
         """
-        # 加载配置
+        #配置
         self.config = config or load_config()
         
         # 初始化LLM客户端
@@ -62,10 +62,10 @@ class DeepSearchAgent:
         # 确保输出目录存在
         os.makedirs(self.config.output_dir, exist_ok=True)
         
-        print(f"Insight Agent已初始化")
-        print(f"使用LLM: {self.llm_client.get_model_info()}")
-        print(f"搜索工具集: MediaCrawlerDB (支持5种本地数据库查询工具)")
-        print(f"情感分析: WeiboMultilingualSentiment (支持22种语言的情感分析)")
+        print(f"Insight Agent initialized.")
+        print(f"LLM: {self.llm_client.get_model_info()}")
+        print(f"Search tools: MediaCrawlerDB (5 local database query tools)")
+        print(f"Sentiment analysis: WeiboMultilingualSentiment (22 languages supported)")
     
     def _initialize_llm(self) -> LLMClient:
         """初始化LLM客户端"""
@@ -110,7 +110,7 @@ class DeepSearchAgent:
     
     def execute_search_tool(self, tool_name: str, query: str, **kwargs) -> DBResponse:
         """
-        执行指定的数据库查询工具（集成关键词优化中间件和情感分析）
+        执行指定的数据库Search工具（集成关键词优化中间件和情感分析）
         
         Args:
             tool_name: 工具名称，可选值：
@@ -119,7 +119,7 @@ class DeepSearchAgent:
                 - "search_topic_by_date": 按日期搜索话题
                 - "get_comments_for_topic": 获取话题评论
                 - "search_topic_on_platform": 平台定向搜索
-                - "analyze_sentiment": 对查询结果进行情感分析
+                - "analyze_sentiment": 对Search结果进行情感分析
             query: 搜索关键词/话题
             **kwargs: 额外参数（如start_date, end_date, platform, limit, enable_sentiment等）
                      enable_sentiment: 是否自动对搜索结果进行情感分析（默认True）
@@ -127,7 +127,7 @@ class DeepSearchAgent:
         Returns:
             DBResponse对象（可能包含情感分析结果）
         """
-        print(f"  → 执行数据库查询工具: {tool_name}")
+        print(f"  → Executing database query tool:  {tool_name}")
         
         # 对于热点内容搜索，不需要关键词优化（因为不需要query参数）
         if tool_name == "search_hot_content":
@@ -138,12 +138,12 @@ class DeepSearchAgent:
             # 检查是否需要进行情感分析
             enable_sentiment = kwargs.get("enable_sentiment", True)
             if enable_sentiment and response.results and len(response.results) > 0:
-                print(f"  🎭 开始对热点内容进行情感分析...")
+                print(f"  🎭 Starting sentiment analysis for trending content...")
                 sentiment_analysis = self._perform_sentiment_analysis(response.results)
                 if sentiment_analysis:
                     # 将情感分析结果添加到响应的parameters中
                     response.parameters["sentiment_analysis"] = sentiment_analysis
-                    print(f"  ✅ 情感分析完成")
+                    print(f"  ✅ Sentiment analysis completed.")
             
             return response
         
@@ -167,18 +167,18 @@ class DeepSearchAgent:
         # 对于需要搜索词的工具，使用关键词优化中间件
         optimized_response = keyword_optimizer.optimize_keywords(
             original_query=query,
-            context=f"使用{tool_name}工具进行查询"
+            context=f"使用{tool_name}工具进行Search"
         )
         
-        print(f"  🔍 原始查询: '{query}'")
-        print(f"  ✨ 优化后关键词: {optimized_response.optimized_keywords}")
+        print(f"  🔍 Original query: '{query}'")
+        print(f"  ✨ Optimized keywords: {optimized_response.optimized_keywords}")
         
-        # 使用优化后的关键词进行多次查询并整合结果
+        # 使用优化后的关键词进行多次Search并整合结果
         all_results = []
         total_count = 0
         
         for keyword in optimized_response.optimized_keywords:
-            print(f"    查询关键词: '{keyword}'")
+            print(f"    Search keyword: '{keyword}'")
             
             try:
                 if tool_name == "search_topic_globally":
@@ -191,7 +191,7 @@ class DeepSearchAgent:
                     # 使用配置文件中的默认值，忽略agent提供的limit_per_table参数
                     limit_per_table = self.config.default_search_topic_by_date_limit_per_table
                     if not start_date or not end_date:
-                        raise ValueError("search_topic_by_date工具需要start_date和end_date参数")
+                        raise ValueError("search_topic_by_date requires start_date and end_date parameters.")
                     response = self.search_agency.search_topic_by_date(topic=keyword, start_date=start_date, end_date=end_date, limit_per_table=limit_per_table)
                 elif tool_name == "get_comments_for_topic":
                     # 使用配置文件中的默认值，按关键词数量分配，但保证最小值
@@ -206,27 +206,27 @@ class DeepSearchAgent:
                     limit = self.config.default_search_topic_on_platform_limit // len(optimized_response.optimized_keywords)
                     limit = max(limit, 30)
                     if not platform:
-                        raise ValueError("search_topic_on_platform工具需要platform参数")
+                        raise ValueError("search_topic_on_platform requires the platform parameter.")
                     response = self.search_agency.search_topic_on_platform(platform=platform, topic=keyword, start_date=start_date, end_date=end_date, limit=limit)
                 else:
-                    print(f"    未知的搜索工具: {tool_name}，使用默认全局搜索")
+                    print(f"    Unknown search tool:  {tool_name}; using global search.")
                     response = self.search_agency.search_topic_globally(topic=keyword, limit_per_table=self.config.default_search_topic_globally_limit_per_table)
                 
                 # 收集结果
                 if response.results:
-                    print(f"     找到 {len(response.results)} 条结果")
+                    print(f"     Found {len(response.results)} results")
                     all_results.extend(response.results)
                     total_count += len(response.results)
                 else:
-                    print(f"     未找到结果")
+                    print(f"     No results found.")
                     
             except Exception as e:
-                print(f"      查询'{keyword}'时出错: {str(e)}")
+                print(f"      Search'{keyword}' failed:  {str(e)}")
                 continue
         
         # 去重和整合结果
         unique_results = self._deduplicate_results(all_results)
-        print(f"  总计找到 {total_count} 条结果，去重后 {len(unique_results)} 条")
+        print(f"  总计Found {total_count} results，去重后 {len(unique_results)} ")
         
         # 构建整合后的响应
         integrated_response = DBResponse(
@@ -249,13 +249,13 @@ class DeepSearchAgent:
             if sentiment_analysis:
                 # 将情感分析结果添加到响应的parameters中
                 integrated_response.parameters["sentiment_analysis"] = sentiment_analysis
-                print(f"  ✅ 情感分析完成")
+                print(f"  ✅ Sentiment analysis completed.")
         
         return integrated_response
     
     def _deduplicate_results(self, results: List) -> List:
         """
-        去重搜索结果
+        Deduplicate search results.
         """
         seen = set()
         unique_results = []
@@ -271,7 +271,7 @@ class DeepSearchAgent:
     
     def _perform_sentiment_analysis(self, results: List) -> Optional[Dict[str, Any]]:
         """
-        对搜索结果执行情感分析
+        Run sentiment analysis on search results.
         
         Args:
             results: 搜索结果列表
@@ -282,13 +282,13 @@ class DeepSearchAgent:
         try:
             # 初始化情感分析器（如果尚未初始化且未被禁用）
             if not self.sentiment_analyzer.is_initialized and not self.sentiment_analyzer.is_disabled:
-                print("    初始化情感分析模型...")
+                print("    Initializing the sentiment analysis model...")
                 if not self.sentiment_analyzer.initialize():
-                    print("     情感分析模型初始化失败，将直接透传原始文本")
+                    print("     Sentiment model initialization failed; passing through the original text.")
             elif self.sentiment_analyzer.is_disabled:
-                print("     情感分析功能已禁用，直接透传原始文本")
+                print("     Sentiment analysis is disabled; passing through the original text.")
 
-            # 将查询结果转换为字典格式
+            # 将Search结果转换为字典格式
             results_dict = []
             for result in results:
                 result_dict = {
@@ -310,12 +310,12 @@ class DeepSearchAgent:
             return sentiment_analysis.get("sentiment_analysis")
             
         except Exception as e:
-            print(f"    ❌ 情感分析过程中发生错误: {str(e)}")
+            print(f"    ❌ Sentiment analysis failed:  {str(e)}")
             return None
     
     def analyze_sentiment_only(self, texts: Union[str, List[str]]) -> Dict[str, Any]:
         """
-        独立的情感分析工具
+        Standalone sentiment-analysis tool.
         
         Args:
             texts: 单个文本或文本列表
@@ -323,16 +323,16 @@ class DeepSearchAgent:
         Returns:
             情感分析结果
         """
-        print(f"  → 执行独立情感分析")
+        print(f"  → Running standalone sentiment analysis.")
         
         try:
             # 初始化情感分析器（如果尚未初始化且未被禁用）
             if not self.sentiment_analyzer.is_initialized and not self.sentiment_analyzer.is_disabled:
-                print("    初始化情感分析模型...")
+                print("    Initializing the sentiment analysis model...")
                 if not self.sentiment_analyzer.initialize():
-                    print("     情感分析模型初始化失败，将直接透传原始文本")
+                    print("     Sentiment model initialization failed; passing through the original text.")
             elif self.sentiment_analyzer.is_disabled:
-                print("     情感分析功能已禁用，直接透传原始文本")
+                print("     Sentiment analysis is disabled; passing through the original text.")
             
             # 执行分析
             if isinstance(texts, str):
@@ -345,7 +345,7 @@ class DeepSearchAgent:
                 }
                 if not result.analysis_performed:
                     response["success"] = False
-                    response["warning"] = result.error_message or "情感分析功能不可用，已直接返回原始文本"
+                    response["warning"] = result.error_message or "Sentiment analysis is unavailable; the original text was returned."
                 return response
             else:
                 texts_list = list(texts)
@@ -361,14 +361,14 @@ class DeepSearchAgent:
                 if not batch_result.analysis_performed:
                     warning = next(
                         (r.error_message for r in batch_result.results if r.error_message),
-                        "情感分析功能不可用，已直接返回原始文本"
+                        "Sentiment analysis is unavailable; the original text was returned."
                     )
                     response["success"] = False
                     response["warning"] = warning
                 return response
                 
         except Exception as e:
-            print(f"    ❌ 情感分析过程中发生错误: {str(e)}")
+            print(f"    ❌ Sentiment analysis failed:  {str(e)}")
             return {
                 "success": False,
                 "error": str(e),
@@ -377,17 +377,17 @@ class DeepSearchAgent:
     
     def research(self, query: str, save_report: bool = True) -> str:
         """
-        执行深度研究
+        Running deep research.
         
         Args:
-            query: 研究查询
-            save_report: 是否保存报告到文件
+            query: 研究Search
+            save_report: Whether to save the report to disk
             
         Returns:
-            最终报告内容
+            Final report content
         """
         print(f"\n{'='*60}")
-        print(f"开始深度研究: {query}")
+        print(f"Starting deep research:  {query}")
         print(f"{'='*60}")
         
         try:
@@ -405,18 +405,18 @@ class DeepSearchAgent:
                 self._save_report(final_report)
             
             print(f"\n{'='*60}")
-            print("深度研究完成！")
+            print("Deep research completed.")
             print(f"{'='*60}")
             
             return final_report
             
         except Exception as e:
-            print(f"研究过程中发生错误: {str(e)}")
+            print(f"Research failed:  {str(e)}")
             raise e
     
     def _generate_report_structure(self, query: str):
         """生成报告结构"""
-        print(f"\n[步骤 1] 生成报告结构...")
+        print(f"\n[Step 1] Generating the report outline...")
         
         # 创建报告结构节点
         report_structure_node = ReportStructureNode(self.llm_client, query)
@@ -424,7 +424,7 @@ class DeepSearchAgent:
         # 生成结构并更新状态
         self.state = report_structure_node.mutate_state(state=self.state)
         
-        print(f"报告结构已生成，共 {len(self.state.paragraphs)} 个段落:")
+        print(f"Report outline generated with  {len(self.state.paragraphs)}  sections:")
         for i, paragraph in enumerate(self.state.paragraphs, 1):
             print(f"  {i}. {paragraph.title}")
     
@@ -433,7 +433,7 @@ class DeepSearchAgent:
         total_paragraphs = len(self.state.paragraphs)
         
         for i in range(total_paragraphs):
-            print(f"\n[步骤 2.{i+1}] 处理段落: {self.state.paragraphs[i].title}")
+            print(f"\n[Step 2.{i+1}] Processing section: {self.state.paragraphs[i].title}")
             print("-" * 50)
             
             # 初始搜索和总结
@@ -442,11 +442,11 @@ class DeepSearchAgent:
             # 反思循环
             self._reflection_loop(i)
             
-            # 标记段落完成
+            # 标记段落completed.
             self.state.paragraphs[i].research.mark_completed()
             
             progress = (i + 1) / total_paragraphs * 100
-            print(f"段落处理完成 ({progress:.1f}%)")
+            print(f"Section completed ({progress:.1f}%)")
     
     def _initial_search_and_summary(self, paragraph_index: int):
         """执行初始搜索和总结"""
@@ -458,19 +458,19 @@ class DeepSearchAgent:
             "content": paragraph.content
         }
         
-        # 生成搜索查询和工具选择
-        print("  - 生成搜索查询...")
+        # 生成搜索Search和工具选择
+        print("  - 生成搜索Search...")
         search_output = self.first_search_node.run(search_input)
         search_query = search_output["search_query"]
         search_tool = search_output.get("search_tool", "search_topic_globally")  # 默认工具
         reasoning = search_output["reasoning"]
         
-        print(f"  - 搜索查询: {search_query}")
-        print(f"  - 选择的工具: {search_tool}")
-        print(f"  - 推理: {reasoning}")
+        print(f"  - 搜索Search: {search_query}")
+        print(f"  - Selected tool:  {search_tool}")
+        print(f"  - Reasoning:  {reasoning}")
         
         # 执行搜索
-        print("  - 执行数据库查询...")
+        print("  - 执行数据库Search...")
         
         # 处理特殊参数
         search_kwargs = {}
@@ -485,13 +485,13 @@ class DeepSearchAgent:
                 if self._validate_date_format(start_date) and self._validate_date_format(end_date):
                     search_kwargs["start_date"] = start_date
                     search_kwargs["end_date"] = end_date
-                    print(f"  - 时间范围: {start_date} 到 {end_date}")
+                    print(f"  - Date range:  {start_date} to {end_date}")
                 else:
-                    print(f"    日期格式错误（应为YYYY-MM-DD），改用全局搜索")
-                    print(f"      提供的日期: start_date={start_date}, end_date={end_date}")
+                    print(f"    Invalid date format (expected YYYY-MM-DD); falling back to global search.")
+                    print(f"      Supplied dates:  start_date={start_date}, end_date={end_date}")
                     search_tool = "search_topic_globally"
             elif search_tool == "search_topic_by_date":
-                print(f"    search_topic_by_date工具缺少时间参数，改用全局搜索")
+                print(f"    search_topic_by_date is missing date parameters; falling back to global search.")
                 search_tool = "search_topic_globally"
         
         # 处理需要平台参数的工具
@@ -499,9 +499,9 @@ class DeepSearchAgent:
             platform = search_output.get("platform")
             if platform:
                 search_kwargs["platform"] = platform
-                print(f"  - 指定平台: {platform}")
+                print(f"  - Selected platform:  {platform}")
             else:
-                print(f"    search_topic_on_platform工具缺少平台参数，改用全局搜索")
+                print(f"    search_topic_on_platform is missing its platform parameter; falling back to global search.")
                 search_tool = "search_topic_globally"
         
         # 处理限制参数，使用配置文件中的默认值而不是agent提供的参数
@@ -548,18 +548,18 @@ class DeepSearchAgent:
                 })
         
         if search_results:
-            print(f"  - 找到 {len(search_results)} 个搜索结果")
+            print(f"  - Found {len(search_results)} search results")
             for j, result in enumerate(search_results, 1):
-                date_info = f" (发布于: {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
+                date_info = f" (published:  {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
                 print(f"    {j}. {result['title'][:50]}...{date_info}")
         else:
-            print("  - 未找到搜索结果")
+            print("  - No search results found.")
         
         # 更新状态中的搜索历史
         paragraph.research.add_search_results(search_query, search_results)
         
         # 生成初始总结
-        print("  - 生成初始总结...")
+        print("  - Generating the initial summary...")
         summary_input = {
             "title": paragraph.title,
             "content": paragraph.content,
@@ -574,14 +574,14 @@ class DeepSearchAgent:
             summary_input, self.state, paragraph_index
         )
         
-        print("  - 初始总结完成")
+        print("  - Initial summary completed.")
     
     def _reflection_loop(self, paragraph_index: int):
         """执行反思循环"""
         paragraph = self.state.paragraphs[paragraph_index]
         
         for reflection_i in range(self.config.max_reflections):
-            print(f"  - 反思 {reflection_i + 1}/{self.config.max_reflections}...")
+            print(f"  - Reflection {reflection_i + 1}/{self.config.max_reflections}...")
             
             # 准备反思输入
             reflection_input = {
@@ -590,15 +590,15 @@ class DeepSearchAgent:
                 "paragraph_latest_state": paragraph.research.latest_summary
             }
             
-            # 生成反思搜索查询
+            # 生成反思搜索Search
             reflection_output = self.reflection_node.run(reflection_input)
             search_query = reflection_output["search_query"]
             search_tool = reflection_output.get("search_tool", "search_topic_globally")  # 默认工具
             reasoning = reflection_output["reasoning"]
             
-            print(f"    反思查询: {search_query}")
-            print(f"    选择的工具: {search_tool}")
-            print(f"    反思推理: {reasoning}")
+            print(f"    反思Search: {search_query}")
+            print(f"    Selected tool:  {search_tool}")
+            print(f"    反思Reasoning:  {reasoning}")
             
             # 执行反思搜索
             # 处理特殊参数
@@ -614,13 +614,13 @@ class DeepSearchAgent:
                     if self._validate_date_format(start_date) and self._validate_date_format(end_date):
                         search_kwargs["start_date"] = start_date
                         search_kwargs["end_date"] = end_date
-                        print(f"    时间范围: {start_date} 到 {end_date}")
+                        print(f"    Date range:  {start_date} to {end_date}")
                     else:
-                        print(f"      日期格式错误（应为YYYY-MM-DD），改用全局搜索")
-                        print(f"        提供的日期: start_date={start_date}, end_date={end_date}")
+                        print(f"      Invalid date format (expected YYYY-MM-DD); falling back to global search.")
+                        print(f"        Supplied dates:  start_date={start_date}, end_date={end_date}")
                         search_tool = "search_topic_globally"
                 elif search_tool == "search_topic_by_date":
-                    print(f"      search_topic_by_date工具缺少时间参数，改用全局搜索")
+                    print(f"      search_topic_by_date is missing date parameters; falling back to global search.")
                     search_tool = "search_topic_globally"
             
             # 处理需要平台参数的工具
@@ -628,9 +628,9 @@ class DeepSearchAgent:
                 platform = reflection_output.get("platform")
                 if platform:
                     search_kwargs["platform"] = platform
-                    print(f"    指定平台: {platform}")
+                    print(f"    Selected platform:  {platform}")
                 else:
-                    print(f"      search_topic_on_platform工具缺少平台参数，改用全局搜索")
+                    print(f"      search_topic_on_platform is missing its platform parameter; falling back to global search.")
                     search_tool = "search_topic_globally"
             
             # 处理限制参数
@@ -680,12 +680,12 @@ class DeepSearchAgent:
                     })
             
             if search_results:
-                print(f"    找到 {len(search_results)} 个反思搜索结果")
+                print(f"    Found {len(search_results)}  reflection search results")
                 for j, result in enumerate(search_results, 1):
                     date_info = f" (发布于: {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
                     print(f"      {j}. {result['title'][:50]}...{date_info}")
             else:
-                print("    未找到反思搜索结果")
+                print("    No reflection search results found.")
             
             # 更新搜索历史
             paragraph.research.add_search_results(search_query, search_results)
@@ -706,11 +706,11 @@ class DeepSearchAgent:
                 reflection_summary_input, self.state, paragraph_index
             )
             
-            print(f"    反思 {reflection_i + 1} 完成")
+            print(f"    Reflection {reflection_i + 1} completed.")
     
     def _generate_final_report(self) -> str:
         """生成最终报告"""
-        print(f"\n[步骤 3] 生成最终报告...")
+        print(f"\n[Step 3] Generating the final report...")
         
         # 准备报告数据
         report_data = []
@@ -724,7 +724,7 @@ class DeepSearchAgent:
         try:
             final_report = self.report_formatting_node.run(report_data)
         except Exception as e:
-            print(f"LLM格式化失败，使用备用方法: {str(e)}")
+            print(f"LLM formatting failed; using the fallback method:  {str(e)}")
             final_report = self.report_formatting_node.format_report_manually(
                 report_data, self.state.report_title
             )
@@ -733,7 +733,7 @@ class DeepSearchAgent:
         self.state.final_report = final_report
         self.state.mark_completed()
         
-        print("最终报告生成完成")
+        print("最终报告生成completed.")
         return final_report
     
     def _save_report(self, report_content: str):
@@ -750,14 +750,14 @@ class DeepSearchAgent:
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(report_content)
         
-        print(f"报告已保存到: {filepath}")
+        print(f"Report saved to:  {filepath}")
         
         # 保存状态（如果配置允许）
         if self.config.save_intermediate_states:
             state_filename = f"state_{query_safe}_{timestamp}.json"
             state_filepath = os.path.join(self.config.output_dir, state_filename)
             self.state.save_to_file(state_filepath)
-            print(f"状态已保存到: {state_filepath}")
+            print(f"State saved to:  {state_filepath}")
     
     def get_progress_summary(self) -> Dict[str, Any]:
         """获取进度摘要"""
@@ -766,12 +766,12 @@ class DeepSearchAgent:
     def load_state(self, filepath: str):
         """从文件加载状态"""
         self.state = State.load_from_file(filepath)
-        print(f"状态已从 {filepath} 加载")
+        print(f"State loaded from {filepath}")
     
     def save_state(self, filepath: str):
         """保存状态到文件"""
         self.state.save_to_file(filepath)
-        print(f"状态已保存到 {filepath}")
+        print(f"State saved to {filepath}")
 
 
 def create_agent(config_file: Optional[str] = None) -> DeepSearchAgent:
