@@ -122,6 +122,80 @@ jobs:
               raise SystemExit("Forum monitor does not recognize the English summary marker.")
           PY
 
+      - name: Verify shared LiteLLM fallback and optional keyword optimizer
+        env:
+          LITELLM_API_KEY: ci-shared-key
+          LITELLM_BASE_URL: https://litellm.example/v1
+          BETTAFISH_MODEL: ci-test-model
+        run: |
+          python - <<'PY'
+          import importlib.util
+          import os
+          import sys
+          import types
+
+          role_names = (
+              "INSIGHT_ENGINE",
+              "MEDIA_ENGINE",
+              "QUERY_ENGINE",
+              "REPORT_ENGINE",
+              "FORUM_HOST",
+              "KEYWORD_OPTIMIZER",
+          )
+          for role in role_names:
+              os.environ[f"{role}_API_KEY"] = ""
+              os.environ[f"{role}_BASE_URL"] = ""
+              os.environ[f"{role}_MODEL_NAME"] = ""
+
+          # Keep this behavioral test dependency-free.
+          dotenv_stub = types.ModuleType("dotenv")
+          dotenv_stub.load_dotenv = lambda *args, **kwargs: None
+          sys.modules["dotenv"] = dotenv_stub
+
+          import config
+
+          for role in role_names:
+              assert getattr(config, f"{role}_API_KEY") == "ci-shared-key", role
+              assert getattr(config, f"{role}_BASE_URL") == "https://litellm.example/v1", role
+              assert getattr(config, f"{role}_MODEL_NAME") == "ci-test-model", role
+
+          openai_stub = types.ModuleType("openai")
+
+          class DummyOpenAI:
+              def __init__(self, api_key, base_url):
+                  self.api_key = api_key
+                  self.base_url = base_url
+
+          openai_stub.OpenAI = DummyOpenAI
+          sys.modules["openai"] = openai_stub
+
+          retry_stub = types.ModuleType("retry_helper")
+          retry_stub.SEARCH_API_RETRY_CONFIG = {}
+          retry_stub.with_graceful_retry = (
+              lambda config, default_return: (lambda function: function)
+          )
+          sys.modules["retry_helper"] = retry_stub
+
+          spec = importlib.util.spec_from_file_location(
+              "keyword_optimizer_ci_test",
+              "InsightEngine/tools/keyword_optimizer.py",
+          )
+          module = importlib.util.module_from_spec(spec)
+          sys.modules[spec.name] = module
+          spec.loader.exec_module(module)
+
+          assert module.keyword_optimizer.client.api_key == "ci-shared-key"
+
+          # No credentials must not make import/initialization fail. The
+          # optimizer should return locally extracted terms instead.
+          module.KEYWORD_OPTIMIZER_API_KEY = ""
+          no_key_optimizer = module.KeywordOptimizer(api_key="")
+          assert no_key_optimizer.client is None
+          fallback = no_key_optimizer.optimize_keywords("Databricks streaming tables")
+          assert fallback.optimized_keywords
+          assert fallback.success
+          PY
+
       - name: Verify SearXNG adapter contracts
         run: |
           python - <<'PY'
