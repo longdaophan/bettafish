@@ -33,24 +33,24 @@ class DeepSearchAgent:
         Args:
             config: Optional configuration object; loads defaults when omitted.
         """
-        #配置
+        
         self.config = config or load_config()
         os.environ["BOCHA_API_KEY"] = self.config.bocha_api_key or ""
         os.environ["BOCHA_WEB_SEARCH_API_KEY"] = self.config.bocha_api_key or ""
         
-        # 初始化LLM客户端
+        # Initialize the LLM client.
         self.llm_client = self._initialize_llm()
         
-        # 初始化搜索工具集
+        
         self.search_agency = SearXNG multimodal search(api_key=self.config.bocha_api_key)
         
-        # 初始化节点
+        
         self._initialize_nodes()
         
-        # 状态
+        
         self.state = State()
         
-        # 确保输出目录存在
+        
         os.makedirs(self.config.output_dir, exist_ok=True)
         
         print(f"Media Agent initialized.")
@@ -58,7 +58,7 @@ class DeepSearchAgent:
         print(f"Search tools:  Local SearXNG multimodal search adapter.")
     
     def _initialize_llm(self) -> LLMClient:
-        """初始化LLM客户端"""
+        """Initialize the LLM client."""
         return LLMClient(
             api_key=self.config.llm_api_key,
             model_name=self.config.llm_model_name,
@@ -66,7 +66,7 @@ class DeepSearchAgent:
         )
     
     def _initialize_nodes(self):
-        """初始化处理节点"""
+        """Initialize processing nodes."""
         self.first_search_node = FirstSearchNode(self.llm_client)
         self.reflection_node = ReflectionNode(self.llm_client)
         self.first_summary_node = FirstSummaryNode(self.llm_client)
@@ -86,12 +86,12 @@ class DeepSearchAgent:
         if not date_str:
             return False
         
-        # 检查格式
+        # Validate the date format.
         pattern = r'^\d{4}-\d{2}-\d{2}$'
         if not re.match(pattern, date_str):
             return False
         
-        # 检查日期是否有效
+        # Check whether the date is valid.
         try:
             datetime.strptime(date_str, '%Y-%m-%d')
             return True
@@ -110,7 +110,7 @@ class DeepSearchAgent:
                 - "search_last_24_hours": Information from the last 24 hours.
                 - "search_last_week": Information from the last week.
             query: Search query.
-            **kwargs: 额外参数（如max_results）
+            **kwargs: Additional parameters（如max_results）
             
         Returns:
             BochaResponse object.
@@ -149,16 +149,16 @@ class DeepSearchAgent:
         print(f"{'='*60}")
         
         try:
-            # Step 1: 生成报告结构
+            # Step 1: Generate the report outline.
             self._generate_report_structure(query)
             
-            # Step 2: 处理每个段落
+            
             self._process_paragraphs()
             
-            # Step 3: 生成最终报告
+            # Step 3: Generate the final report.
             final_report = self._generate_final_report()
             
-            # Step 4: 保存报告
+            
             if save_report:
                 self._save_report(final_report)
             
@@ -173,13 +173,13 @@ class DeepSearchAgent:
             raise e
     
     def _generate_report_structure(self, query: str):
-        """生成报告结构"""
+        """Generate the report outline."""
         print(f"\n[Step 1] Building report outline...")
         
-        # 创建报告结构节点
+        
         report_structure_node = ReportStructureNode(self.llm_client, query)
         
-        # 生成结构并更新状态
+        
         self.state = report_structure_node.mutate_state(state=self.state)
         
         print(f"Report outline generated with  {len(self.state.paragraphs)}  sections:")
@@ -187,36 +187,36 @@ class DeepSearchAgent:
             print(f"  {i}. {paragraph.title}")
     
     def _process_paragraphs(self):
-        """处理所有段落"""
+        """Process all report sections."""
         total_paragraphs = len(self.state.paragraphs)
         
         for i in range(total_paragraphs):
             print(f"\n[Step 2.{i+1}] Researching section: {self.state.paragraphs[i].title}")
             print("-" * 50)
             
-            # 初始搜索和总结
+            
             self._initial_search_and_summary(i)
             
-            # 反思循环
+            
             self._reflection_loop(i)
             
-            # 标记段落完成
+            
             self.state.paragraphs[i].research.mark_completed()
             
             progress = (i + 1) / total_paragraphs * 100
             print(f"Section completed ({progress:.1f}%)")
     
     def _initial_search_and_summary(self, paragraph_index: int):
-        """执行初始搜索和总结"""
+        """Run the initial search and summary."""
         paragraph = self.state.paragraphs[paragraph_index]
         
-        # 准备搜索输入
+        
         search_input = {
             "title": paragraph.title,
             "content": paragraph.content
         }
         
-        # 生成搜索查询和工具选择
+        
         print("  - Generating search query...")
         search_output = self.first_search_node.run(search_input)
         search_query = search_output["search_query"]
@@ -227,21 +227,21 @@ class DeepSearchAgent:
         print(f"  - Selected tool:  {search_tool}")
         print(f"  - Reasoning:  {reasoning}")
         
-        # 执行搜索
+        
         print("  - Running web search...")
         
-        # 处理特殊参数（新的工具集不需要日期参数处理）
+        
         search_kwargs = {}
         if search_tool in ["comprehensive_search", "web_search_only"]:
-            # 这些工具支持max_results参数
+            
             search_kwargs["max_results"] = 10
         
         search_response = self.execute_search_tool(search_tool, search_query, **search_kwargs)
         
-        # 转换为兼容格式
+        
         search_results = []
         if search_response and search_response.webpages:
-            # 每种搜索工具都有其特定的结果数量，这里取前10个作为上限
+            
             max_results = min(len(search_response.webpages), 10)
             for result in search_response.webpages[:max_results]:
                 search_results.append({
@@ -259,12 +259,12 @@ class DeepSearchAgent:
                 date_info = f" (published:  {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
                 print(f"    {j}. {result['title'][:50]}...{date_info}")
         else:
-            print("  - 未Found 搜索结果")
+            print("  - No search results found.")
         
-        # 更新状态中的搜索历史
+        
         paragraph.research.add_search_results(search_query, search_results)
         
-        # 生成初始总结
+        
         print("  - Generating initial summary...")
         summary_input = {
             "title": paragraph.title,
@@ -275,7 +275,7 @@ class DeepSearchAgent:
             )
         }
         
-        # 更新状态
+        
         self.state = self.first_summary_node.mutate_state(
             summary_input, self.state, paragraph_index
         )
@@ -283,20 +283,20 @@ class DeepSearchAgent:
         print("  - Initial summary completed.")
     
     def _reflection_loop(self, paragraph_index: int):
-        """执行反思循环"""
+        """Run the reflection loop."""
         paragraph = self.state.paragraphs[paragraph_index]
         
         for reflection_i in range(self.config.max_reflections):
             print(f"  - Reflection {reflection_i + 1}/{self.config.max_reflections}...")
             
-            # 准备反思输入
+            
             reflection_input = {
                 "title": paragraph.title,
                 "content": paragraph.content,
                 "paragraph_latest_state": paragraph.research.latest_summary
             }
             
-            # 生成反思搜索查询
+            
             reflection_output = self.reflection_node.run(reflection_input)
             search_query = reflection_output["search_query"]
             search_tool = reflection_output.get("search_tool", "comprehensive_search")  # Default tool
@@ -306,19 +306,19 @@ class DeepSearchAgent:
             print(f"    Selected tool:  {search_tool}")
             print(f"    Reflection reasoning:  {reasoning}")
             
-            # 执行反思搜索
-            # 处理特殊参数
+            
+            
             search_kwargs = {}
             if search_tool in ["comprehensive_search", "web_search_only"]:
-                # 这些工具支持max_results参数
+                
                 search_kwargs["max_results"] = 10
             
             search_response = self.execute_search_tool(search_tool, search_query, **search_kwargs)
             
-            # 转换为兼容格式
+            
             search_results = []
             if search_response and search_response.webpages:
-                # 每种搜索工具都有其特定的结果数量，这里取前10个作为上限
+                
                 max_results = min(len(search_response.webpages), 10)
                 for result in search_response.webpages[:max_results]:
                     search_results.append({
@@ -336,12 +336,12 @@ class DeepSearchAgent:
                     date_info = f" (published:  {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
                     print(f"      {j}. {result['title'][:50]}...{date_info}")
             else:
-                print("    未Found 反思搜索结果")
+                print("    No reflection search results found.")
             
-            # 更新搜索历史
+            
             paragraph.research.add_search_results(search_query, search_results)
             
-            # 生成反思总结
+            
             reflection_summary_input = {
                 "title": paragraph.title,
                 "content": paragraph.content,
@@ -352,7 +352,7 @@ class DeepSearchAgent:
                 "paragraph_latest_state": paragraph.research.latest_summary
             }
             
-            # 更新状态
+            
             self.state = self.reflection_summary_node.mutate_state(
                 reflection_summary_input, self.state, paragraph_index
             )
@@ -360,10 +360,10 @@ class DeepSearchAgent:
             print(f"    Reflection {reflection_i + 1} completed.")
     
     def _generate_final_report(self) -> str:
-        """生成最终报告"""
+        """Generate the final report."""
         print(f"\n[Step 3] Generating final report...")
         
-        # 准备报告数据
+        
         report_data = []
         for paragraph in self.state.paragraphs:
             report_data.append({
@@ -371,7 +371,7 @@ class DeepSearchAgent:
                 "paragraph_latest_state": paragraph.research.latest_summary
             })
         
-        # 格式化报告
+        
         try:
             final_report = self.report_formatting_node.run(report_data)
         except Exception as e:
@@ -380,7 +380,7 @@ class DeepSearchAgent:
                 report_data, self.state.report_title
             )
         
-        # 更新状态
+        
         self.state.final_report = final_report
         self.state.mark_completed()
         
@@ -388,8 +388,8 @@ class DeepSearchAgent:
         return final_report
     
     def _save_report(self, report_content: str):
-        """保存报告to文件"""
-        # 生成文件名
+        """Save the report to a file."""
+        
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         query_safe = "".join(c for c in self.state.query if c.isalnum() or c in (' ', '-', '_')).rstrip()
         query_safe = query_safe.replace(' ', '_')[:30]
@@ -397,13 +397,13 @@ class DeepSearchAgent:
         filename = f"deep_search_report_{query_safe}_{timestamp}.md"
         filepath = os.path.join(self.config.output_dir, filename)
         
-        # 保存报告
+        
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(report_content)
         
         print(f"Report saved to: {filepath}")
         
-        # 保存状态（如果配置允许）
+        
         if self.config.save_intermediate_states:
             state_filename = f"state_{query_safe}_{timestamp}.json"
             state_filepath = os.path.join(self.config.output_dir, state_filename)
@@ -411,16 +411,16 @@ class DeepSearchAgent:
             print(f"State saved to: {state_filepath}")
     
     def get_progress_summary(self) -> Dict[str, Any]:
-        """获取进度摘要"""
+        """Get a progress summary."""
         return self.state.get_progress_summary()
     
     def load_state(self, filepath: str):
-        """从文件加载状态"""
+        """Load state from a file."""
         self.state = State.load_from_file(filepath)
         print(f"State loaded from {filepath}")
     
     def save_state(self, filepath: str):
-        """保存状态to文件"""
+        """Save state to a file."""
         self.state.save_to_file(filepath)
         print(f"State saved to {filepath}")
 
