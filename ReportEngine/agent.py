@@ -1,6 +1,6 @@
 """
-Report Agent主类
-整合所有模块，实现完整的报告生成流程
+Report Agent main class
+Integrates all modules into the complete report-generation workflow.
 """
 
 import json
@@ -19,33 +19,33 @@ from .utils import Config, load_config
 
 
 class FileCountBaseline:
-    """文件数量基准管理器"""
+    """File-count baseline manager."""
     
     def __init__(self):
         self.baseline_file = 'logs/report_baseline.json'
         self.baseline_data = self._load_baseline()
     
     def _load_baseline(self) -> Dict[str, int]:
-        """加载基准数据"""
+        """Load baseline data."""
         try:
             if os.path.exists(self.baseline_file):
                 with open(self.baseline_file, 'r', encoding='utf-8') as f:
                     return json.load(f)
         except Exception as e:
-            print(f"加载基准数据失败: {e}")
+            print(f"Load baseline data.失败: {e}")
         return {}
     
     def _save_baseline(self):
-        """保存基准数据"""
+        """Save baseline data."""
         try:
             os.makedirs(os.path.dirname(self.baseline_file), exist_ok=True)
             with open(self.baseline_file, 'w', encoding='utf-8') as f:
                 json.dump(self.baseline_data, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            print(f"保存基准数据失败: {e}")
+            print(f"Save baseline data.失败: {e}")
     
     def initialize_baseline(self, directories: Dict[str, str]) -> Dict[str, int]:
-        """初始化文件数量基准"""
+        """Initialize file-count baseline."""
         current_counts = {}
         
         for engine, directory in directories.items():
@@ -55,7 +55,7 @@ class FileCountBaseline:
             else:
                 current_counts[engine] = 0
         
-        # 保存基准数据
+        # Save baseline data.
         self.baseline_data = current_counts.copy()
         self._save_baseline()
         
@@ -63,7 +63,7 @@ class FileCountBaseline:
         return current_counts
     
     def check_new_files(self, directories: Dict[str, str]) -> Dict[str, Any]:
-        """检查是否有新文件"""
+        """Check for new files."""
         current_counts = {}
         new_files_found = {}
         all_have_new = True
@@ -93,7 +93,7 @@ class FileCountBaseline:
         }
     
     def get_latest_files(self, directories: Dict[str, str]) -> Dict[str, str]:
-        """获取每个目录的最新文件"""
+        """Get the latest file in each directory."""
         latest_files = {}
         
         for engine, directory in directories.items():
@@ -107,16 +107,16 @@ class FileCountBaseline:
 
 
 class ReportAgent:
-    """Report Agent主类"""
+    """Report Agent main class"""
     
     def __init__(self, config: Optional[Config] = None):
         """
-        初始化Report Agent
+        Initialize the Report Agent.
         
         Args:
-            config: 配置对象，如果不提供则自动加载
+            config: Optional configuration object; load defaults when omitted.
         """
-        # 加载配置
+        # Loaded配置
         self.config = config or load_config()
         
         # 初始化文件基准管理器
@@ -125,13 +125,13 @@ class ReportAgent:
         # 初始化日志
         self._setup_logging()
         
-        # 初始化LLM客户端
+        # Initialize the LLM client.
         self.llm_client = self._initialize_llm()
         
         # 初始化节点
         self._initialize_nodes()
         
-        # 初始化文件数量基准
+        # Initialize file-count baseline.
         self._initialize_file_baseline()
         
         # 状态
@@ -140,11 +140,11 @@ class ReportAgent:
         # 确保输出目录存在
         os.makedirs(self.config.output_dir, exist_ok=True)
         
-        self.logger.info("Report Agent已初始化")
-        self.logger.info(f"使用LLM: {self.llm_client.get_model_info()}")
+        self.logger.info("Report Agent initialized.")
+        self.logger.info(f"LLM: {self.llm_client.get_model_info()}")
         
     def _setup_logging(self):
-        """设置日志"""
+        """Configure logging."""
         # 确保日志目录存在
         log_dir = os.path.dirname(self.config.log_file)
         os.makedirs(log_dir, exist_ok=True)
@@ -178,7 +178,7 @@ class ReportAgent:
         self.logger.propagate = False
     
     def _initialize_file_baseline(self):
-        """初始化文件数量基准"""
+        """Initialize file-count baseline."""
         directories = {
             'insight': 'insight_engine_streamlit_reports',
             'media': 'media_engine_streamlit_reports',
@@ -187,7 +187,7 @@ class ReportAgent:
         self.file_baseline.initialize_baseline(directories)
     
     def _initialize_llm(self) -> LLMClient:
-        """初始化LLM客户端"""
+        """Initialize the LLM client."""
         return LLMClient(
             api_key=self.config.llm_api_key,
             model_name=self.config.llm_model_name,
@@ -195,7 +195,7 @@ class ReportAgent:
         )
     
     def _initialize_nodes(self):
-        """初始化处理节点"""
+        """Initialize the processing nodes."""
         self.template_selection_node = TemplateSelectionNode(
             self.llm_client, 
             self.config.template_dir
@@ -205,28 +205,28 @@ class ReportAgent:
     def generate_report(self, query: str, reports: List[Any], forum_logs: str = "", 
                        custom_template: str = "", save_report: bool = True) -> str:
         """
-        生成综合报告
+        Generate the consolidated report.
         
         Args:
-            query: 原始查询
-            reports: 三个子agent的报告列表（按顺序：QueryEngine, MediaEngine, InsightEngine）
-            forum_logs: 论坛日志内容
-            custom_template: 用户自定义模板（可选）
-            save_report: 是否保存报告到文件
+            query: Original research query.
+            reports: Agent reports in order: QueryEngine, MediaEngine, InsightEngine.
+            forum_logs: Forum discussion log content.
+            custom_template: Optional user-supplied report template.
+            save_report: Whether to save the report to disk.
             
         Returns:
-            最终HTML报告内容
+            Final HTML report content.
         """
         start_time = datetime.now()
         
-        self.logger.info(f"开始生成报告: {query}")
-        self.logger.info(f"输入数据 - 报告数量: {len(reports)}, 论坛日志长度: {len(forum_logs)}")
+        self.logger.info(f"Starting report generation: {query}")
+        self.logger.info(f"Input data - reports: {len(reports)}, forum log length: {len(forum_logs)}")
         
         try:
             # Step 1: 模板选择
             template_result = self._select_template(query, reports, forum_logs, custom_template)
             
-            # Step 2: 直接生成HTML报告
+            # Step 2: 直接Generate the HTML report.
             html_report = self._generate_html_report(query, reports, forum_logs, template_result)
             
             # Step 3: 保存报告
@@ -238,25 +238,25 @@ class ReportAgent:
             generation_time = (end_time - start_time).total_seconds()
             self.state.metadata.generation_time = generation_time
             
-            self.logger.info(f"报告生成完成，耗时: {generation_time:.2f} 秒")
+            self.logger.info(f"Report generation completed in: {generation_time:.2f} 秒")
             
             return html_report
             
         except Exception as e:
-            self.logger.error(f"报告生成过程中发生错误: {str(e)}")
+            self.logger.error(f"Report generation failed: {str(e)}")
             raise e
     
     def _select_template(self, query: str, reports: List[Any], forum_logs: str, custom_template: str):
-        """选择报告模板"""
-        self.logger.info("选择报告模板...")
+        """Select a report template."""
+        self.logger.info("Select a report template....")
         
         # 如果用户提供了自定义模板，直接使用
         if custom_template:
-            self.logger.info("使用用户自定义模板")
+            self.logger.info("Using the user-provided template")
             return {
                 'template_name': 'custom',
                 'template_content': custom_template,
-                'selection_reason': '用户指定的自定义模板'
+                'selection_reason': 'User-provided custom template'
             }
         
         template_input = {
@@ -271,24 +271,24 @@ class ReportAgent:
             # 更新状态
             self.state.metadata.template_used = template_result['template_name']
             
-            self.logger.info(f"选择模板: {template_result['template_name']}")
-            self.logger.info(f"选择理由: {template_result['selection_reason']}")
+            self.logger.info(f"Selected template:  {template_result['template_name']}")
+            self.logger.info(f"Selection reason:  {template_result['selection_reason']}")
             
             return template_result
         except Exception as e:
-            self.logger.error(f"模板选择失败，使用默认模板: {str(e)}")
+            self.logger.error(f"Template selection failed; using the default template: {str(e)}")
             # 直接使用备用模板
             fallback_template = {
-                'template_name': '社会公共热点事件分析报告模板',
+                'template_name': 'public_hot_topic_event_analysis',
                 'template_content': self._get_fallback_template_content(),
-                'selection_reason': '模板选择失败，使用默认社会热点事件分析模板'
+                'selection_reason': 'Template selection failed; using the default public hot-topic template'
             }
             self.state.metadata.template_used = fallback_template['template_name']
             return fallback_template
     
     def _generate_html_report(self, query: str, reports: List[Any], forum_logs: str, template_result: Dict[str, Any]) -> str:
-        """生成HTML报告"""
-        self.logger.info("多轮生成HTML报告...")
+        """Generate the HTML report."""
+        self.logger.info("多轮Generate the HTML report....")
         
         # 准备报告内容，确保有3个报告
         query_report = reports[0] if len(reports) > 0 else ""
@@ -316,60 +316,57 @@ class ReportAgent:
         self.state.html_content = html_content
         self.state.mark_completed()
         
-        self.logger.info("HTML报告生成完成")
+        self.logger.info("HTML report generation completed")
         return html_content
     
     def _get_fallback_template_content(self) -> str:
-        """获取备用模板内容"""
-        return """# 社会公共热点事件分析报告
+        """Get the fallback template content."""
+        return """# Public Hot-Topic and Event Analysis
 
-## 执行摘要
-本报告针对当前社会热点事件进行综合分析，整合了多方信息源的观点和数据。
+## Executive Summary
+Provide an evidence-based overview of the event, the central findings, and its relevance to the research query.
 
-## 事件概况
-### 基本信息
-- 事件性质：{event_nature}
-- 发生时间：{event_time}
-- 涉及范围：{event_scope}
+## Event Overview
+### Background and Key Facts
+- Event type: {event_nature}
+- Relevant dates: {event_time}
+- People, organizations, and locations involved: {event_scope}
 
-## 舆情态势分析
-### 整体趋势
+## Public Discussion and Sentiment
+### Discussion Trends
 {sentiment_analysis}
 
-### 主要观点分布
+### Main Viewpoints
 {opinion_distribution}
 
-## 媒体报道分析
-### 主流媒体态度
+## Media and Source Coverage
+### Media Coverage and Official Statements
 {media_analysis}
 
-### 报道重点
+### Key Reporting Themes
 {report_focus}
 
-## 社会影响评估
-### 直接影响
+## Impact Assessment
+### Direct Impacts
 {direct_impact}
 
-### 潜在影响
+### Potential Longer-Term Impacts
 {potential_impact}
 
-## 应对建议
-### 即时措施
+## Recommendations
+### Immediate Actions
 {immediate_actions}
 
-### 长期策略
+### Longer-Term Strategy
 {long_term_strategy}
 
-## 结论与展望
+## Conclusions
 {conclusion}
 
 ---
-*报告类型：社会公共热点事件分析*
-*生成时间：{generation_time}*
-"""
-    
-    def _save_report(self, html_content: str):
-        """保存报告到文件"""
+*Report type: Public hot-topic and event analysis*
+*Generated: {generation_time}*
+"""Save the report to a file."""
         # 生成文件名
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         query_safe = "".join(c for c in self.state.metadata.query if c.isalnum() or c in (' ', '-', '_')).rstrip()
@@ -382,40 +379,40 @@ class ReportAgent:
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(html_content)
         
-        self.logger.info(f"报告已保存到: {filepath}")
+        self.logger.info(f"Report saved to:  {filepath}")
         
         # 保存状态
         state_filename = f"report_state_{query_safe}_{timestamp}.json"
         state_filepath = os.path.join(self.config.output_dir, state_filename)
         self.state.save_to_file(state_filepath)
-        self.logger.info(f"状态已保存到: {state_filepath}")
+        self.logger.info(f"State saved to:  {state_filepath}")
     
     def get_progress_summary(self) -> Dict[str, Any]:
-        """获取进度摘要"""
+        """Get the progress summary."""
         return self.state.to_dict()
     
     def load_state(self, filepath: str):
-        """从文件加载状态"""
+        """Load state from a file."""
         self.state = ReportState.load_from_file(filepath)
-        self.logger.info(f"状态已从 {filepath} 加载")
+        self.logger.info(f"State loaded from {filepath} Loaded")
     
     def save_state(self, filepath: str):
-        """保存状态到文件"""
+        """Save state to a file."""
         self.state.save_to_file(filepath)
         self.logger.info(f"状态已保存到 {filepath}")
     
     def check_input_files(self, insight_dir: str, media_dir: str, query_dir: str, forum_log_path: str) -> Dict[str, Any]:
         """
-        检查输入文件是否准备就绪（基于文件数量增加）
+        Check whether input files are ready based on file-count increases.
         
         Args:
-            insight_dir: InsightEngine报告目录
-            media_dir: MediaEngine报告目录
-            query_dir: QueryEngine报告目录
-            forum_log_path: 论坛日志文件路径
+            insight_dir: Insight Engine report directory.
+            media_dir: Media Engine report directory.
+            query_dir: Query Engine report directory.
+            forum_log_path: Forum log file path.
             
         Returns:
-            检查结果字典
+            Readiness-check result.
         """
         # 检查各个报告目录的文件数量变化
         directories = {
@@ -447,15 +444,15 @@ class ReportAgent:
             baseline_count = check_result['baseline_counts'].get(engine, 0)
             
             if new_count > 0:
-                result['files_found'].append(f"{engine}: {current_count}个文件 (新增{new_count}个)")
+                result['files_found'].append(f"{engine}: {current_count} files ( new{new_count}个)")
             else:
-                result['missing_files'].append(f"{engine}: {current_count}个文件 (基准{baseline_count}个，无新增)")
+                result['missing_files'].append(f"{engine}: {current_count} files (基准{baseline_count}个，无 new)")
         
         # 检查论坛日志
         if forum_ready:
             result['files_found'].append(f"forum: {os.path.basename(forum_log_path)}")
         else:
-            result['missing_files'].append("forum: 日志文件不存在")
+            result['missing_files'].append("forum: log file does not exist")
         
         # 获取最新文件路径（用于实际报告生成）
         if result['ready']:
@@ -467,20 +464,20 @@ class ReportAgent:
     
     def load_input_files(self, file_paths: Dict[str, str]) -> Dict[str, Any]:
         """
-        加载输入文件内容
+        Load input file contents.
         
         Args:
-            file_paths: 文件路径字典
+            file_paths: Mapping of input names to file paths.
             
         Returns:
-            加载的内容字典
+            Dictionary containing loaded content.
         """
         content = {
             'reports': [],
             'forum_logs': ''
         }
         
-        # 加载报告文件
+        # Loaded报告文件
         engines = ['query', 'media', 'insight']
         for engine in engines:
             if engine in file_paths:
@@ -488,32 +485,32 @@ class ReportAgent:
                     with open(file_paths[engine], 'r', encoding='utf-8') as f:
                         report_content = f.read()
                     content['reports'].append(report_content)
-                    self.logger.info(f"已加载 {engine} 报告: {len(report_content)} 字符")
+                    self.logger.info(f"Loaded {engine} 报告: {len(report_content)} 字符")
                 except Exception as e:
-                    self.logger.error(f"加载 {engine} 报告失败: {str(e)}")
+                    self.logger.error(f"Loaded {engine} report failed: {str(e)}")
                     content['reports'].append("")
         
-        # 加载论坛日志
+        # Loaded论坛日志
         if 'forum' in file_paths:
             try:
                 with open(file_paths['forum'], 'r', encoding='utf-8') as f:
                     content['forum_logs'] = f.read()
-                self.logger.info(f"已加载论坛日志: {len(content['forum_logs'])} 字符")
+                self.logger.info(f"Loaded论坛日志: {len(content['forum_logs'])} 字符")
             except Exception as e:
-                self.logger.error(f"加载论坛日志失败: {str(e)}")
+                self.logger.error(f"Loaded论坛日志失败: {str(e)}")
         
         return content
 
 
 def create_agent(config_file: Optional[str] = None) -> ReportAgent:
     """
-    创建Report Agent实例的便捷函数
+    Create a Report Agent instance.
     
     Args:
-        config_file: 配置文件路径
+        config_file: Configuration file path.
         
     Returns:
-        ReportAgent实例
+        ReportAgent instance.
     """
     config = load_config(config_file)
     return ReportAgent(config)
