@@ -85,7 +85,7 @@ def test_report_generation_pipeline_with_stubbed_llm(monkeypatch, tmp_path):
 
         def invoke(self, system_prompt, user_prompt, **kwargs):
             self.calls += 1
-            if "template-selection assistant" in system_prompt:
+            if "template selection assistant" in system_prompt:
                 return json.dumps(
                     {
                         "template_name": "public_hot_topic_event_analysis",
