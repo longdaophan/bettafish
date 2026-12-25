@@ -185,14 +185,14 @@ def display_results(agent: DeepSearchAgent, final_report: str):
         for i, paragraph in enumerate(agent.state.paragraphs):
             with st.expander(f"段落 {i + 1}: {paragraph.title}"):
                 st.write("**Expected content:**", paragraph.content)
-                st.write("**最终内容:**", paragraph.research.latest_summary[:300] + "..."
+                st.write("**Final content:**", paragraph.research.latest_summary[:300] + "..."
                 if len(paragraph.research.latest_summary) > 300
                 else paragraph.research.latest_summary)
-                st.write("**搜索次数:**", paragraph.research.get_search_count())
-                st.write("**反思次数:**", paragraph.research.reflection_iteration)
+                st.write("**Searches:**", paragraph.research.get_search_count())
+                st.write("**Reflection iterations:**", paragraph.research.reflection_iteration)
 
         # 搜索历史
-        st.subheader("搜索历史")
+        st.subheader("Search history")
         all_searches = []
         for paragraph in agent.state.paragraphs:
             all_searches.extend(paragraph.research.search_history)
@@ -201,11 +201,11 @@ def display_results(agent: DeepSearchAgent, final_report: str):
             for i, search in enumerate(all_searches):
                 with st.expander(f"搜索 {i + 1}: {search.query}"):
                     st.write("**URL:**", search.url)
-                    st.write("**标题:**", search.title)
-                    st.write("**内容预览:**",
+                    st.write("**Title:**", search.title)
+                    st.write("**Content preview:**",
                              search.content[:200] + "..." if len(search.content) > 200 else search.content)
                     if search.score:
-                        st.write("**相关度评分:**", search.score)
+                        st.write("**Relevance score:**", search.score)
 
 
 if __name__ == "__main__":
