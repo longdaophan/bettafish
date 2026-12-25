@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>微舆</title>
+    <title>BettaFish</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.0/socket.io.js"></script>
     <style>
         * {
@@ -751,13 +751,13 @@
     <div class="container">
         <!-- 搜索框区域 -->
         <div class="search-section">
-            <div class="search-title">微舆 - 致力于打造简洁通用的舆情分析平台</div>
+            <div class="search-title">BettaFish - A simple, extensible public-opinion analysis platform</div>
             <div class="search-box">
-                <input type="text" class="search-input" id="searchInput" placeholder="请输入要分析的内容...">
-                <button class="search-button" id="searchButton">开始</button>
+                <input type="text" class="search-input" id="searchInput" placeholder="Enter a topic or question to analyze...">
+                <button class="search-button" id="searchButton">Start</button>
                 <button class="upload-button" id="uploadButton">
-                    上传模板
-                    <input type="file" id="templateFileInput" accept=".md,.txt" title="上传自定义报告模板(支持 .md 和 .txt 文件)">
+                    Upload template
+                    <input type="file" id="templateFileInput" accept=".md,.txt" title="Upload a custom report template (.md or .txt)">
                 </button>
             </div>
             <div class="upload-status" id="uploadStatus"></div>
@@ -767,7 +767,7 @@
         <div class="main-content">
             <!-- 嵌入页面区域 -->
             <div class="embedded-section">
-                <div class="embedded-header" id="embeddedHeader">嵌入的页面</div>
+                <div class="embedded-header" id="embeddedHeader">Embedded application</div>
                 <div class="embedded-content" id="embeddedContent">
                     <!-- 论坛聊天界面 -->
                     <div class="forum-container" id="forumContainer">
@@ -784,7 +784,7 @@
                     </div>
                     
                     <div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #666;">
-                        <span>默认只显示第一个页面 - 点击按钮切换页面</span>
+                        <span>The first application is shown by default. Use the buttons to switch.</span>
                     </div>
                 </div>
             </div>
@@ -809,7 +809,7 @@
                         <span class="status-indicator running" id="status-forum"></span>
                         Forum Engine
                     </button>
-                    <button class="app-button locked" data-app="report" title="需等待其余三个Agent工作完毕">
+                    <button class="app-button locked" data-app="report" title="Wait for the other three agents to finish">
                         <span class="status-indicator" id="status-report"></span>
                         Report Engine
                     </button>
@@ -817,14 +817,14 @@
 
                 <!-- 控制台输出 -->
                 <div class="console-output" id="consoleOutput">
-                    <div class="console-line">[系统] 等待连接...</div>
+                    <div class="console-line">[System] Waiting for connection...</div>
                 </div>
             </div>
         </div>
 
         <!-- 状态栏 -->
         <div class="status-bar">
-            <span id="connectionStatus">连接中...</span>
+            <span id="connectionStatus">Connecting...</span>
             <span id="systemTime"></span>
         </div>
     </div>
@@ -843,7 +843,7 @@
             forum: 'running',  // Forum Engine 默认运行
             report: 'stopped'  // Report Engine
         };
-        let customTemplate = ''; // 存储用户上传的自定义模板内容
+        let customTemplate = ''; // 存储User上传的自定义模板内容
 
         // 应用名称映射
         const appNames = {
@@ -856,11 +856,11 @@
 
         // 页面头部显示的完整Agent介绍
         const agentTitles = {
-            insight: 'Insight Agent - 私有数据库挖掘',
-            media: 'Media Agent - 多模态内容分析', 
-            query: 'Query Agent - 精准信息搜索',
-            forum: 'Forum Engine - 多智能体交流',
-            report: 'Report Agent - 最终报告生成'
+            insight: 'Insight Agent - Private database analysis',
+            media: 'Media Agent - Multimodal media analysis', 
+            query: 'Query Agent - Web research',
+            forum: 'Forum Engine - Multi-agent discussion',
+            report: 'Report Agent - Final report generation'
         };
 
         // 初始化
@@ -900,12 +900,12 @@
             socket = io();
 
             socket.on('connect', function() {
-                updateConnectionStatus('已连接');
+                updateConnectionStatus('Connected');
                 socket.emit('request_status');
             });
 
             socket.on('disconnect', function() {
-                updateConnectionStatus('连接断开');
+                updateConnectionStatus('Disconnected');
             });
 
             socket.on('console_output', function(data) {
@@ -969,7 +969,7 @@
             // 清除现有报告，重置自动生成标志，为新搜索做准备
             const reportPreview = document.getElementById('reportPreview');
             if (reportPreview) {
-                reportPreview.innerHTML = '<div class="report-loading">等待新的搜索结果生成报告...</div>';
+                reportPreview.innerHTML = '<div class="report-loading">Waiting for new search results before generating the report...</div>';
             }
             
             // 清除任务进度显示
@@ -988,7 +988,7 @@
                 reportPollingInterval = null;
             }
 
-            // 确保所有iframe已初始化
+            // 确保所有iframeInitialized
             if (!iframesInitialized) {
                 preloadIframes();
             }
@@ -1013,11 +1013,11 @@
             if (totalRunning === 0) {
                 button.disabled = false;
                 button.innerHTML = '搜索';
-                showMessage('没有运行中的应用，无法执行搜索', 'error');
+                showMessage('No application is running, so the search cannot start.', 'error');
             } else {
                 button.disabled = false;
                 button.innerHTML = '搜索';
-                showMessage(`搜索请求已发送到 ${totalRunning} 个应用，页面将刷新以开始研究`, 'success');
+                showMessage(`Search request sent to ${totalRunning} application(s). The page will refresh to begin research.`, 'success');
             }
         }
 
@@ -1029,7 +1029,7 @@
             if (app === 'report') {
                 const reportButton = document.querySelector(`[data-app="report"]`);
                 if (reportButton.classList.contains('locked')) {
-                    showMessage('需等待其余三个Agent工作完毕', 'error');
+                    showMessage('Wait for the other three agents to finish', 'error');
                     return;
                 }
             }
@@ -1044,30 +1044,30 @@
 
             // 根据应用类型处理不同的显示逻辑
             if (app === 'forum') {
-                // 切换到论坛模式
-                document.getElementById('embeddedHeader').textContent = 'Forum Engine - 多智能体交流';
+                // Switched to forum view
+                document.getElementById('embeddedHeader').textContent = 'Forum Engine - Multi-agent discussion';
                 
                 // 显示论坛容器，隐藏其他内容
                 document.getElementById('forumContainer').classList.add('active');
                 document.getElementById('reportContainer').classList.remove('active');
                 
                 // 清空控制台并加载forum日志
-                document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[系统] 切换到论坛模式</div>';
+                document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[System] Switched to forum view</div>';
                 loadForumLog();
                 
             } else if (app === 'report') {
                 // 切换到报告模式
-                document.getElementById('embeddedHeader').textContent = 'Report Agent - 最终报告生成';
+                document.getElementById('embeddedHeader').textContent = 'Report Agent - Final report generation';
                 
                 // 显示报告容器，隐藏其他内容
                 document.getElementById('reportContainer').classList.add('active');
                 document.getElementById('forumContainer').classList.remove('active');
                 
                 // 清空控制台并加载report日志
-                document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[系统] 切换到报告生成模式</div>';
+                document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[System] Switched to report generation view</div>';
                 loadReportLog();
                 
-                // 只在报告界面未初始化时才重新加载
+                // 只在报告界面Not initialized时才重新加载
                 const reportContent = document.getElementById('reportContent');
                 if (!reportContent || reportContent.children.length === 0) {
                     loadReportInterface();
@@ -1087,7 +1087,7 @@
                 document.getElementById('reportContainer').classList.remove('active');
                 
                 // 清空并加载新的控制台输出
-                document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[系统] 切换到 ' + appNames[app] + '</div>';
+                document.getElementById('consoleOutput').innerHTML = '<div class="console-line">[System] 切换到 ' + appNames[app] + '</div>';
                 
                 // 重置行计数
                 lastLineCount[app] = 0;
@@ -1224,7 +1224,7 @@
             }
             
             iframesInitialized = true;
-            console.log('所有iframe预加载完成，准备进行无缝切换');
+            console.log('所有iframe预加载完成，准备进行None缝切换');
         }
 
         // 更新嵌入页面
@@ -1234,7 +1234,7 @@
             
             // 如果是Forum Engine，直接显示论坛界面
             if (app === 'forum') {
-                header.textContent = 'Forum Engine - 多智能体交流';
+                header.textContent = 'Forum Engine - Multi-agent discussion';
                 
                 // 隐藏所有iframe
                 if (typeof preloadedIframes !== 'undefined') {
@@ -1257,7 +1257,7 @@
             
             // 如果是Report Engine，显示报告界面
             if (app === 'report') {
-                header.textContent = 'Report Agent - 最终报告生成';
+                header.textContent = 'Report Agent - Final report generation';
                 
                 // 隐藏所有iframe
                 if (typeof preloadedIframes !== 'undefined') {
@@ -1286,7 +1286,7 @@
 
             // 如果应用正在运行，显示对应的iframe
             if (appStatus[app] === 'running') {
-                // 确保iframe已初始化
+                // 确保iframeInitialized
                 if (!iframesInitialized) {
                     preloadIframes();
                 }
@@ -1305,7 +1305,7 @@
                 // 显示当前应用的iframe
                 if (preloadedIframes[app]) {
                     preloadedIframes[app].style.display = 'block';
-                    console.log(`切换到 ${app} 应用 - 无刷新切换`);
+                    console.log(`切换到 ${app} 应用 - None刷新切换`);
                 }
             } else {
                 // 隐藏所有iframe
@@ -1323,8 +1323,8 @@
                 }
                 
                 placeholder.innerHTML = `
-                    <div style="margin-bottom: 10px;">${appNames[app]} 未运行</div>
-                    <div style="font-size: 12px;">状态: ${appStatus[app]}</div>
+                    <div style="margin-bottom: 10px;">${appNames[app]} Not running</div>
+                    <div style="font-size: 12px;">Status: ${appStatus[app]}</div>
                 `;
             }
         }
@@ -1337,7 +1337,7 @@
                 updateAppStatus(data);
             })
             .catch(error => {
-                console.error('状态检查失败:', error);
+                console.error('Status check failed:', error);
             });
         }
 
@@ -1412,7 +1412,7 @@
                               allowedTypes.includes(file.type);
 
             if (!isValidType) {
-                statusDiv.textContent = '错误: 请选择 .md 或 .txt 文件';
+                statusDiv.textContent = 'Error: Choose a .md or .txt file.';
                 statusDiv.className = 'upload-status error';
                 customTemplate = '';
                 event.target.value = ''; // 清空文件输入
@@ -1422,14 +1422,14 @@
             // 检查文件大小 (最大 1MB)
             const maxSize = 1024 * 1024; // 1MB
             if (file.size > maxSize) {
-                statusDiv.textContent = '错误: 文件大小不能超过 1MB';
+                statusDiv.textContent = 'Error: File size must not exceed 1 MB.';
                 statusDiv.className = 'upload-status error';
                 customTemplate = '';
                 event.target.value = '';
                 return;
             }
 
-            statusDiv.textContent = '正在读取文件...';
+            statusDiv.textContent = 'Reading file...';
             statusDiv.className = 'upload-status';
 
             // 读取文件内容
@@ -1437,11 +1437,11 @@
             reader.onload = function(e) {
                 try {
                     customTemplate = e.target.result;
-                    statusDiv.textContent = `成功: 已加载自定义模板 "${file.name}" (${(file.size/1024).toFixed(1)}KB)`;
+                    statusDiv.textContent = `Success: Custom template loaded "${file.name}" (${(file.size/1024).toFixed(1)}KB)`;
                     statusDiv.className = 'upload-status success';
-                    showMessage(`自定义模板已加载: ${file.name}`, 'success');
+                    showMessage(`Custom template loaded: ${file.name}`, 'success');
                 } catch (error) {
-                    statusDiv.textContent = '错误: 文件读取失败';
+                    statusDiv.textContent = 'Error: Could not read the file.';
                     statusDiv.className = 'upload-status error';
                     customTemplate = '';
                     event.target.value = '';
@@ -1449,7 +1449,7 @@
             };
 
             reader.onerror = function() {
-                statusDiv.textContent = '错误: 文件读取失败';
+                statusDiv.textContent = 'Error: Could not read the file.';
                 statusDiv.className = 'upload-status error';
                 customTemplate = '';
                 event.target.value = '';
@@ -1508,14 +1508,14 @@
                     chatArea.innerHTML += `
                         <div class="forum-message system">
                             <div class="forum-message-header">SYSTEM</div>
-                            <div class="forum-message-content">ForumEngine 论坛已启动，ID：98fiaw4324dwadhsl21awhs908147</div>
+                            <div class="forum-message-content">ForumEngine forum is running，ID：98fiaw4324dwadhsl21awhs908147</div>
                             <div class="forum-timestamp">${new Date().toLocaleTimeString('zh-CN')}</div>
                         </div>
                     `;
                     
                     // 加载控制台日志
                     const consoleOutput = document.getElementById('consoleOutput');
-                    consoleOutput.innerHTML = '<div class="console-line">[系统] Forum Engine 日志输出</div>';
+                    consoleOutput.innerHTML = '<div class="console-line">[System] Forum Engine 日志输出</div>';
                     
                     if (data.log_lines && data.log_lines.length > 0) {
                         data.log_lines.forEach(line => {
@@ -1596,7 +1596,7 @@
                 const reportButton = document.querySelector('[data-app="report"]');
                 
                 if (data.success && data.engines_ready) {
-                    // 文件准备就绪，解锁按钮
+                    // 文件Ready，解锁按钮
                     reportButton.classList.remove('locked');
                     reportButton.title = 'Report Engine - 智能报告生成\n所有引擎都有新文件，可以生成报告';
                     
@@ -1607,22 +1607,22 @@
                     // 如果当前在report页面且还没有触发自动生成且没有正在进行的任务且没有已显示的报告，则自动生成报告
                     if (currentApp === 'report' && !autoGenerateTriggered && !reportTaskId && !hasReport) {
                         autoGenerateTriggered = true;
-                        console.log('检测到锁消失且无现有报告，自动开始生成报告');
+                        console.log('检测到锁消失且None现有报告，自动开始生成报告');
                         setTimeout(() => {
                             generateReport();
                         }, 1000); // 延迟1秒开始生成
                     }
                 } else {
-                    // 文件未准备就绪，锁定按钮
+                    // 文件未Ready，锁定按钮
                     reportButton.classList.add('locked');
                     
                     // 构建详细的提示信息
                     let titleInfo = '\n';
                     
                     if (data.missing_files && data.missing_files.length > 0) {
-                        titleInfo += '等待新文件:\n' + data.missing_files.join('\n');
+                        titleInfo += 'Waiting for files:\n' + data.missing_files.join('\n');
                     } else {
-                        titleInfo += '等待三个Agent工作完毕';
+                        titleInfo += 'Waiting for the three agents to finish';
                     }
                     
                     reportButton.title = titleInfo;
@@ -1669,7 +1669,7 @@
             .then(data => {
                 if (data.success) {
                     const consoleOutput = document.getElementById('consoleOutput');
-                    consoleOutput.innerHTML = '<div class="console-line">[系统] Report Engine 日志监控已启动</div>';
+                    consoleOutput.innerHTML = '<div class="console-line">[System] Report Engine 日志监控已启动</div>';
                     
                     if (data.log_lines && data.log_lines.length > 0) {
                         data.log_lines.forEach(line => {
@@ -1711,7 +1711,7 @@
                 const source = sourceMatch[1];
                 const content = sourceMatch[2];
                 
-                // 处理四种消息类型：三个Engine和HOST，过滤掉系统消息和空内容
+                // 处理四种消息类型：三个Engine和HOST，过滤掉System消息和空内容
                 if (!['QUERY', 'INSIGHT', 'MEDIA', 'HOST'].includes(source.toUpperCase()) || 
                     !content || content.includes('=== ForumEngine')) {
                     return null;
@@ -1805,11 +1805,11 @@
         // 获取消息头部
         function getMessageHeader(type) {
             switch(type) {
-                case 'user': return '用户';
-                case 'agent': return 'AI助手';
-                case 'system': return '系统';
-                case 'host': return '论坛主持人';
-                default: return '未知';
+                case 'user': return 'User';
+                case 'agent': return 'AI assistant';
+                case 'system': return 'System';
+                case 'host': return 'Forum host';
+                default: return 'Unknown';
             }
         }
 
@@ -1852,7 +1852,7 @@
                 console.error('加载报告界面失败:', error);
                 reportContent.innerHTML = `
                     <div class="report-status error">
-                        <strong>加载失败:</strong> ${error.message}
+                        <strong>Load failed:</strong> ${error.message}
                     </div>
                 `;
             });
@@ -1866,7 +1866,7 @@
                 <!-- 固定的状态信息块 -->
                 <div class="engine-status-info" id="engineStatusBlock">
                     <div class="report-status" id="engineStatusContent">
-                        <div>正在初始化...</div>
+                        <div>Initializing...</div>
                     </div>
                 </div>
                 
@@ -1876,7 +1876,7 @@
                 <!-- 报告预览区域 -->
                 <div class="report-preview" id="reportPreview">
                     <div class="report-loading">
-                        点击"生成最终报告"开始生成综合分析报告
+                        Click “Generate final report” to create the consolidated analysis.
                     </div>
                 </div>
             `;
@@ -1899,10 +1899,10 @@
         function renderTaskStatus(task) {
             // 状态文本的中文映射
             const statusText = {
-                'running': '正在生成',
-                'completed': '已完成',
-                'error': '生成失败',
-                'pending': '等待中'
+                'running': 'Generating',
+                'completed': 'Completed',
+                'error': 'Generation failed',
+                'pending': 'Waiting'
             };
             
             // 状态徽章样式
@@ -1932,19 +1932,19 @@
                     
                     <div class="task-info-line">
                         <div class="task-info-item">
-                            <span class="task-info-label">任务ID:</span>
+                            <span class="task-info-label">Task ID:</span>
                             <span class="task-info-value">${task.task_id}</span>
                         </div>
                         <div class="task-info-item">
-                            <span class="task-info-label">查询内容:</span>
+                            <span class="task-info-label">Query:</span>
                             <span class="task-info-value">${task.query}</span>
                         </div>
                         <div class="task-info-item">
-                            <span class="task-info-label">开始时间:</span>
+                            <span class="task-info-label">Started:</span>
                             <span class="task-info-value">${new Date(task.created_at).toLocaleString()}</span>
                         </div>
                         <div class="task-info-item">
-                            <span class="task-info-label">更新时间:</span>
+                            <span class="task-info-label">Updated:</span>
                             <span class="task-info-value">${new Date(task.updated_at).toLocaleString()}</span>
                         </div>
                     </div>
@@ -1953,7 +1953,7 @@
             if (task.error_message) {
                 statusHTML += `
                     <div class="task-error-message">
-                        <strong>错误信息:</strong> ${task.error_message}
+                        <strong>Error details:</strong> ${task.error_message}
                     </div>
                 `;
             }
@@ -1971,18 +1971,18 @@
             
             // 清空控制台显示
             const consoleOutput = document.getElementById('consoleOutput');
-            consoleOutput.innerHTML = '<div class="console-line">[系统] 开始生成报告，日志已重置</div>';
+            consoleOutput.innerHTML = '<div class="console-line">[System] Starting report generation; logs have been reset</div>';
             
-            // 按钮已移除，无需操作按钮状态
+            // 按钮已移除，None需操作按钮状态
             
             // 在现有状态信息后添加任务进度状态，而不是替换
-            addTaskProgressStatus('正在启动报告生成任务...', 'loading');
+            addTaskProgressStatus('Starting the report-generation task...', 'loading');
             
             // 构建请求数据，包含自定义模板（如果有的话）
             const requestData = { query: query };
             if (customTemplate && customTemplate.trim()) {
                 requestData.custom_template = customTemplate;
-                console.log('使用自定义模板生成报告');
+                console.log('Generating the report with the custom template');
             }
             
             fetch('/api/report/generate', {
@@ -1996,7 +1996,7 @@
             .then(data => {
                 if (data.success) {
                     reportTaskId = data.task_id;
-                    showMessage('报告生成已启动', 'success');
+                    showMessage('Report generation started', 'success');
                     
                     // 更新任务状态显示
                     updateTaskProgressStatus({
@@ -2016,15 +2016,15 @@
                     // 开始轮询任务状态
                     startProgressPolling(data.task_id);
                 } else {
-                    updateTaskProgressStatus(null, 'error', '启动失败: ' + data.error);
+                    updateTaskProgressStatus(null, 'error', 'Start failed: ' + data.error);
                     // 重置标志允许重新尝试
                     autoGenerateTriggered = false;
                     reportTaskId = null;
                 }
             })
             .catch(error => {
-                console.error('生成报告失败:', error);
-                updateTaskProgressStatus(null, 'error', '生成报告失败: ' + error.message);
+                console.error('Report generation failed:', error);
+                updateTaskProgressStatus(null, 'error', 'Report generation failed: ' + error.message);
                 // 重置标志允许重新尝试
                 autoGenerateTriggered = false;
                 reportTaskId = null;
@@ -2055,7 +2055,7 @@
                     
                     if (data.task.status === 'completed') {
                         clearInterval(reportPollingInterval);
-                        showMessage('报告生成完成！', 'success');
+                        showMessage('Report generation completed!', 'success');
                         
                         // 自动显示报告
                         viewReport(taskId);
@@ -2065,7 +2065,7 @@
                         reportTaskId = null;
                     } else if (data.task.status === 'error') {
                         clearInterval(reportPollingInterval);
-                        showMessage('报告生成失败: ' + data.task.error_message, 'error');
+                        showMessage('报告Generation failed: ' + data.task.error_message, 'error');
                         
                         // 重置自动生成标志，允许重新尝试
                         autoGenerateTriggered = false;
@@ -2088,7 +2088,7 @@
                 taskArea.innerHTML = `
                     <div class="task-progress-container">
                         <div class="task-progress-header">
-                            ${loadingIndicator}任务状态: ${message}
+                            ${loadingIndicator}任务Status: ${message}
                         </div>
                     </div>
                 `;
@@ -2109,12 +2109,12 @@
             } else if (status && errorMessage) {
                 const loadingIndicator = status === 'loading' ? '<span class="report-loading-spinner"></span>' : '';
                 const statusBadgeClass = status === 'error' ? 'task-status-error' : 'task-status-running';
-                const statusText = status === 'error' ? '错误' : '处理中';
+                const statusText = status === 'error' ? '错误' : 'Processing';
                 
                 taskArea.innerHTML = `
                     <div class="task-progress-container">
                         <div class="task-progress-header">
-                            ${loadingIndicator}任务状态: ${statusText}
+                            ${loadingIndicator}任务Status: ${statusText}
                         </div>
                         <div style="margin-top: 10px; font-size: 14px;">
                             ${errorMessage}
@@ -2132,14 +2132,14 @@
         // 查看报告
         function viewReport(taskId) {
             const reportPreview = document.getElementById('reportPreview');
-            reportPreview.innerHTML = '<div class="report-loading"><span class="report-loading-spinner"></span>加载报告中...</div>';
+            reportPreview.innerHTML = '<div class="report-loading"><span class="report-loading-spinner"></span>Loading report...</div>';
             
             fetch(`/api/report/result/${taskId}`)
             .then(response => {
                 if (response.ok) {
                     return response.text();
                 } else {
-                    throw new Error('报告加载失败');
+                    throw new Error('Report loading failed');
                 }
             })
             .then(rawContent => {
@@ -2271,7 +2271,7 @@
                 console.error('查看报告失败:', error);
                 reportPreview.innerHTML = `
                     <div class="report-loading">
-                        报告加载失败: ${error.message}
+                        报告Load failed: ${error.message}
                     </div>
                 `;
             });
@@ -2299,14 +2299,14 @@
                     // 更新状态信息（如果存在）
                     updateEngineStatusDisplay(data);
                     
-                    showMessage('状态检查完成', 'success');
+                    showMessage('Status check completed', 'success');
                 } else {
-                    showMessage('状态检查失败: ' + data.error, 'error');
+                    showMessage('Status check failed: ' + data.error, 'error');
                 }
             })
             .catch(error => {
                 console.error('检查报告状态失败:', error);
-                showMessage('状态检查失败: ' + error.message, 'error');
+                showMessage('Status check failed: ' + error.message, 'error');
             });
         }
         
@@ -2322,14 +2322,14 @@
                 let statusHTML = '';
                 if (statusData.initialized) {
                     statusHTML = `
-                        <strong>ReportEngine状态:</strong> 已初始化<br>
-                        <strong>文件检查:</strong> ${statusData.engines_ready ? '准备就绪' : '文件未就绪'}<br>
-                        <strong>找到文件:</strong> ${statusData.files_found ? statusData.files_found.join(', ') : '无'}<br>
+                        <strong>ReportEngineStatus:</strong> Initialized<br>
+                        <strong>文件检查:</strong> ${statusData.engines_ready ? 'Ready' : 'Files are not ready'}<br>
+                        <strong>Files found:</strong> ${statusData.files_found ? statusData.files_found.join(', ') : 'None'}<br>
                         ${statusData.missing_files && statusData.missing_files.length > 0 ? 
-                          `<strong>缺失文件:</strong> ${statusData.missing_files.join(', ')}` : ''}
+                          `<strong>Missing files:</strong> ${statusData.missing_files.join(', ')}` : ''}
                     `;
                 } else {
-                    statusHTML = `<strong>ReportEngine状态:</strong> 未初始化`;
+                    statusHTML = `<strong>ReportEngineStatus:</strong> Not initialized`;
                 }
                 
                 // 更新内容和样式
