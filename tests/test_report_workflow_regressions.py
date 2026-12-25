@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import logging
+
+from flask import Flask
+
+from ReportEngine.agent import FileCountBaseline, ReportAgent
+from ReportEngine import flask_interface as report_interface
+from ReportEngine.flask_interface import ReportTask
+from SingleEngineApp.auto_search import should_start_auto_search
+
+
+def test_auto_search_runs_once_per_request_and_allows_the_same_query_again():
+    state = {}
+
+    assert should_start_auto_search(state, "same query", True, "request-1") is True
+    assert should_start_auto_search(state, "same query", True, "request-1") is False
+    assert should_start_auto_search(state, "same query", True, "request-2") is True
+    assert should_start_auto_search(state, "different query", True, "request-3") is True
+    assert should_start_auto_search(state, "different query", False, "request-4") is False
+    assert should_start_auto_search(state, "   ", True, "request-5") is False
+
+
+def test_report_baseline_can_be_rearmed_before_each_search(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    directories = {
+        "insight": "insight_engine_streamlit_reports",
+        "media": "media_engine_streamlit_reports",
+        "query": "query_engine_streamlit_reports",
+    }
+    for directory in directories.values():
+        path = tmp_path / directory
+        path.mkdir(parents=True)
+        (path / "previous.md").write_text("previous report", encoding="utf-8")
+
+    agent = ReportAgent.__new__(ReportAgent)
+    agent.file_baseline = FileCountBaseline()
+    agent.logger = logging.getLogger("report-baseline-regression-test")
+
+    first_baseline = agent.reset_file_baseline()
+    assert first_baseline == {"insight": 1, "media": 1, "query": 1}
+
+    # Before a new run, the old reports must not count as fresh inputs.
+    (tmp_path / "logs").mkdir(exist_ok=True)
+    (tmp_path / "logs" / "forum.log").write_text("forum ready", encoding="utf-8")
+    stale = agent.check_input_files(
+        directories["insight"],
+        directories["media"],
+        directories["query"],
+        "logs/forum.log",
+    )
+    assert stale["ready"] is False
+
+    # The next search writes one new Markdown file per engine.
+    for name, directory in directories.items():
+        (tmp_path / directory / "current.md").write_text(name, encoding="utf-8")
+
+    fresh = agent.check_input_files(
+        directories["insight"],
+        directories["media"],
+        directories["query"],
+        "logs/forum.log",
+    )
+    assert fresh["ready"] is True
+    assert set(fresh["latest_files"]) == {"insight", "media", "query", "forum"}
+
+    # A second search must reset the baseline again, so old outputs cannot
+    # unlock Report Engine before the second set of agents has completed.
+    second_baseline = agent.reset_file_baseline()
+    assert second_baseline == {"insight": 2, "media": 2, "query": 2}
+    not_yet_ready = agent.check_input_files(
+        directories["insight"],
+        directories["media"],
+        directories["query"],
+        "logs/forum.log",
+    )
+    assert not_yet_ready["ready"] is False
+
+
+def _make_client():
+    app = Flask(__name__)
+    app.register_blueprint(report_interface.report_bp, url_prefix="/api/report")
+    return app.test_client()
+
+
+def test_prepare_endpoint_resets_report_input_baseline(monkeypatch):
+    class DummyReportAgent:
+        def reset_file_baseline(self):
+            return {"insight": 2, "media": 3, "query": 4}
+
+    monkeypatch.setattr(report_interface, "report_agent", DummyReportAgent())
+    response = _make_client().post("/api/report/prepare")
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["success"] is True
+    assert payload["baseline_counts"] == {"insight": 2, "media": 3, "query": 4}
+
+
+def test_failed_report_task_remains_visible_in_progress_api(monkeypatch):
+    class FailingReportAgent:
+        def check_input_files(self, *args):
+            return {
+                "ready": True,
+                "latest_files": {
+                    "query": "query.md",
+                    "media": "media.md",
+                    "insight": "insight.md",
+                    "forum": "forum.log",
+                },
+            }
+
+        def load_input_files(self, file_paths):
+            return {"reports": ["query", "media", "insight"], "forum_logs": "forum"}
+
+        def generate_report(self, **kwargs):
+            raise RuntimeError("simulated HTML generation failure")
+
+    task = ReportTask("test query", "report-regression-test")
+    monkeypatch.setattr(report_interface, "report_agent", FailingReportAgent())
+    monkeypatch.setattr(report_interface, "current_task", task)
+
+    report_interface.run_report_generation(task, task.query)
+
+    assert task.status == "error"
+    assert "simulated HTML generation failure" in task.error_message
+    assert report_interface.current_task is task
+
+    client = _make_client()
+    progress = client.get("/api/report/progress/report-regression-test")
+    assert progress.status_code == 200
+    assert progress.get_json()["task"]["status"] == "error"
+
+    result = client.get("/api/report/result/report-regression-test")
+    assert result.status_code == 400
+    assert result.get_json()["task"]["status"] == "error"
+
+
+def test_missing_report_task_is_not_reported_as_completed(monkeypatch):
+    monkeypatch.setattr(report_interface, "current_task", None)
+    response = _make_client().get("/api/report/progress/missing-task")
+
+    assert response.status_code == 404
+    assert response.get_json()["success"] is False
+    assert "不存在" in response.get_json()["error"]
