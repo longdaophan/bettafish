@@ -6,6 +6,7 @@ BroadTopicExtraction模块 - 话题提取器
 """
 
 import sys
+import os
 import json
 import re
 from pathlib import Path
@@ -13,8 +14,13 @@ from typing import List, Dict, Tuple
 from openai import OpenAI
 
 # 添加项目根目录到路径
-project_root = Path(__file__).parent.parent
-sys.path.append(str(project_root))
+project_root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(project_root))
+try:
+    from dotenv import load_dotenv
+    load_dotenv(project_root / '.env')
+except ImportError:
+    pass
 
 try:
     import config
@@ -26,11 +32,15 @@ class TopicExtractor:
     
     def __init__(self):
         """初始化话题提取器"""
-        self.client = OpenAI(
-            api_key=config.DEEPSEEK_API_KEY,
-            base_url="https://api.deepseek.com"
-        )
-        self.model = "deepseek-chat"
+        api_key = (os.getenv("MINDSPIDER_API_KEY") or os.getenv("QUERY_ENGINE_API_KEY")
+                   or os.getenv("LITELLM_API_KEY") or getattr(config, "DEEPSEEK_API_KEY", ""))
+        base_url = (os.getenv("MINDSPIDER_BASE_URL") or os.getenv("QUERY_ENGINE_BASE_URL")
+                    or os.getenv("LITELLM_BASE_URL") or "https://litellm.toiraovat.com:404/")
+        self.model = (os.getenv("MINDSPIDER_MODEL_NAME") or os.getenv("QUERY_ENGINE_MODEL_NAME")
+                      or os.getenv("BETTAFISH_MODEL") or "glm-4.5-flash")
+        if not api_key:
+            raise ValueError("Set LITELLM_API_KEY or QUERY_ENGINE_API_KEY in the repository .env file.")
+        self.client = OpenAI(api_key=api_key, base_url=base_url)
     
     def extract_keywords_and_summary(self, news_list: List[Dict], max_keywords: int = 100) -> Tuple[List[str], str]:
         """
@@ -44,7 +54,7 @@ class TopicExtractor:
             (关键词列表, 新闻分析总结)
         """
         if not news_list:
-            return [], "今日暂无热点新闻"
+            return [], "No trending news was collected today."
         
         # 构建新闻摘要文本
         news_text = self._build_news_summary(news_list)
@@ -68,14 +78,14 @@ class TopicExtractor:
             result_text = response.choices[0].message.content
             keywords, summary = self._parse_analysis_result(result_text)
             
-            print(f"成功提取 {len(keywords)} 个关键词并生成新闻总结")
+            print(f"Extracted {len(keywords)} keywords and generated the news summary.")
             return keywords[:max_keywords], summary
             
         except Exception as e:
-            print(f"话题提取失败: {e}")
+            print(f"Topic extraction failed: {e}")
             # 返回简单的fallback结果
             fallback_keywords = self._extract_simple_keywords(news_list)
-            fallback_summary = f"今日共收集到 {len(news_list)} 条热点新闻，涵盖多个平台的热门话题。"
+            fallback_summary = f"Collected {len(news_list)} trending news items across multiple platforms today."
             return fallback_keywords[:max_keywords], fallback_summary
     
     def _build_news_summary(self, news_list: List[Dict]) -> str:
@@ -83,8 +93,8 @@ class TopicExtractor:
         news_items = []
         
         for i, news in enumerate(news_list, 1):
-            title = news.get('title', '无标题')
-            source = news.get('source_platform', news.get('source', '未知'))
+            title = news.get('title', 'Untitled')
+            source = news.get('source_platform', news.get('source', 'Unknown'))
             
             # 清理标题中的特殊字符
             title = re.sub(r'[#@]', '', title).strip()
@@ -94,39 +104,25 @@ class TopicExtractor:
         return "\n".join(news_items)
     
     def _build_analysis_prompt(self, news_text: str, max_keywords: int) -> str:
-        """构建分析提示词"""
-        news_count = len(news_text.split('\n'))
-        
-        prompt = f"""
-请分析以下{news_count}条今日热点新闻，完成两个任务：
+        """Build an English-language topic extraction prompt."""
+        news_count = len(news_text.split("\\n"))
+        return f"""Analyze the following {news_count} trending news items.
 
-新闻列表：
+News items:
 {news_text}
 
-任务1：提取关键词（最多{max_keywords}个）
-- 提取能代表今日热点话题的关键词
-- 关键词应该适合用于社交媒体平台搜索
-- 优先选择热度高、讨论量大的话题
-- 避免过于宽泛或过于具体的词汇
+Task 1: Extract up to {max_keywords} representative keywords. Prefer topics with substantial public interest and avoid terms that are too broad or too narrow.
 
-任务2：撰写新闻分析总结（150-300字）
-- 简要概括今日热点新闻的主要内容
-- 指出当前社会关注的重点话题方向
-- 分析这些热点反映的社会现象或趋势
-- 语言简洁明了，客观中性
+Task 2: Write an objective 150-300 word summary of the main themes, public concerns, and social trends reflected by the stories.
 
-请严格按照以下JSON格式输出：
-```json
+Return valid JSON only:
 {{
-  "keywords": ["关键词1", "关键词2", "关键词3"],
-  "summary": "今日新闻分析总结内容..."
+  "keywords": ["keyword 1", "keyword 2", "keyword 3"],
+  "summary": "English-language analysis summary..."
 }}
-```
-
-请直接输出JSON格式的结果，不要包含其他文字说明。
+Do not include any text outside the JSON object.
 """
-        return prompt
-    
+
     def _parse_analysis_result(self, result_text: str) -> Tuple[List[str], str]:
         """解析分析结果"""
         try:
