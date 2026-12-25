@@ -199,3 +199,29 @@ def test_html_fallback_keeps_report_navigation_and_source_content():
     assert "Test &lt;topic&gt;" in report
     assert "Charts are omitted in fallback mode" in report
 
+
+def test_latest_saved_report_is_retrievable_without_in_memory_task(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    output_dir = tmp_path / "final_reports"
+    output_dir.mkdir()
+    (output_dir / "final_report_old_20261224.html").write_text(
+        "<html><body>Old report</body></html>", encoding="utf-8"
+    )
+    latest_path = output_dir / "final_report_latest_20261225.html"
+    latest_path.write_text(
+        "<!DOCTYPE html><html><body>Latest saved report</body></html>",
+        encoding="utf-8",
+    )
+
+    dummy_agent = SimpleNamespace(config=SimpleNamespace(output_dir=str(output_dir)))
+    monkeypatch.setattr(report_interface, "report_agent", dummy_agent)
+    monkeypatch.setattr(report_interface, "current_task", None)
+
+    response = _make_client().get("/api/report/result/latest")
+
+    assert response.status_code == 200
+    assert response.mimetype == "text/html"
+    assert response.headers["X-Report-Filename"] == latest_path.name
+    assert "Latest saved report" in response.get_data(as_text=True)
+
