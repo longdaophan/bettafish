@@ -49,8 +49,8 @@ def main():
     )
 
     st.title("Insight Agent")
-    st.markdown("私有舆情数据库深度分析AI代理")
-    st.markdown("24小时全自动从包括微博、知乎、github、酷安等 13个 社媒平台、技术论坛广泛的爬取舆情数据")
+    st.markdown("AI agent for deep analysis of the private public-opinion database")
+    st.markdown("Analyzes historical discussions and trends collected from supported social platforms and technology communities.")
 
     # 检查URL参数
     try:
@@ -66,23 +66,23 @@ def main():
 
     # ----- 配置被硬编码 -----
     # 强制使用 Kimi
-    model_name = INSIGHT_ENGINE_MODEL_NAME or "kimi-k2-0711-preview"
+    model_name = INSIGHT_ENGINE_MODEL_NAME or "glm-4.5-flash"
     # 默认高级配置
     max_reflections = 2
-    max_content_length = 500000  # Kimi支持长文本
+    max_content_length = 20000
 
     # 简化的研究查询展示区域
     
     # 如果有自动查询，使用它作为默认值，否则显示占位符
-    display_query = auto_query if auto_query else "等待从主页面接收分析内容..."
+    display_query = auto_query if auto_query else "Waiting for a research query from the main application..."
     
     # 只读的查询展示区域
     st.text_area(
-        "当前查询",
+        "Current query",
         value=display_query,
         height=100,
         disabled=True,
-        help="查询内容由主页面的搜索框控制",
+        help="The query is controlled by the main application's search box.",
         label_visibility="hidden"
     )
 
@@ -94,17 +94,17 @@ def main():
         st.session_state.auto_search_executed = True
         start_research = True
     elif auto_query and not auto_search:
-        st.warning("等待搜索启动信号...")
+        st.warning("Waiting for the search-start signal...")
 
     # 验证配置
     if start_research:
         if not query.strip():
-            st.error("请输入研究查询")
+            st.error("Enter a research query.")
             return
 
         # 检查配置中的LLM密钥
         if not INSIGHT_ENGINE_API_KEY:
-            st.error("请在您的配置文件(config.py)中设置INSIGHT_ENGINE_API_KEY")
+            st.error("Set INSIGHT_ENGINE_API_KEY or LITELLM_API_KEY in the repository .env file.")
             return
 
         # 自动使用配置文件中的API密钥和数据库配置
