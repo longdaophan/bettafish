@@ -1,0 +1,27 @@
+# Crisis and Incident Reputation Report
+
+- **1.0 Executive Summary**
+  - 1.1 Event classification
+  - 1.2 Main conclusions
+  - 1.3 Priority recommendations
+- **2.0 Incident Origins and Development**
+  - 2.1 Background and initial report
+  - 2.2 Key development timeline
+  - 2.3 Current situation
+- **3.0 Public-Opinion Distribution**
+  - 3.1 Visibility trends
+  - 3.2 Main communication channels
+  - 3.3 Key distribution nodes (KOLs and media)
+- **4.0 Central Issues and Public Attitudes**
+  - 4.1 Main discussion themes
+  - 4.2 Audience sentiment distribution
+  - 4.3 Representative viewpoints
+- **5.0 Risk Assessment**
+  - 5.1 Short-term risks
+  - 5.2 Long-term risks
+  - 5.3 Secondary and cascading risks
+- **6.0 Response Strategy and Recommendations**
+  - 6.1 Actions during the initial response window
+  - 6.2 Recommended messaging and statements
+  - 6.3 Internal and external communication
+  - 6.4 Follow-up action plan
