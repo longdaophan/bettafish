@@ -28,28 +28,36 @@ class SearXNGAdapter:
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = max(1, int(timeout))
-        self.session = session or requests.Session()
+        self.session = session
 
     def search(self, query: str, limit: int = 20) -> list[dict[str, Any]]:
         query = str(query or "").strip()
         if not query:
             raise ValueError("Search query cannot be empty.")
         limit = max(1, min(int(limit), 50))
+        # OpportunityService fans source-targeted queries out concurrently.
+        # Use one Session per call unless a test explicitly injects one, so
+        # worker threads never mutate/share the same requests.Session state.
+        session = self.session or requests.Session()
         try:
-            response = self.session.get(
-                f"{self.base_url}/search",
-                params={
-                    "q": query,
-                    "format": "json",
-                    "language": "all",
-                    "safesearch": 1,
-                },
-                timeout=self.timeout,
-            )
-        except requests.Timeout as exc:
-            raise SearXNGError("SearXNG search timed out. Check the local service and timeout setting.") from exc
-        except requests.RequestException as exc:
-            raise SearXNGError("Could not connect to SearXNG. Check SEARXNG_BASE_URL and the local service.") from exc
+            try:
+                response = session.get(
+                    f"{self.base_url}/search",
+                    params={
+                        "q": query,
+                        "format": "json",
+                        "language": "all",
+                        "safesearch": 1,
+                    },
+                    timeout=self.timeout,
+                )
+            except requests.Timeout as exc:
+                raise SearXNGError("SearXNG search timed out. Check the local service and timeout setting.") from exc
+            except requests.RequestException as exc:
+                raise SearXNGError("Could not connect to SearXNG. Check SEARXNG_BASE_URL and the local service.") from exc
+        finally:
+            if self.session is None:
+                session.close()
 
         if response.status_code == 403:
             raise SearXNGError(
