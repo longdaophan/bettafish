@@ -219,7 +219,7 @@ def test_linkedin_service_reports_no_scrape_post_when_search_finds_no_company_pa
     )
 
     detail = result["searches"][0]
-    assert detail["scraper_status"] == "optional_enrichment_skipped"
+    assert detail["scraper_status"] == "no_targets"
     assert detail["scraper_targets"]["bridge_requests"] == 0
     assert detail["scraper_error"] is None
     assert "company-feed enrichment" in detail["scraper_message"]
