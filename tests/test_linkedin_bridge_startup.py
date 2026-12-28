@@ -53,3 +53,14 @@ def test_linkedin_bridge_exposes_http_routes_not_websocket_routes():
     assert "get" in route_names
     assert "post" in route_names
     assert "websocket" not in route_names
+
+def test_uvicorn_http_only_configuration_does_not_load_websocket_protocol():
+    import uvicorn
+
+    async def http_app(scope, receive, send):
+        return None
+
+    config = uvicorn.Config(http_app, host="127.0.0.1", port=0, ws="none")
+    config.load()
+
+    assert config.ws_protocol_class is None
