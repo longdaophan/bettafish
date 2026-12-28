@@ -1204,3 +1204,41 @@ def test_opportunity_search_exposes_searxng_engine_failures(tmp_path):
     ]
     assert any("SearXNG upstream engines reported failures" in value for value in result["warnings"])
     assert "google: too many requests" in result["searches"][0]["error"]
+
+
+def test_opportunity_search_keeps_engine_diagnostics_with_their_source(tmp_path):
+    class DiagnosticResults(list):
+        def __init__(self, diagnostics):
+            super().__init__([])
+            self.diagnostics = diagnostics
+
+    class DiagnosticAdapter(FakeAdapter):
+        def search(self, query, limit=20):
+            self.queries.append((query, limit))
+            source = "linkedin" if "site:linkedin.com" in query else "web"
+            return DiagnosticResults({
+                "query": query,
+                "result_count": 0,
+                "upstream_result_count": 0,
+                "number_of_results": 0,
+                "unresponsive_engines": [
+                    {"engine": source + "-engine", "error": "provider unavailable"}
+                ],
+                "suggestions": [],
+                "corrections": [],
+                "answers_count": 0,
+            })
+
+    service = OpportunityService(
+        DiagnosticAdapter(),
+        OpportunityRepository(tmp_path / "searxng-source-diagnostics.sqlite3"),
+    )
+    result = service.search_detailed(
+        "leads", "Databricks migration", sources=["web", "linkedin"]
+    )
+
+    by_source = {item["source"]: item for item in result["searches"]}
+    assert by_source["web"]["engine_diagnostics"]
+    assert by_source["linkedin"]["engine_diagnostics"]
+    assert by_source["web"]["engine_diagnostics"][0]["unresponsive_engines"][0]["engine"] == "web-engine"
+    assert by_source["linkedin"]["engine_diagnostics"][0]["unresponsive_engines"][0]["engine"] == "linkedin-engine"

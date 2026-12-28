@@ -734,7 +734,7 @@ class OpportunityService:
                 "scraper_result_count": scraper_info.get("result_count", 0),
                 "scraper_error": scraper_info.get("error"),
                 "scraper_targets": scraper_info.get("targets"),
-                "engine_diagnostics": query_engine_diagnostics[source].get(-1, {}).get("summary", []),
+                "engine_diagnostics": query_engine_diagnostics[source_key].get(-1, {}).get("summary", []),
             }
             source_queries = queries_by_source[source_key]
             search_details.append({
