@@ -111,7 +111,7 @@ def test_facebook_keeps_public_search_candidates_when_scraper_is_blocked(tmp_pat
     assert result["results"][0]["url"] == "https://www.facebook.com/acme/posts/456"
     assert result["searches"][0]["scraper_status"] == "blocked"
     assert "HTTP 403" in result["searches"][0]["scraper_error"]
-    assert any("Facebook scraper" in warning for warning in result["warnings"])
+    assert any("Facebook" in warning and "HTTP 403" in warning for warning in result["warnings"])
 
 
 def test_linkedin_configured_company_url_sends_scrape_post(monkeypatch):
