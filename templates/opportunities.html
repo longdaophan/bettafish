@@ -174,7 +174,7 @@
           ? 'search failed'
           : scraperBlocked
             ? 'scraper ' + item.scraper_status + ' · ' + counts
-            : key === 'linkedin' && item.scraper_status === 'optional_enrichment_skipped'
+            : key === 'linkedin' && item.scraper_status === 'no_targets'
               ? counts + ' · optional company-feed enrichment skipped'
               : counts;
         container.appendChild(makeText('span', 'coverage-item ' + state, label + ': ' + message));
