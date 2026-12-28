@@ -28,6 +28,32 @@ class LinkedInBridgeAdapter:
     def enabled(self) -> bool:
         return bool(self.base_url)
 
+    def health_check(self) -> dict[str, Any]:
+        if not self.base_url:
+            return {
+                "enabled": False,
+                "status": "not configured",
+                "message": "Bridge URL is not configured.",
+            }
+        try:
+            response = requests.get(self.base_url + "/health", timeout=min(self.timeout, 5))
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid bridge health response.")
+            session_ready = payload.get("session_configured") is True
+            return {
+                "enabled": True,
+                "status": "ready" if session_ready else "session missing",
+                "message": str(payload.get("message") or "LinkedIn bridge responded.")[:240],
+            }
+        except Exception as exc:
+            return {
+                "enabled": True,
+                "status": "unreachable",
+                "message": type(exc).__name__ + ": LinkedIn bridge did not respond.",
+            }
+
     def expand(
         self,
         candidates: list[dict[str, Any]],
