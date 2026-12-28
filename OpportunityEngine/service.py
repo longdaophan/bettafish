@@ -15,6 +15,7 @@ from OpportunityEngine.adapters.facebook_scraper import FacebookPublicScraperAda
 from OpportunityEngine.adapters.linkedin_bridge import LinkedInBridgeAdapter
 from OpportunityEngine.models import Opportunity, canonicalize_url
 from OpportunityEngine.query_planner import create_default_query_planner
+from OpportunityEngine.query_safety import sanitize_searxng_query
 from OpportunityEngine.repository import OpportunityRepository
 
 
@@ -186,7 +187,7 @@ def build_search_queries(
 ) -> list[dict[str, str]]:
     """Create separate source-targeted queries rather than one generic lead query."""
     kind = _clean(kind).lower()
-    base = _clean(query)
+    base = sanitize_searxng_query(query)
     if not base:
         raise ValueError("Enter a search query.")
 
@@ -416,12 +417,23 @@ class OpportunityService:
                 ai_plan_error = f"{type(exc).__name__}: {str(exc)[:240]}"
         plans = build_search_queries(kind, query, location, sources, ai_plan)
         per_query_limit = min(max(limit, 10), 50)
-        queries_by_source = {
-            plan["source"]: list(dict.fromkeys(
-                [plan["query"]] + list(plan.get("additional_queries") or [])
+        queries_by_source = {}
+        for plan in plans:
+            generated_queries = [plan["query"]] + list(plan.get("additional_queries") or [])
+            safe_queries = list(dict.fromkeys(
+                cleaned for cleaned in (
+                    sanitize_searxng_query(value) for value in generated_queries
+                ) if cleaned
             ))
-            for plan in plans
-        }
+            if not safe_queries:
+                raise ValueError(
+                    f"{LEAD_SOURCE_LABELS[plan['source']]} produced no searchable text "
+                    "after SearXNG directive filtering."
+                )
+            # Keep the displayed plan and the actual outbound queries identical.
+            plan["query"] = safe_queries[0]
+            plan["additional_queries"] = safe_queries[1:]
+            queries_by_source[plan["source"]] = safe_queries
         query_batches: dict[str, dict[int, list[dict[str, Any]]]] = {
             source: {} for source in queries_by_source
         }

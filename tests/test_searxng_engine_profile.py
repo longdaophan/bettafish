@@ -10,7 +10,7 @@ from scripts.searxng_engine_smoke_test import DEFAULT_ENGINES
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = ROOT / "searxng" / "opportunity-engine-profile.yml"
 EXPECTED_ENABLED = {"bing", "brave", "qwant", "yahoo"}
-EXPECTED_PAUSED = {"duckduckgo", "google cse"}
+EXPECTED_INACTIVE = {"duckduckgo", "google cse"}
 EXPECTED_SHORTCUTS = {
     "bing": "bi",
     "brave": "br",
@@ -48,11 +48,12 @@ def test_profile_enables_independent_general_search_engines():
         assert engines[name].get("timeout") == 5.0
 
 
-def test_profile_pauses_known_failing_engines_without_removing_them():
+def test_profile_removes_known_failing_engines_from_the_registry():
     engines = _engines_by_name(_load_profile())
-    assert EXPECTED_PAUSED <= engines.keys()
-    for name in EXPECTED_PAUSED:
-        assert engines[name].get("disabled") is True
+    assert EXPECTED_INACTIVE <= engines.keys()
+    for name in EXPECTED_INACTIVE:
+        assert engines[name].get("inactive") is True
+        assert engines[name].get("disabled") is not False
 
 
 def test_engine_timeouts_are_bounded_and_positive():

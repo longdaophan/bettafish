@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from OpportunityEngine.query_safety import sanitize_searxng_query
+
 
 PLAN_PROMPT = """You are BettaFish's search-planning component.
 Interpret the user's request and create search queries, not an answer.
@@ -86,7 +88,7 @@ class OpportunityQueryPlanner:
         raw_queries = raw_queries if isinstance(raw_queries, dict) else {}
         queries = {}
         for source in ("web", "facebook", "linkedin", "reddit", "procurement"):
-            value = self._clean_text(raw_queries.get(source), 700)
+            value = sanitize_searxng_query(self._clean_text(raw_queries.get(source), 700))
             if not value:
                 continue
             value = re.sub(r"https?://\S+", "", value).strip()

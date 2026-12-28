@@ -43,6 +43,21 @@ def test_job_query_plan_adds_job_intent_and_location():
     assert '"Vietnam Remote"' in planned
 
 
+
+def test_job_search_strips_user_supplied_searxng_engine_bangs_before_dispatch(tmp_path):
+    service, adapter, _ = make_service(
+        tmp_path,
+        [{"title": "Python Data Engineer", "url": "https://example.com/job", "snippet": "Python full-time role"}],
+    )
+
+    service.search("jobs", "!ddg Python Data Engineer !!google", "Vietnam")
+
+    dispatched_query = adapter.queries[0][0]
+    assert "!ddg" not in dispatched_query
+    assert "!!google" not in dispatched_query
+    assert "Python Data Engineer" in dispatched_query
+
+
 def test_lead_query_plan_adds_purchase_intent():
     planned = build_search_query("leads", "Databricks consulting", "Singapore")
     assert "Databricks consulting" in planned
@@ -162,10 +177,10 @@ def test_searxng_adapter_sends_json_params_and_normalizes_results():
 
     session = Session()
     adapter = SearXNGAdapter("http://localhost:8888/", timeout=9, session=session)
-    results = adapter.search("data jobs", limit=5)
+    results = adapter.search("!ddg data jobs !!wikipedia", limit=5)
     assert session.call[0] == "http://localhost:8888/search"
     assert session.call[1]["format"] == "json"
-    assert session.call[1]["q"] == "data jobs"
+    assert session.call[1]["q"] == "!bi !br !qw !yh data jobs"
     assert session.call[1]["safesearch"] == 0
     assert session.call[2] == 9
     assert len(results) == 1
@@ -173,6 +188,43 @@ def test_searxng_adapter_sends_json_params_and_normalizes_results():
     assert results[0]["published_at"] == "2026-12-01"
     assert results.diagnostics["result_count"] == 1
     assert results.diagnostics["unresponsive_engines"] == []
+
+
+
+def test_searxng_adapter_rejects_a_query_that_contains_only_bang_directives():
+    class Session:
+        def get(self, *args, **kwargs):
+            raise AssertionError("SearXNG must not receive an empty query.")
+
+    with pytest.raises(ValueError, match="after removing SearXNG bang directives"):
+        SearXNGAdapter(session=Session()).search("!ddg !!wikipedia")
+
+
+def test_searxng_adapter_allows_a_configured_engine_shortcut_list(monkeypatch):
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"results": []}
+
+    class Session:
+        def __init__(self):
+            self.params = None
+
+        def get(self, url, params, timeout):
+            self.params = params
+            return Response()
+
+    session = Session()
+    adapter = SearXNGAdapter(
+        session=session,
+        engine_shortcuts=("bi", "yh"),
+    )
+    adapter.search("!ddg local search")
+    assert session.params["q"] == "!bi !yh local search"
 
 
 def test_searxng_adapter_explains_disabled_json_format():
@@ -355,7 +407,7 @@ def test_ai_query_planner_creates_valid_source_specific_queries():
                 "buyer_intent_phrases": ["seeking an implementation partner"],
                 "facebook_hashtags": ["#Databricks", "data engineering"],
                 "search_queries": {
-                    "web": "Databricks migration consulting RFP Vietnam",
+                    "web": "!ddg Databricks migration consulting RFP Vietnam !!google",
                     "facebook": "Databricks migration buyer request Vietnam",
                     "linkedin": "site:linkedin.com/company Databricks implementation partner",
                 },
@@ -365,6 +417,8 @@ def test_ai_query_planner_creates_valid_source_specific_queries():
     plan = planner.plan("leads", "Databricks migration", "Vietnam")
     assert plan["mode"] == "AI"
     assert plan["normalized_service"] == "Databricks migration consulting"
+    assert "!ddg" not in plan["search_queries"]["web"]
+    assert "!!google" not in plan["search_queries"]["web"]
     assert plan["facebook_hashtags"] == ["Databricks", "dataengineering"]
     assert "site:facebook.com" in plan["search_queries"]["facebook"]
     assert "site:linkedin.com" in plan["search_queries"]["linkedin"]
