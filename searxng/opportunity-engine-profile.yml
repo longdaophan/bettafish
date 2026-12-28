@@ -4,24 +4,33 @@
 # use_default_settings: true allows SearXNG to merge overrides by engine name.
 use_default_settings: true
 engines:
-  # Remove these unreliable providers from SearXNG's engine registry.
-  # "disabled: true" only disables them by default; bang syntax can still invoke them.
-  - name: duckduckgo
-    inactive: true
-  - name: google cse
-    inactive: true
-
-  # Opportunity Engine explicitly selects these four providers by trusted bangs.
+  # All nine engines in SearXNG's current general/web subgroup are selected.
+  # Disabled defaults are explicitly enabled; none of these are removed as inactive.
   - name: bing
     disabled: false
     timeout: 8.0
   - name: brave
     disabled: false
     timeout: 8.0
+  - name: duckduckgo
+    disabled: false
+    timeout: 8.0
+  - name: google
+    disabled: false
+    timeout: 8.0
+  - name: google cse
+    disabled: false
+    timeout: 8.0
   - name: qwant
     disabled: false
     timeout: 8.0
   - name: yahoo
+    disabled: false
+    timeout: 8.0
+  - name: seznam
+    disabled: false
+    timeout: 8.0
+  - name: naver
     disabled: false
     timeout: 8.0
 

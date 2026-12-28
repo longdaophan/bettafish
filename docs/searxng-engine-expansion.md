@@ -8,16 +8,25 @@ not require editing Python code or restarting the Flask application.
 
 ## Change providers in the .bat
 
-Edit these variables:
+The default profile selects all nine engines in SearXNG's current
+`!general` / `!web` subgroup:
 
 ```bat
-set "OPPORTUNITY_ENABLED_ENGINES=bing:bi,brave:br,qwant:qw,yahoo:yh"
-set "OPPORTUNITY_INACTIVE_ENGINES=duckduckgo,google cse"
+set "OPPORTUNITY_ENABLED_ENGINES=bing:bi,brave:br,duckduckgo:ddg,google:go,google cse:goc,qwant:qw,yahoo:yh,seznam:szn,naver:nvr"
+set "OPPORTUNITY_INACTIVE_ENGINES="
 set "OPPORTUNITY_ENGINE_TIMEOUT=8"
 set "SEARXNG_OUTGOING_TIMEOUT=8"
 set "SEARXNG_MAX_REQUEST_TIMEOUT=12"
 set "OPPORTUNITY_SEARCH_CONCURRENCY=2"
 ```
+
+SearXNG has many additional engines, but its catalogue includes specialist
+sources for images, videos, music, dictionaries, software packages, academic
+papers, maps, and social platforms. Those are not interchangeable with general
+web-search providers. This profile intentionally selects the complete built-in
+web-search subgroup rather than firing every unrelated engine at every query.
+The upstream subgroup membership can change with SearXNG versions; the launcher
+validates every configured engine name against the locally installed settings.
 
 `OPPORTUNITY_ENABLED_ENGINES` is a comma-separated list of
 `engine-name:shortcut` pairs. Use engine names and shortcuts available in
@@ -27,9 +36,14 @@ the installed SearXNG version. For example, to use Bing and Yahoo only:
 set "OPPORTUNITY_ENABLED_ENGINES=bing:bi,yahoo:yh"
 ```
 
-Move an engine from the inactive list into the enabled list when you want to
-re-enable it. The launcher updates each matching SearXNG engine entry, including
-its shortcut, enabled/inactive state, and timeout. It also writes:
+Keep `OPPORTUNITY_INACTIVE_ENGINES` empty unless you deliberately want to
+remove a provider from SearXNG's engine registry. A temporarily suspended
+provider can remain in the selected list; SearXNG can report that provider's
+failure while returning results from the others. Use the inactive list only
+for engines you intentionally want to remove.
+
+The launcher updates each matching SearXNG engine entry, including its
+shortcut, enabled/inactive state, and timeout. It also writes:
 
 `%USERPROFILE%\.bettafish\searxng-engine-config.json`
 
@@ -74,27 +88,29 @@ python scripts/searxng_engine_smoke_test.py --base-url http://127.0.0.1:8888
 ```
 
 The smoke test reads the same launcher-generated JSON file, so it automatically
-probes the same provider list that BettaFish uses.
-
+probes the same nine-provider list that BettaFish uses.
 
 ## TLS trust and upstream load control
 
-The Windows launcher builds a PEM CA bundle from the installed \`certifi\`
-roots plus certificates in the Windows \`ROOT\` and \`CA\` stores trusted for
-TLS server authentication. SearXNG's \`outgoing.verify\` points to this bundle,
+The Windows launcher builds a PEM CA bundle from the installed `certifi`
+roots plus certificates in the Windows `ROOT` and `CA` stores trusted for
+TLS server authentication. SearXNG's `outgoing.verify` points to this bundle,
 so certificate verification remains enabled. The path is also exported as
-\`SSL_CERT_FILE\` to the SearXNG process. This makes Windows-installed trusted
+`SSL_CERT_FILE` to the SearXNG process. This makes Windows-installed trusted
 roots available to SearXNG; it cannot repair an invalid or incomplete chain
 presented by a remote provider.
 
 The default per-engine and outgoing request timeouts are eight seconds, with
 a twelve-second maximum outgoing timeout. BettaFish defaults to two concurrent
-SearXNG queries. Each query can fan out to all selected engines; LinkedIn
-discovery can submit up to ten query variants. Increasing
-\`OPPORTUNITY_SEARCH_CONCURRENCY\` from 1 to 5 increases throughput but also
-increases upstream load and the risk of provider throttling.
+SearXNG queries. Each query now fans out to nine selected web engines;
+LinkedIn discovery can submit up to ten query variants. Do not increase
+`OPPORTUNITY_SEARCH_CONCURRENCY` until the per-engine smoke test and a full
+opportunity search show stable provider behavior. A higher value increases
+upstream request load and the risk of provider throttling.
 
-If Qwant or Yahoo still report certificate-validation errors after restarting
-SearXNG, the remote endpoint may present an invalid chain or an intercepted
-certificate whose issuer is not trusted by Windows. Keep TLS verification
-enabled; inspect the SearXNG error log and the per-engine smoke-test output.
+If a provider reports `Suspended: too many requests` or `Suspended: access
+denied`, that is an upstream restriction, not a reason to disable TLS
+verification or attempt to bypass a CAPTCHA. SearXNG can still return partial
+results from the other selected providers. Inspect the per-engine smoke-test
+output and SearXNG error log before deciding whether to exclude a persistently
+failing engine.
