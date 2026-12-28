@@ -30,6 +30,10 @@
     .coverage { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .coverage-item { border: 1px solid #dce2e8; border-radius: 7px; padding: 7px 9px; font-size: 12px; color: #475569; background: #f8fafc; }
     .coverage-item.error { border-color: #e5b4b4; color: #9b3333; background: #fff7f7; }
+    .search-diagnostics { margin-top: 10px; color: #475569; font-size: 12px; }
+    .search-diagnostics summary { cursor: pointer; font-weight: 700; }
+    .search-plan { margin-top: 9px; padding: 9px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; }
+    .search-plan code { display: block; margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: Consolas, monospace; color: #334155; }
     .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
     .results-head h2 { margin: 0; font-size: 19px; }
     #resultCount { color: #64748b; font-size: 13px; }
@@ -83,7 +87,7 @@
           <label class="source-option"><input type="checkbox" name="leadSource" value="reddit" checked> Reddit discussions</label>
           <label class="source-option"><input type="checkbox" name="leadSource" value="procurement" checked> RFPs / tenders</label>
         </div>
-        <p class="source-note">Facebook and LinkedIn results are found through public search-engine indexes. This does not access private groups, private profiles, or authenticated feeds. Results depend on what upstream engines have indexed.</p>
+        <p class="source-note">Facebook and LinkedIn searches are sent as separate site-targeted queries to SearXNG. Only publicly indexed pages/posts can appear; private groups, private profiles, and authenticated feeds are not accessed. SearXNG passes the site: operator to upstream engines, and only engines that support it apply that query filter. BettaFish also checks the result domain before assigning a social source.</p>
       </div>
       <div class="actions">
         <div>
@@ -95,6 +99,7 @@
       </div>
       <div id="message" role="status" aria-live="polite"></div>
       <div id="coverage" class="coverage" aria-live="polite"></div>
+      <details class="search-diagnostics"><summary>Show source search queries and diagnostics</summary><div id="searchPlans"></div></details>
       <p class="disclaimer">Customer results are retained only when the page contains a buyer-intent phrase and matches at least one of your service terms. Scores rank evidence; they are not a probability that a company will buy. Verify the source before contacting anyone.</p>
     </section>
     <div class="results-head"><h2 id="resultsTitle">Recent results</h2><span id="resultCount"></span></div>
@@ -167,6 +172,24 @@
       });
     }
 
+    function renderSearches(searches) {
+      const container = byId('searchPlans');
+      container.replaceChildren();
+      if (!Array.isArray(searches) || !searches.length) return;
+      searches.forEach(item => {
+        const plan = makeText('div', 'search-plan', '');
+        const label = item.label || sourceLabels[item.source] || item.source || 'Search source';
+        const summary = [
+          Number(item.raw_result_count || 0) + ' raw result(s)',
+          Number(item.matched_result_count || 0) + ' buyer match(es)'
+        ].join(' · ');
+        plan.appendChild(makeText('strong', '', label + ' — ' + summary));
+        plan.appendChild(makeText('code', '', item.query || 'No query recorded.'));
+        if (item.error) plan.appendChild(makeText('div', 'coverage-item error', item.error));
+        container.appendChild(plan);
+      });
+    }
+
     function renderResults(items, title) {
       byId('resultsTitle').textContent = title;
       byId('resultCount').textContent = items.length + ' result(s)';
@@ -196,7 +219,7 @@
       try {
         const response = await fetch('/api/opportunities/health');
         const payload = await response.json();
-        label.textContent = payload.success ? 'SearXNG connected · Facebook / LinkedIn public-index searches enabled' : (payload.message || 'SearXNG unavailable');
+        label.textContent = payload.success ? 'SearXNG connected · public-index search available (social results depend on indexing)' : (payload.message || 'SearXNG unavailable');
       } catch (_) {
         label.textContent = 'SearXNG health check failed';
       }
@@ -205,6 +228,7 @@
     async function loadRecent() {
       const kind = byId('kind').value;
       byId('coverage').replaceChildren();
+      byId('searchPlans').replaceChildren();
       try {
         const response = await fetch('/api/opportunities/?kind=' + encodeURIComponent(kind) + '&limit=20');
         const payload = await response.json();
@@ -235,6 +259,7 @@
       button.textContent = kind === 'leads' ? 'Searching selected sources…' : 'Searching…';
       byId('message').textContent = '';
       byId('coverage').replaceChildren();
+      byId('searchPlans').replaceChildren();
       try {
         const response = await fetch('/api/opportunities/search', {
           method: 'POST',
@@ -244,6 +269,7 @@
         const payload = await response.json();
         if (!response.ok || !payload.success) throw new Error(payload.error || 'Search failed.');
         renderCoverage(payload.source_coverage);
+        renderSearches(payload.searches);
         if (Array.isArray(payload.warnings) && payload.warnings.length) {
           byId('message').textContent = payload.warnings.join(' ');
         }
