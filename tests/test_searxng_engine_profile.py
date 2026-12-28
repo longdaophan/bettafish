@@ -37,7 +37,7 @@ def _engines_by_name(profile):
 def test_profile_is_valid_yaml_and_uses_default_engine_merge():
     profile = _load_profile()
     assert profile["use_default_settings"] is True
-    assert set(profile) == {"use_default_settings", "engines"}
+    assert set(profile) == {"use_default_settings", "engines", "outgoing"}
 
 
 def test_profile_enables_independent_general_search_engines():
@@ -45,7 +45,7 @@ def test_profile_enables_independent_general_search_engines():
     assert EXPECTED_ENABLED <= engines.keys()
     for name in EXPECTED_ENABLED:
         assert engines[name].get("disabled") is False
-        assert engines[name].get("timeout") == 5.0
+        assert engines[name].get("timeout") == 8.0
 
 
 def test_profile_removes_known_failing_engines_from_the_registry():
@@ -75,7 +75,7 @@ def test_profile_template_keeps_initial_enabled_engine_examples():
     assert EXPECTED_ENABLED <= engines.keys()
     for name, shortcut in EXPECTED_SHORTCUTS.items():
         assert engines[name].get("disabled") is False
-        assert engines[name].get("timeout") == 5.0
+        assert engines[name].get("timeout") == 8.0
 
 
 def test_smoke_test_reads_provider_targets_from_launcher_config(tmp_path):
