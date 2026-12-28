@@ -10,6 +10,21 @@ from ReportEngine.flask_interface import ReportTask
 from SingleEngineApp.auto_search import should_start_auto_search
 
 
+def test_report_prompt_schema_compatibility_exports_are_available():
+    from ReportEngine.prompts import input_schema_html_generation
+    from ReportEngine.prompts import output_schema_template_selection
+    from ReportEngine.prompts.prompts import (
+        input_schema_html_generation as module_input_schema,
+        output_schema_template_selection as module_output_schema,
+    )
+
+    assert output_schema_template_selection is module_output_schema
+    assert input_schema_html_generation is module_input_schema
+    assert output_schema_template_selection["type"] == "object"
+    assert output_schema_template_selection["properties"]["template_name"]["type"] == "string"
+    assert "query" in input_schema_html_generation["properties"]
+
+
 def test_auto_search_runs_once_per_request_and_allows_the_same_query_again():
     state = {}
 
