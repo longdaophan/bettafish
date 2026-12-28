@@ -150,7 +150,7 @@ class FacebookPublicScraperAdapter:
                     record_error("hashtag " + hashtag, exc)
 
             for url in post_urls[:5]:
-                if len(found) >= cap or blocked_http_status is not None:
+                if len(found) >= cap or stop_requests:
                     break
                 try:
                     self._consume(
@@ -166,7 +166,7 @@ class FacebookPublicScraperAdapter:
                     record_error("public post URL", exc)
 
             for page in pages[:self.max_pages]:
-                if len(found) >= cap or blocked_http_status is not None:
+                if len(found) >= cap or stop_requests:
                     break
                 try:
                     self._consume(
