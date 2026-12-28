@@ -78,7 +78,7 @@ STOP_WORDS = {
 LEAD_SOURCE_LABELS = {
     "web": "General web",
     "facebook": "Facebook public posts, hashtags and Pages",
-    "linkedin": "LinkedIn company-page posts",
+    "linkedin": "LinkedIn public posts and discovered company feeds",
     "reddit": "Reddit public discussions",
     "procurement": "Public tenders and RFPs",
 }
@@ -96,6 +96,69 @@ def _clean(value: str) -> str:
 
 def _with_location(query: str, location: str | None) -> str:
     return f'{query} "{_clean(location)}"' if location else query
+
+
+def _linkedin_deep_search_queries(
+    base: str,
+    ai_query: str,
+    normalized_service: str,
+    related_terms: list[str],
+    location: str | None,
+) -> tuple[str, list[str]]:
+    """Build bounded, independent searches for public LinkedIn posts and pages.
+
+    This is discovery through the configured public search backend. The local
+    LinkedIn bridge remains a company-feed extractor and is called only for
+    company URLs discovered by these queries or supplied as optional config.
+    """
+    service_term = _clean(normalized_service or base).replace('"', "").strip()
+    ai_terms = re.sub(
+        r"site:linkedin\\.com(?:/(?:company|posts|feed/update))?",
+        "",
+        _clean(ai_query),
+        flags=re.I,
+    ).strip(" ()")
+    # Avoid making one LLM-generated OR-heavy query the only route to results.
+    primary_terms = ai_terms or service_term
+    candidates = [
+        f"site:linkedin.com/posts {primary_terms}",
+        f"site:linkedin.com/posts {service_term}",
+        f'site:linkedin.com/posts "{service_term}" "looking for"',
+        f'site:linkedin.com/posts "{service_term}" "request for proposal"',
+        f'site:linkedin.com/posts "{service_term}" "need a partner"',
+    ]
+    if related_terms:
+        first_related = _clean(related_terms[0]).replace('"', "")
+        if first_related:
+            candidates.append(f'site:linkedin.com/posts "{first_related}"')
+    company_tokens = [
+        token for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9+#.-]*", service_term)
+        if token.casefold() not in {
+            "service", "services", "solution", "solutions", "business",
+            "expertise", "provider", "providers",
+        }
+    ]
+    if company_tokens:
+        candidates.append(
+            "site:linkedin.com/company " + " ".join(company_tokens[:3])
+        )
+
+    queries: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        candidate = _clean(candidate)
+        if location and _clean(location).lower() not in candidate.lower():
+            candidate = _with_location(candidate, location)
+        key = candidate.casefold()
+        if candidate and key not in seen:
+            seen.add(key)
+            queries.append(candidate)
+
+    primary = queries[0] if queries else _with_location(
+        "site:linkedin.com/posts " + service_term, location
+    )
+    # Bound provider calls to a useful deep-search batch (seven total max).
+    return primary, queries[1:7]
 
 
 def build_search_queries(
@@ -145,21 +208,9 @@ def build_search_queries(
         planned_query = ai_query or templates[source]
         additional_queries: list[str] = []
         if source == "linkedin":
-            # Keep indexed public-post discovery in the primary query, but run a
-            # dedicated company-page query as well. The bridge cannot scrape an
-            # arbitrary post URL; it needs /company/<slug> to open that feed.
-            linkedin_terms = re.sub(
-                r"site:linkedin\.com(?:/(?:company|posts|feed/update))?",
-                "",
-                planned_query,
-                flags=re.I,
-            ).strip()
-            planned_query = "(site:linkedin.com/company OR site:linkedin.com/posts) " + linkedin_terms
-
             normalized_service = _clean(
                 query_plan.get("normalized_service", "")
             ) if isinstance(query_plan, dict) else ""
-            company_term = (normalized_service or base).replace('"', "").strip()
             related_terms = (
                 query_plan.get("related_terms", [])
                 if isinstance(query_plan, dict) else []
@@ -169,32 +220,14 @@ def build_search_queries(
                 for value in related_terms
                 if isinstance(value, str) and _clean(value)
             ][:3] if isinstance(related_terms, list) else []
-            company_query = f'site:linkedin.com/company "{company_term}"'
-            if related_terms:
-                company_query += " (" + " OR ".join(
-                    f'"{value}"' for value in related_terms
-                ) + ")"
-            if location and _clean(location).lower() not in company_query.lower():
-                company_query = _with_location(company_query, location)
-            if company_query.lower() != planned_query.lower():
-                additional_queries.append(company_query)
 
-            # Search engines frequently return no results for a quoted service
-            # phrase combined with an OR bundle. Add one compact company-only
-            # fallback so the bridge has a chance to discover eligible feeds.
-            core_tokens = [
-                token for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9+#.-]*", company_term)
-                if token.casefold() not in {
-                    "service", "services", "solution", "solutions", "business",
-                    "expertise", "provider", "providers",
-                }
-            ]
-            if core_tokens:
-                broad_company_query = "site:linkedin.com/company " + " ".join(core_tokens[:3])
-                if broad_company_query.lower() not in {
-                    value.lower() for value in [planned_query] + additional_queries
-                }:
-                    additional_queries.append(broad_company_query)
+            planned_query, additional_queries = _linkedin_deep_search_queries(
+                base=base,
+                ai_query=ai_query,
+                normalized_service=normalized_service,
+                related_terms=related_terms,
+                location=location,
+            )
         else:
             required_domain = {
                 "facebook": "site:facebook.com",
