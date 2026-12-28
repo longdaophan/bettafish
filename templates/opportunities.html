@@ -253,7 +253,7 @@
           ));
         });
         if (item.scraper_status) {
-          const statusText = item.scraper_status === 'optional_enrichment_skipped'
+          const statusText = item.scraper_status === 'no_targets'
             ? 'Optional company-feed enrichment: skipped because no company page was discovered; public-post search ran independently.'
             : 'Scraper status: ' + item.scraper_status;
           plan.appendChild(makeText('div', 'coverage-item', statusText));
