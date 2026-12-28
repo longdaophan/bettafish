@@ -244,3 +244,82 @@ def test_linkedin_broad_company_query_is_generated_for_discovery():
         query == "site:linkedin.com/company SAP consulting"
         for query in queries
     )
+
+def test_linkedin_deep_search_discovers_company_and_calls_bridge_without_manual_urls(
+    tmp_path, monkeypatch
+):
+    monkeypatch.delenv("LINKEDIN_COMPANY_URLS", raising=False)
+
+    class SearchAdapter:
+        def __init__(self):
+            self.queries = []
+
+        def search(self, query, limit=20):
+            self.queries.append(query)
+            if "site:linkedin.com/company" in query:
+                return [{
+                    "title": "Acme SAP company page",
+                    "url": "https://www.linkedin.com/company/acme-sap/",
+                    "snippet": "SAP consulting and implementation services.",
+                    "source": "searxng",
+                }]
+            return [{
+                "title": "Need an SAP implementation partner",
+                "url": "https://www.linkedin.com/posts/acme-procurement_sap-partner-request-123",
+                "snippet": "Our organization is requesting proposals for SAP consulting and implementation services.",
+                "source": "searxng",
+            }]
+
+        def health_check(self):
+            return {"ok": True, "provider": "fake", "message": "ready"}
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "results": [{
+                    "title": "Acme is requesting SAP consulting proposals",
+                    "url": "https://www.linkedin.com/feed/update/urn:li:activity:123456",
+                    "snippet": "Our procurement team is requesting proposals for SAP implementation and support.",
+                    "published_at": "2026-12-20",
+                    "company": "Acme SAP",
+                }]
+            }
+
+    bridge_calls = []
+
+    def fake_post(url, json, timeout):
+        bridge_calls.append({"url": url, "json": json, "timeout": timeout})
+        return Response()
+
+    search_adapter = SearchAdapter()
+    bridge = LinkedInBridgeAdapter(
+        "http://127.0.0.1:8765",
+        http_post=fake_post,
+    )
+    service = OpportunityService(
+        search_adapter,
+        OpportunityRepository(tmp_path / "linkedin-deep-search.sqlite3"),
+        social_adapters={"linkedin": bridge},
+    )
+
+    result = service.search_detailed(
+        "leads", "SAP consulting services", sources=["linkedin"]
+    )
+
+    assert len(search_adapter.queries) == 6
+    assert any("site:linkedin.com/posts" in query for query in search_adapter.queries)
+    assert any("site:linkedin.com/company SAP consulting" in query for query in search_adapter.queries)
+    assert len(bridge_calls) == 1
+    assert bridge_calls[0]["url"] == "http://127.0.0.1:8765/scrape/company-posts"
+    assert bridge_calls[0]["json"]["company_url"] == "https://www.linkedin.com/company/acme-sap/"
+    assert result["searches"][0]["scraper_status"] == "ok"
+    assert result["searches"][0]["scraper_targets"]["discovered_company_urls"] == 1
+    assert result["searches"][0]["scraper_targets"]["configured_company_urls"] == 0
+    assert result["searches"][0]["scraper_targets"]["bridge_requests"] == 1
+    assert {item["url"] for item in result["results"]} == {
+        "https://www.linkedin.com/posts/acme-procurement_sap-partner-request-123",
+        "https://www.linkedin.com/feed/update/urn:li:activity:123456",
+    }
