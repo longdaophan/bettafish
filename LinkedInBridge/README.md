@@ -22,20 +22,32 @@ the maintainer before redistributing a combined package.
 
 ## Windows setup
 
-From the repository root:
+Use the dedicated Python 3.11 interpreter explicitly. This avoids accidentally
+running the bridge with a global Python installation or user-site packages,
+even when the terminal prompt displays an environment name.
 
-```powershell
+Run these commands from the repository root in **Command Prompt**:
+
+```cmd
 py -3.11 -m venv .venv-linkedin-bridge
-.\.venv-linkedin-bridge\Scripts\Activate.ps1
-python -m pip install -r LinkedInBridge/requirements.txt
-python -m playwright install chromium
+.venv-linkedin-bridge\Scripts\python.exe -m pip install --upgrade pip
+.venv-linkedin-bridge\Scripts\python.exe -m pip install -r LinkedInBridge\requirements.txt
+.venv-linkedin-bridge\Scripts\python.exe -m playwright install chromium
 
-# Opens a browser for a manual sign-in; does not collect your password.
-python LinkedInBridge/create_session.py
+REM Verify the interpreter and package locations before starting the bridge.
+.venv-linkedin-bridge\Scripts\python.exe -c "import sys,uvicorn,websockets; print('Python:',sys.executable); print('Uvicorn:',uvicorn.__file__); print('websockets:',websockets.__file__)"
 
-# Start the loopback-only service.
-python LinkedInBridge/app.py
+REM Opens a browser for a manual sign-in; does not collect your password.
+.venv-linkedin-bridge\Scripts\python.exe LinkedInBridge\create_session.py
+
+REM Start the loopback-only service.
+.venv-linkedin-bridge\Scripts\python.exe LinkedInBridge\app.py
 ```
+
+If the virtual environment already exists, do not recreate it; run the
+commands using its interpreter as shown above. The bridge is an HTTP-only
+service, so Uvicorn is configured with `ws="none"` and doesn't need to load a
+WebSocket protocol implementation during startup.
 
 The session is stored by default outside the repository at
 `%USERPROFILE%\.bettafish\linkedin_session.json`. Set
