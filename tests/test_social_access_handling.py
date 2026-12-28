@@ -177,9 +177,10 @@ def test_linkedin_no_target_explains_health_only_and_does_not_post(monkeypatch):
         5,
     )
 
-    assert result["status"] == "no_targets"
+    assert result["status"] == "optional_enrichment_skipped"
     assert result["targets"]["bridge_requests"] == 0
-    assert "no scrape POST was sent" in result["error"]
+    assert result["error"] is None
+    assert "public LinkedIn posts are searched separately" in result["message"]
     assert post_calls == []
 
 
@@ -218,9 +219,15 @@ def test_linkedin_service_reports_no_scrape_post_when_search_finds_no_company_pa
     )
 
     detail = result["searches"][0]
-    assert detail["scraper_status"] == "no_targets"
+    assert detail["scraper_status"] == "optional_enrichment_skipped"
     assert detail["scraper_targets"]["bridge_requests"] == 0
-    assert "no scrape POST was sent" in detail["scraper_error"]
+    assert detail["scraper_error"] is None
+    assert "company-feed enrichment" in detail["scraper_message"]
+    # The one public LinkedIn result was still indexed, despite there being no
+    # company page for the optional bridge and no buyer-intent evidence.
+    assert detail["indexed_result_count"] == 1
+    assert detail["matched_result_count"] == 0
+    assert result["source_coverage"]["linkedin"]["indexed_result_count"] == 1
 
 
 def test_linkedin_broad_company_query_is_generated_for_discovery():
