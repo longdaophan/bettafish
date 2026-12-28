@@ -264,9 +264,9 @@ def test_linkedin_deep_search_discovers_company_and_calls_bridge_without_manual_
                     "source": "searxng",
                 }]
             return [{
-                "title": "Need an SAP implementation partner",
+                "title": "Need an implementation partner for SAP",
                 "url": "https://www.linkedin.com/posts/acme-procurement_sap-partner-request-123",
-                "snippet": "Our organization is requesting proposals for SAP consulting and implementation services.",
+                "snippet": "Our organization issued a request for proposal for SAP consulting and implementation services.",
                 "source": "searxng",
             }]
 
@@ -282,7 +282,7 @@ def test_linkedin_deep_search_discovers_company_and_calls_bridge_without_manual_
                 "results": [{
                     "title": "Acme is requesting SAP consulting proposals",
                     "url": "https://www.linkedin.com/feed/update/urn:li:activity:123456",
-                    "snippet": "Our procurement team is requesting proposals for SAP implementation and support.",
+                    "snippet": "Our procurement team issued a request for proposal for SAP implementation and support.",
                     "published_at": "2026-12-20",
                     "company": "Acme SAP",
                 }]
