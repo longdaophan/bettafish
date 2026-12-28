@@ -46,7 +46,7 @@ Existing Flask application
                     ├── source-aware query planner
                     │     ├── general web / company sites
                     │     ├── Facebook public-index query (site:facebook.com)
-                    │     ├── LinkedIn public-index query (site:linkedin.com/posts)
+                    │     ├── LinkedIn company/post query (site:linkedin.com/company OR site:linkedin.com/posts)
                     │     ├── Reddit public discussions
                     │     └── procurement / RFP notices
                     ├── SearXNG adapter (parallel queries + per-source diagnostics)
@@ -79,7 +79,7 @@ Combine the user query and optional location with job-intent terms such as jobs,
 Run independent SearXNG searches for each selected source instead of sending one broad query:
 
 - General web: service terms plus buyer requests, recommendations, RFPs, RFQs, and tenders.
-- Facebook: `site:facebook.com` plus the service terms and buyer-request phrases.
+- Facebook: AI-expanded `site:facebook.com` queries, with optional hashtag expansion and explicit public Page targets.
 - LinkedIn: SearXNG discovers `linkedin.com/company` targets (and public posts); the optional local bridge expands recent posts from known company feeds. This is not global LinkedIn member-post search.
 - Reddit: public discussion queries for recommendations and service needs.
 - Procurement: RFP, RFQ, tender, and procurement queries.
@@ -88,7 +88,7 @@ Before searching, BettaFish reuses the existing QueryEngine OpenAI-compatible LL
 
 The source-specific SearXNG searches run concurrently. Facebook's optional adapter uses the `facebook-scraper` public hashtag, public post-URL and public Page iterators. LinkedIn's optional bridge uses `linkedin_scraper.CompanyPostsScraper` on company-page URLs discovered by SearXNG or explicitly configured by the operator. Both return normalized evidence into the same scorer and SQLite repository. The API and UI report the AI plan, search query, indexed-result count, scraper status, expanded-post count and matching opportunities.
 
-Buyer intent must be evidenced by a buyer-side phrase (for example, a recommendation request, request for proposal, tender, or explicit need for help) and at least one match against the requested product/service terms. Job-seeker and resume language is excluded. The initial implementation ranks and stores evidence; it does not claim every lead is a qualified buyer. Human review remains necessary.
+Buyer intent must be supported by source text showing a buyer-side need (for example, asking for recommendations, a provider, a proposal, a tender, or help with a project) that is semantically relevant to the requested product/service. AI classification can recognize paraphrases beyond exact keyword matches; deterministic fallback still uses explainable term and intent signals. Job-seeker and resume language is excluded. Scores are evidence rankings, not purchase probabilities; human review remains necessary.
 
 ## 6. API contract
 
@@ -104,13 +104,13 @@ Invalid input returns HTTP 400. Search-provider errors return HTTP 502 with an a
 
 - Local SearXNG general-web and source-targeted searches.
 - AI-assisted query expansion and result evidence classification via the existing QueryEngine model configuration, with deterministic fallback.
-- Facebook: optional public hashtag searches, public post-URL expansion, and operator-configured public Pages using the MIT-licensed `facebook-scraper` package. No cookies or login credentials are loaded.
+- Facebook: optional public hashtag searches, public post-URL expansion, and operator-configured public Pages using the MIT-licensed `facebook-scraper` package. No cookies or login credentials are loaded. Install with `pip install -r requirements-opportunity-social.txt`; set `FACEBOOK_PUBLIC_PAGES` to a comma-separated list of Page slugs the operator is authorized to monitor.
 - LinkedIn: optional company-page feed expansion through a separately installed local bridge using the supplied `linkedin_scraper` package. It requires an operator-created manual browser session and only scrapes company feeds visible to that session.
 - Search-index results and scraper output are evidence, not verified customer relationships; coverage and availability are not guaranteed.
 
 ### Direct platform APIs (not enabled by default)
 
-The public-index searches above are not the same as direct platform API integrations. Direct APIs are constrained and do not provide unrestricted global post search:
+These scraper adapters are not direct platform API integrations. Direct APIs are constrained and do not provide unrestricted global post search:
 
 - **Facebook Graph API:** Page data and posts require the relevant Page permissions/features and an eligible access token. Public Page data can require Page Public Content Access or Page Public Metadata Access. The Posts/Page endpoints are not a general global keyword search for every public user post.
 - **LinkedIn Posts API:** the API retrieves posts by a known member or organization author URN. Reading organization/member posts requires the appropriate approved scopes and member authorization; it is not an unrestricted global text-search API.
