@@ -91,3 +91,10 @@ def test_smoke_test_reads_provider_targets_from_launcher_config(tmp_path):
     }), encoding="utf-8")
     targets = load_configured_targets(config)
     assert {target.name.casefold(): target.shortcut for target in targets} == EXPECTED_SHORTCUTS
+
+
+
+def test_profile_sets_bounded_outgoing_timeouts():
+    outgoing = _load_profile().get("outgoing", {})
+    assert outgoing["request_timeout"] == 8.0
+    assert outgoing["max_request_timeout"] == 12.0

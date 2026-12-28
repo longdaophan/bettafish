@@ -13,7 +13,10 @@ Edit these variables:
 ```bat
 set "OPPORTUNITY_ENABLED_ENGINES=bing:bi,brave:br,qwant:qw,yahoo:yh"
 set "OPPORTUNITY_INACTIVE_ENGINES=duckduckgo,google cse"
-set "OPPORTUNITY_ENGINE_TIMEOUT=5"
+set "OPPORTUNITY_ENGINE_TIMEOUT=8"
+set "SEARXNG_OUTGOING_TIMEOUT=8"
+set "SEARXNG_MAX_REQUEST_TIMEOUT=12"
+set "OPPORTUNITY_SEARCH_CONCURRENCY=2"
 ```
 
 `OPPORTUNITY_ENABLED_ENGINES` is a comma-separated list of
@@ -72,3 +75,26 @@ python scripts/searxng_engine_smoke_test.py --base-url http://127.0.0.1:8888
 
 The smoke test reads the same launcher-generated JSON file, so it automatically
 probes the same provider list that BettaFish uses.
+
+
+## TLS trust and upstream load control
+
+The Windows launcher builds a PEM CA bundle from the installed \`certifi\`
+roots plus certificates in the Windows \`ROOT\` and \`CA\` stores trusted for
+TLS server authentication. SearXNG's \`outgoing.verify\` points to this bundle,
+so certificate verification remains enabled. The path is also exported as
+\`SSL_CERT_FILE\` to the SearXNG process. This makes Windows-installed trusted
+roots available to SearXNG; it cannot repair an invalid or incomplete chain
+presented by a remote provider.
+
+The default per-engine and outgoing request timeouts are eight seconds, with
+a twelve-second maximum outgoing timeout. BettaFish defaults to two concurrent
+SearXNG queries. Each query can fan out to all selected engines; LinkedIn
+discovery can submit up to ten query variants. Increasing
+\`OPPORTUNITY_SEARCH_CONCURRENCY\` from 1 to 5 increases throughput but also
+increases upstream load and the risk of provider throttling.
+
+If Qwant or Yahoo still report certificate-validation errors after restarting
+SearXNG, the remote endpoint may present an invalid chain or an intercepted
+certificate whose issuer is not trusted by Windows. Keep TLS verification
+enabled; inspect the SearXNG error log and the per-engine smoke-test output.

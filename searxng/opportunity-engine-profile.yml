@@ -14,13 +14,18 @@ engines:
   # Opportunity Engine explicitly selects these four providers by trusted bangs.
   - name: bing
     disabled: false
-    timeout: 5.0
+    timeout: 8.0
   - name: brave
     disabled: false
-    timeout: 5.0
+    timeout: 8.0
   - name: qwant
     disabled: false
-    timeout: 5.0
+    timeout: 8.0
   - name: yahoo
     disabled: false
-    timeout: 5.0
+    timeout: 8.0
+
+# The Windows launcher also sets outgoing.verify to its generated Windows CA bundle.
+outgoing:
+  request_timeout: 8.0
+  max_request_timeout: 12.0

@@ -66,3 +66,26 @@ def load_enabled_engines(path: str | Path | None = None) -> tuple[tuple[str, str
 def load_engine_shortcuts(path: str | Path | None = None) -> tuple[str, ...]:
     """Return only shortcut tokens from the current launcher configuration."""
     return tuple(shortcut for _name, shortcut in load_enabled_engines(path))
+
+
+
+def load_search_concurrency(path: str | Path | None = None) -> int:
+    """Read the launcher-controlled maximum concurrent SearXNG search calls."""
+    config_path = resolve_engine_config_path(path)
+    try:
+        payload: Any = json.loads(config_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return 2
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"Invalid SearXNG engine config JSON at {config_path}: {exc.msg}"
+        ) from exc
+
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        raise ValueError(
+            f"Unsupported SearXNG engine config at {config_path}; expected schema_version 1."
+        )
+    value = payload.get("max_concurrent_searches", 2)
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
+        raise ValueError("max_concurrent_searches must be an integer from 1 to 5.")
+    return value

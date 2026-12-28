@@ -4,7 +4,11 @@ import json
 
 import pytest
 
-from OpportunityEngine.engine_config import load_enabled_engines, load_engine_shortcuts
+from OpportunityEngine.engine_config import (
+    load_enabled_engines,
+    load_engine_shortcuts,
+    load_search_concurrency,
+)
 
 
 def write_config(path, engines):
@@ -51,3 +55,32 @@ def test_launcher_config_requires_supported_schema(tmp_path):
     config.write_text(json.dumps({"schema_version": 2, "enabled_engines": []}), encoding="utf-8")
     with pytest.raises(ValueError, match="schema_version 1"):
         load_engine_shortcuts(config)
+
+
+
+def test_search_concurrency_defaults_to_two_without_launcher_config(tmp_path):
+    assert load_search_concurrency(tmp_path / "not-created.json") == 2
+
+
+def test_search_concurrency_is_reloaded_from_launcher_config(tmp_path):
+    config = tmp_path / "searxng-engine-config.json"
+    write_config(config, [{"name": "bing", "shortcut": "bi"}])
+    payload = json.loads(config.read_text(encoding="utf-8"))
+    payload["max_concurrent_searches"] = 1
+    config.write_text(json.dumps(payload), encoding="utf-8")
+    assert load_search_concurrency(config) == 1
+
+    payload["max_concurrent_searches"] = 4
+    config.write_text(json.dumps(payload), encoding="utf-8")
+    assert load_search_concurrency(config) == 4
+
+
+@pytest.mark.parametrize("value", [0, 6, True, "2", 2.0])
+def test_search_concurrency_rejects_invalid_values(tmp_path, value):
+    config = tmp_path / "searxng-engine-config.json"
+    write_config(config, [{"name": "bing", "shortcut": "bi"}])
+    payload = json.loads(config.read_text(encoding="utf-8"))
+    payload["max_concurrent_searches"] = value
+    config.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="integer from 1 to 5"):
+        load_search_concurrency(config)

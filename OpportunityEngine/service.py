@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from OpportunityEngine.adapters.searxng import SearXNGAdapter, SearXNGError
 from OpportunityEngine.adapters.facebook_scraper import FacebookPublicScraperAdapter
 from OpportunityEngine.adapters.linkedin_bridge import LinkedInBridgeAdapter
+from OpportunityEngine.engine_config import load_search_concurrency
 from OpportunityEngine.models import Opportunity, canonicalize_url
 from OpportunityEngine.query_planner import create_default_query_planner
 from OpportunityEngine.query_safety import sanitize_searxng_query
@@ -449,9 +450,13 @@ class OpportunityService:
             for source, search_queries in queries_by_source.items()
             for index, search_query in enumerate(search_queries)
         ]
-        # Independent SearXNG requests run concurrently. Results are reassembled
-        # in query order below so diagnostics and deduplication are deterministic.
-        with ThreadPoolExecutor(max_workers=min(len(tasks), 5)) as pool:
+        # Bound upstream fan-out. Each SearXNG request may itself query every
+        # configured engine, so high concurrency can trigger provider throttling
+        # or temporary suspension during multi-query LinkedIn discovery.
+        # The launcher writes this setting to shared JSON; it is re-read per
+        # search, so changing the .bat does not require restarting Flask.
+        max_workers = min(len(tasks), load_search_concurrency())
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
             futures = {
                 pool.submit(self.adapter.search, search_query, per_query_limit): (source, index, search_query)
                 for source, index, search_query in tasks
