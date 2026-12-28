@@ -399,7 +399,8 @@ def test_build_search_queries_prefers_ai_source_plan_and_keeps_domain_guard():
     assert by_source["facebook"].startswith("site:facebook.com")
     assert "Databricks migration proposal" in by_source["facebook"]
     assert '"Vietnam"' in by_source["facebook"]
-    assert by_source["linkedin"].startswith("site:linkedin.com/company")
+    assert "site:linkedin.com/company" in by_source["linkedin"]
+    assert "site:linkedin.com/posts" in by_source["linkedin"]
 
 
 def test_facebook_public_scraper_adapter_uses_public_iterators_only(monkeypatch):
