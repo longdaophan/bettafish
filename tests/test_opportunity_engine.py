@@ -736,7 +736,7 @@ def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reporte
         "leads", "Databricks migration consulting", "Vietnam", 20, ["linkedin"]
     )
 
-    assert len(search_adapter.queries) == 2
+    assert len(search_adapter.queries) == 3
     assert any("site:linkedin.com/posts" in value for value in search_adapter.queries)
     assert any(
         "site:linkedin.com/company" in value and "site:linkedin.com/posts" not in value
@@ -754,7 +754,7 @@ def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reporte
     assert result["searches"][0]["scraper_targets"]["company_urls"] == [
         "https://www.linkedin.com/company/acme-data/"
     ]
-    assert len(result["searches"][0]["queries"]) == 2
+    assert len(result["searches"][0]["queries"]) == 3
 
 
 def test_classification_sampling_does_not_starve_social_sources(tmp_path):
@@ -872,10 +872,12 @@ def test_linkedin_adapter_exposes_empty_company_target_diagnostics():
         5,
     )
 
-    assert result["status"] == "empty"
+    assert result["status"] == "no_targets"
+    assert "no scrape POST was sent" in result["error"]
     assert result["target_count"] == 0
     assert result["targets"]["company_urls"] == []
     assert result["targets"]["discovered_company_urls"] == 0
+    assert result["targets"]["bridge_requests"] == 0
 
 
 def test_linkedin_company_discovery_failure_does_not_discard_public_post_results(tmp_path):
