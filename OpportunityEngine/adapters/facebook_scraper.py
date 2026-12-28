@@ -9,6 +9,8 @@ import importlib.util
 import os
 import re
 import threading
+
+import requests
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
@@ -71,9 +73,11 @@ class FacebookPublicScraperAdapter:
         found: dict[str, dict[str, Any]] = {}
         errors: list[str] = []
         blocked_http_status: int | None = None
+        stop_requests = False
+        tls_verification_failed = False
 
         def record_error(label: str, exc: Exception) -> None:
-            nonlocal blocked_http_status
+            nonlocal blocked_http_status, stop_requests, tls_verification_failed
             response = getattr(exc, "response", None)
             status_code = getattr(response, "status_code", None)
             if status_code in {401, 403, 429}:
@@ -83,8 +87,19 @@ class FacebookPublicScraperAdapter:
                     403: "access forbidden",
                     429: "rate limited",
                 }[blocked_http_status]
+                stop_requests = True
                 errors.append(
                     f"{label}: HTTP {blocked_http_status} ({reason}); stopped further Facebook requests"
+                )
+            elif isinstance(exc, requests.exceptions.SSLError):
+                # A trust failure is environmental, not target-specific. Retrying
+                # other hashtags, posts, or Pages only repeats the same failure.
+                tls_verification_failed = True
+                stop_requests = True
+                errors.append(
+                    f"{label}: TLS certificate verification failed; configure a trusted CA certificate "
+                    "(for example with REQUESTS_CA_BUNDLE or SSL_CERT_FILE). "
+                    "SSL verification remains enabled; stopped further Facebook requests."
                 )
             else:
                 errors.append(f"{label}: {type(exc).__name__}")
@@ -101,7 +116,7 @@ class FacebookPublicScraperAdapter:
             if not callable(keyword_search) and keywords:
                 errors.append("keyword search is unavailable in the installed facebook-scraper package")
             for keyword in keywords:
-                if len(found) >= cap or blocked_http_status is not None or not callable(keyword_search):
+                if len(found) >= cap or stop_requests or not callable(keyword_search):
                     break
                 try:
                     self._consume(
@@ -118,7 +133,7 @@ class FacebookPublicScraperAdapter:
                     record_error("keyword search '" + keyword[:60] + "'", exc)
 
             for hashtag in hashtags[:self.max_hashtags]:
-                if len(found) >= cap or blocked_http_status is not None:
+                if len(found) >= cap or stop_requests:
                     break
                 try:
                     self._consume(
@@ -172,6 +187,8 @@ class FacebookPublicScraperAdapter:
             status = "partial" if results else "blocked"
         elif blocked_http_status == 429:
             status = "partial" if results else "rate_limited"
+        elif tls_verification_failed:
+            status = "partial" if results else "error"
         elif results and errors:
             status = "partial"
         else:
@@ -186,7 +203,8 @@ class FacebookPublicScraperAdapter:
                 "public_post_urls": len(post_urls[:5]),
                 "public_pages": len(pages[:self.max_pages]),
                 "blocked_http_status": blocked_http_status,
-                "requests_stopped": blocked_http_status in {401, 403, 429},
+                "tls_verification_failed": tls_verification_failed,
+                "requests_stopped": stop_requests,
             },
         }
 
