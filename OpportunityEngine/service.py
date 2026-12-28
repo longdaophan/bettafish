@@ -527,18 +527,37 @@ class OpportunityService:
 
     def health_check(self) -> dict[str, Any]:
         result = self.adapter.health_check()
+        social_health = {}
+        for source in ("facebook", "linkedin"):
+            adapter = self.social_adapters.get(source)
+            if adapter is None:
+                social_health[source] = {
+                    "enabled": False,
+                    "status": "not configured",
+                    "message": "Adapter is not configured.",
+                }
+                continue
+            checker = getattr(adapter, "health_check", None)
+            if callable(checker):
+                try:
+                    social_health[source] = checker()
+                except Exception as exc:
+                    social_health[source] = {
+                        "enabled": False,
+                        "status": "error",
+                        "message": type(exc).__name__,
+                    }
+            else:
+                social_health[source] = {
+                    "enabled": bool(getattr(adapter, "enabled", False)),
+                    "status": "configured",
+                    "message": "Adapter is configured.",
+                }
         return {
             **result,
             "configured_sources": list(LEAD_SOURCE_LABELS),
             "ai_query_planning": {"enabled": self.query_planner is not None},
-            "social_scrapers": {
-                "facebook": {
-                    "enabled": bool(getattr(self.social_adapters.get("facebook"), "enabled", False)),
-                },
-                "linkedin": {
-                    "enabled": bool(getattr(self.social_adapters.get("linkedin"), "enabled", False)),
-                },
-            },
+            "social_scrapers": social_health,
             "source_note": (
                 "AI query expansion and evidence classification reuse the configured "
                 "QueryEngine LLM when available. Facebook expansion uses public "
