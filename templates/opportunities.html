@@ -172,19 +172,46 @@
       });
     }
 
-    function renderSearches(searches) {
+    function renderSearches(searches, queryPlan) {
       const container = byId('searchPlans');
       container.replaceChildren();
+      if (queryPlan && typeof queryPlan === 'object') {
+        const plan = makeText('div', 'search-plan', '');
+        plan.appendChild(makeText(
+          'strong',
+          '',
+          queryPlan.mode === 'AI' ? 'AI-assisted query and evidence plan' : 'Deterministic fallback plan'
+        ));
+        const terms = Array.isArray(queryPlan.related_terms) ? queryPlan.related_terms : [];
+        const hashtags = Array.isArray(queryPlan.facebook_hashtags) ? queryPlan.facebook_hashtags : [];
+        const summary = [
+          queryPlan.normalized_service || '',
+          terms.length ? 'Expanded terms: ' + terms.join(', ') : '',
+          hashtags.length ? 'Facebook hashtags: ' + hashtags.map(tag => '#' + tag).join(' ') : ''
+        ].filter(Boolean).join(' · ');
+        if (summary) plan.appendChild(makeText('div', '', summary));
+        if (queryPlan.error) {
+          plan.appendChild(makeText('div', 'coverage-item error', 'AI planner fallback: ' + queryPlan.error));
+        }
+        container.appendChild(plan);
+      }
       if (!Array.isArray(searches) || !searches.length) return;
       searches.forEach(item => {
         const plan = makeText('div', 'search-plan', '');
         const label = item.label || sourceLabels[item.source] || item.source || 'Search source';
         const summary = [
-          Number(item.raw_result_count || 0) + ' raw result(s)',
-          Number(item.matched_result_count || 0) + ' buyer match(es)'
+          Number(item.indexed_result_count ?? item.raw_result_count ?? 0) + ' indexed result(s)',
+          Number(item.scraper_result_count || 0) + ' scraper-expanded post(s)',
+          Number(item.matched_result_count || 0) + ' matched opportunity(s)'
         ].join(' · ');
         plan.appendChild(makeText('strong', '', label + ' — ' + summary));
         plan.appendChild(makeText('code', '', item.query || 'No query recorded.'));
+        if (item.scraper_status) {
+          plan.appendChild(makeText('div', 'coverage-item', 'Scraper status: ' + item.scraper_status));
+        }
+        if (item.scraper_error) {
+          plan.appendChild(makeText('div', 'coverage-item error', item.scraper_error));
+        }
         if (item.error) plan.appendChild(makeText('div', 'coverage-item error', item.error));
         container.appendChild(plan);
       });
@@ -269,7 +296,7 @@
         const payload = await response.json();
         if (!response.ok || !payload.success) throw new Error(payload.error || 'Search failed.');
         renderCoverage(payload.source_coverage);
-        renderSearches(payload.searches);
+        renderSearches(payload.searches, payload.query_plan);
         if (Array.isArray(payload.warnings) && payload.warnings.length) {
           byId('message').textContent = payload.warnings.join(' ');
         }
