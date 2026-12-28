@@ -1,4 +1,4 @@
-"""Flask API for Opportunity Intelligence."""
+"""Flask API for source-aware Opportunity Intelligence."""
 
 from __future__ import annotations
 
@@ -24,18 +24,26 @@ def create_opportunities_blueprint(service: OpportunityService | None = None) ->
         if not isinstance(payload, dict):
             return jsonify({"success": False, "error": "Request body must be a JSON object."}), 400
         try:
-            results = selected_service.search(
+            sources = payload.get("sources")
+            if sources is not None and not isinstance(sources, list):
+                return jsonify({"success": False, "error": "sources must be a JSON array."}), 400
+            result = selected_service.search_detailed(
                 kind=payload.get("kind", ""),
                 query=payload.get("query", ""),
                 location=payload.get("location"),
                 limit=payload.get("limit", 20),
+                sources=sources,
             )
+            normalized_query = " ".join(str(payload.get("query", "")).split())
             return jsonify({
                 "success": True,
                 "kind": payload.get("kind"),
-                "query": " ".join(str(payload.get("query", "")).split()),
-                "count": len(results),
-                "results": results,
+                "query": normalized_query,
+                "count": len(result["results"]),
+                "results": result["results"],
+                "source_coverage": result["source_coverage"],
+                "searches": result["searches"],
+                "warnings": result["warnings"],
             })
         except ValueError as exc:
             return jsonify({"success": False, "error": str(exc)}), 400
