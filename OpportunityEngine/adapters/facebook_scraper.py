@@ -168,7 +168,7 @@ class FacebookPublicScraperAdapter:
                     record_error("public Page", exc)
 
         results = list(found.values())[:cap]
-        if blocked_http_status == 403:
+        if blocked_http_status in {401, 403}:
             status = "partial" if results else "blocked"
         elif blocked_http_status == 429:
             status = "partial" if results else "rate_limited"
