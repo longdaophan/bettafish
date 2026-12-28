@@ -9,7 +9,6 @@ import importlib.util
 import os
 import re
 import threading
-
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
