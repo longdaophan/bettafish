@@ -280,7 +280,7 @@ def test_customer_search_uses_only_results_from_the_selected_social_platforms(tm
         sources=["facebook", "linkedin"],
     )
 
-    assert len(adapter.queries) == 7
+    assert len(adapter.queries) == 9  # one Facebook query plus eight LinkedIn discovery queries
     query_by_source = {query for query, _ in adapter.queries}
     assert any("site:facebook.com" in query for query in query_by_source)
     assert any("site:linkedin.com/posts" in query for query in query_by_source)

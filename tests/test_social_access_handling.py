@@ -316,7 +316,7 @@ def test_linkedin_deep_search_discovers_company_and_calls_bridge_without_manual_
         "leads", "SAP consulting services", sources=["linkedin"]
     )
 
-    assert len(search_adapter.queries) == 6  # distinct post, buyer-intent, feed-update and company queries
+    assert len(search_adapter.queries) == 8  # primary posts, prioritized company discovery and feed/buyer variants
     assert any("site:linkedin.com/posts" in query for query in search_adapter.queries)
     assert any("site:linkedin.com/feed/update" in query for query in search_adapter.queries)
     assert any("site:linkedin.com/company SAP consulting" in query for query in search_adapter.queries)
