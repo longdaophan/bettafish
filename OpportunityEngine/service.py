@@ -395,6 +395,20 @@ class OpportunityService:
                 score, signals = score_result(kind, query, title, snippet, url)
                 ai_review = ai_assessments.get(url)
 
+                # Enforce platform attribution regardless of whether AI is enabled.
+                if kind == "leads":
+                    expected_domains = {
+                        "facebook": ("facebook.com",),
+                        "linkedin": ("linkedin.com",),
+                        "reddit": ("reddit.com",),
+                    }.get(source_key)
+                    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+                    if expected_domains and not any(
+                        host == domain or host.endswith("." + domain)
+                        for domain in expected_domains
+                    ):
+                        continue
+
                 # AI can recognize semantic matches beyond exact keyword overlap,
                 # but it must explicitly identify buyer intent for customer mode.
                 if ai_review is not None:
@@ -418,22 +432,6 @@ class OpportunityService:
                 # mentions of the service. If AI did not assess this result,
                 # retain the deterministic buyer-intent and exact-match gate.
                 if kind == "leads" and ai_review is None:
-                    # Enforce the requested platform at the URL level. Some
-                    # SearXNG engines ignore site: operators; without this
-                    # guard, a general-web result could be mislabeled as a
-                    # Facebook or LinkedIn result.
-                    expected_domains = {
-                        "facebook": ("facebook.com",),
-                        "linkedin": ("linkedin.com",),
-                        "reddit": ("reddit.com",),
-                    }.get(source_key)
-                    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
-                    if expected_domains and not any(
-                        host == domain or host.endswith("." + domain)
-                        for domain in expected_domains
-                    ):
-                        continue
-
                     has_buyer_intent = any(signal.startswith("buyer intent:") for signal in signals)
                     has_negative = any(signal.startswith("negative:") for signal in signals)
                     has_query_match = any(signal.startswith("query match:") for signal in signals)
