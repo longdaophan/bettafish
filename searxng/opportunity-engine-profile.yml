@@ -1,0 +1,34 @@
+# SearXNG override profile for BettaFish Opportunity Engine.
+# Merge these engine entries into your existing settings.yml. Keep your own
+# server.secret_key, bind_address, and other local settings unchanged.
+# use_default_settings: true allows SearXNG to merge overrides by engine name.
+use_default_settings: true
+engines:
+  # These two providers were repeatedly failing in the current instance.
+  # They can be re-enabled after their upstream access issues are resolved.
+  - name: duckduckgo
+    disabled: true
+  - name: google cse
+    disabled: true
+
+  # Enable several additional, keyless web-search engines.
+  - name: bing
+    disabled: false
+    timeout: 5.0
+  - name: brave
+    disabled: false
+    timeout: 5.0
+  - name: qwant
+    disabled: false
+    timeout: 5.0
+  - name: yahoo
+    disabled: false
+    timeout: 5.0
+
+  # Startpage is not enabled in every default profile, so define it explicitly.
+  - name: startpage
+    engine: startpage
+    shortcut: sp
+    startpage_categ: web
+    disabled: false
+    timeout: 5.0

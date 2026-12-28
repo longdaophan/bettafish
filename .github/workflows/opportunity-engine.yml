@@ -20,11 +20,13 @@ jobs:
           python-version: "3.11"
           cache: "pip"
       - name: Install focused dependencies
-        run: python -m pip install pytest Flask requests openai truststore==0.10.5 uvicorn
+        run: python -m pip install pytest Flask requests openai PyYAML truststore==0.10.5 uvicorn
       - name: Compile Opportunity Engine and isolated LinkedIn bridge
-        run: python -m compileall -q tls_bootstrap.py OpportunityEngine LinkedInBridge
+        run: python -m compileall -q tls_bootstrap.py OpportunityEngine LinkedInBridge scripts/searxng_engine_smoke_test.py
       - name: Run Opportunity Engine tests
         run: python -m pytest -q tests/test_tls_bootstrap.py tests/test_linkedin_bridge_startup.py tests/test_social_access_handling.py tests/test_opportunity_engine.py
+      - name: Run SearXNG engine profile and smoke-test regressions
+        run: python -m pytest -q tests/test_searxng_engine_profile.py tests/test_searxng_engine_smoke.py
       - name: Run existing Report Engine regression tests
         run: python -m pytest -q tests/test_report_workflow_regressions.py
 
