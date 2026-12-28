@@ -122,13 +122,23 @@ def build_search_queries(
     for source in selected:
         ai_query = _clean(ai_queries.get(source, "")) if isinstance(ai_queries, dict) else ""
         planned_query = ai_query or templates[source]
-        required_domain = {
-            "facebook": "site:facebook.com",
-            "linkedin": "site:linkedin.com",
-            "reddit": "site:reddit.com",
-        }.get(source)
-        if required_domain and required_domain not in planned_query.lower():
-            planned_query = required_domain + " " + planned_query
+        if source == "linkedin":
+            # Company URLs are needed by the LinkedIn CompanyPostsScraper bridge;
+            # post URLs remain useful as indexed evidence. Search both kinds.
+            linkedin_terms = re.sub(
+                r"site:linkedin\.com(?:/company|/posts)?",
+                "",
+                planned_query,
+                flags=re.I,
+            ).strip()
+            planned_query = "(site:linkedin.com/company OR site:linkedin.com/posts) " + linkedin_terms
+        else:
+            required_domain = {
+                "facebook": "site:facebook.com",
+                "reddit": "site:reddit.com",
+            }.get(source)
+            if required_domain and required_domain not in planned_query.lower():
+                planned_query = required_domain + " " + planned_query
         if location and _clean(location).lower() not in planned_query.lower():
             planned_query = _with_location(planned_query, location)
         plans.append({
