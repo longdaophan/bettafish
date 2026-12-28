@@ -178,6 +178,23 @@ def build_search_queries(
                 company_query = _with_location(company_query, location)
             if company_query.lower() != planned_query.lower():
                 additional_queries.append(company_query)
+
+            # Search engines frequently return no results for a quoted service
+            # phrase combined with an OR bundle. Add one compact company-only
+            # fallback so the bridge has a chance to discover eligible feeds.
+            core_tokens = [
+                token for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9+#.-]*", company_term)
+                if token.casefold() not in {
+                    "service", "services", "solution", "solutions", "business",
+                    "expertise", "provider", "providers",
+                }
+            ]
+            if core_tokens:
+                broad_company_query = "site:linkedin.com/company " + " ".join(core_tokens[:3])
+                if broad_company_query.lower() not in {
+                    value.lower() for value in [planned_query] + additional_queries
+                }:
+                    additional_queries.append(broad_company_query)
         else:
             required_domain = {
                 "facebook": "site:facebook.com",
