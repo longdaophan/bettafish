@@ -2,6 +2,10 @@
 Flask application for managing the three Streamlit applications
 """
 
+# Configure native OS certificates before importing Flask or any HTTP client.
+from tls_bootstrap import install_system_certificate_store
+SYSTEM_CERTIFICATE_STORE_ENABLED = install_system_certificate_store()
+
 import os
 import sys
 import subprocess
