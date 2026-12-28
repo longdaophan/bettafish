@@ -113,7 +113,7 @@ def build_search_queries(
     templates = {
         "web": f'{base} ("looking for" OR "can anyone recommend" OR "need a provider" OR "need a partner" OR "request for proposal" OR RFP OR tender)',
         "facebook": f'site:facebook.com {base} ("looking for" OR recommend OR "need help" OR "anyone know")',
-        "linkedin": f'(site:linkedin.com/posts OR site:linkedin.com/company) {base} ("looking for" OR seeking OR "implementation partner" OR recommendation)',
+        "linkedin": f'{base} ("looking for" OR seeking OR "implementation partner" OR recommendation)',
         "reddit": f'site:reddit.com {base} ("can anyone recommend" OR "looking for" OR "need a provider")',
         "procurement": f'{base} (RFP OR RFQ OR tender OR procurement OR "request for proposal")',
     }
