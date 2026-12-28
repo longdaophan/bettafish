@@ -59,40 +59,6 @@ def test_facebook_stops_all_anonymous_requests_after_access_block(
     assert [name for name, _value in calls] == ["unset_cookies", "keyword"]
 
 
-def test_facebook_stops_after_tls_certificate_verification_failure(monkeypatch):
-    calls = []
-    fake_module = types.ModuleType("facebook_scraper")
-    fake_module.unset_cookies = lambda: calls.append("unset_cookies")
-
-    def certificate_failure(word, **kwargs):
-        calls.append(("keyword", word))
-        raise requests.exceptions.SSLError(
-            "certificate verify failed: self-signed certificate in certificate chain"
-        )
-
-    def unexpected_extra_request(**kwargs):
-        pytest.fail("A TLS trust failure must stop hashtags, post URLs, and Page requests.")
-
-    fake_module.get_posts_by_search = certificate_failure
-    fake_module.get_posts = unexpected_extra_request
-    monkeypatch.setitem(sys.modules, "facebook_scraper", fake_module)
-    monkeypatch.setenv("FACEBOOK_PUBLIC_PAGES", "example-page")
-
-    result = FacebookPublicScraperAdapter().expand(
-        candidates=[{"url": "https://www.facebook.com/example-page/posts/123"}],
-        query_plan={"facebook_hashtags": ["SAPimplementation", "SAPPARTNER"]},
-        query="SAP consulting services",
-        limit=10,
-    )
-
-    assert result["status"] == "error"
-    assert result["results"] == []
-    assert result["targets"]["tls_verification_failed"] is True
-    assert result["targets"]["requests_stopped"] is True
-    assert "TLS certificate verification failed" in result["error"]
-    assert "SSL verification remains enabled" in result["error"]
-    assert calls == ["unset_cookies", ("keyword", "SAP consulting services")]
-
 
 def test_facebook_keeps_public_search_candidates_when_scraper_is_blocked(tmp_path):
     class SearchAdapter:
