@@ -412,11 +412,25 @@ class OpportunityService:
                         "linkedin": ("linkedin.com",),
                         "reddit": ("reddit.com",),
                     }.get(source_key)
-                    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+                    parsed_url = urlsplit(url)
+                    host = (parsed_url.hostname or "").lower().removeprefix("www.")
+                    path = parsed_url.path.lower()
                     if expected_domains and not any(
                         host == domain or host.endswith("." + domain)
                         for domain in expected_domains
                     ):
+                        continue
+                    if source_key == "facebook" and not any(
+                        marker in path for marker in ("/posts/", "/permalink.php", "/story.php")
+                    ):
+                        # Do not turn a bare person/Page profile URL into a lead.
+                        continue
+                    if source_key == "linkedin" and not (
+                        path.startswith("/company/")
+                        or path.startswith("/posts/")
+                        or path.startswith("/feed/update/")
+                    ):
+                        # Company pages and public post URLs only; never member profiles.
                         continue
 
                 # AI can recognize semantic matches beyond exact keyword overlap,
