@@ -126,6 +126,7 @@ def _linkedin_deep_search_queries(
         f'site:linkedin.com/posts "{service_term}" "looking for"',
         f'site:linkedin.com/posts "{service_term}" "request for proposal"',
         f'site:linkedin.com/posts "{service_term}" "need a partner"',
+        f"site:linkedin.com/feed/update {service_term}",
     ]
     if related_terms:
         first_related = _clean(related_terms[0]).replace('"', "")
@@ -157,8 +158,8 @@ def _linkedin_deep_search_queries(
     primary = queries[0] if queries else _with_location(
         "site:linkedin.com/posts " + service_term, location
     )
-    # Bound provider calls to a useful deep-search batch (seven total max).
-    return primary, queries[1:7]
+    # Bound provider calls to a useful deep-search batch (eight total max).
+    return primary, queries[1:8]
 
 
 def build_search_queries(
