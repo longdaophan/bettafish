@@ -25,7 +25,6 @@ DEFAULT_ENGINES = (
     EngineTarget("Brave", "br"),
     EngineTarget("Qwant", "qw"),
     EngineTarget("Yahoo", "yh"),
-    EngineTarget("Startpage", "sp"),
 )
 
 

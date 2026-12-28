@@ -59,7 +59,7 @@ class FakeSession:
 
 def test_default_probe_set_is_expected_and_uses_unique_shortcuts():
     assert {item.name for item in DEFAULT_ENGINES} == {
-        "Bing", "Brave", "Qwant", "Yahoo", "Startpage"
+        "Bing", "Brave", "Qwant", "Yahoo"
     }
     shortcuts = [item.shortcut for item in DEFAULT_ENGINES]
     assert len(shortcuts) == len(set(shortcuts))
@@ -151,7 +151,7 @@ def test_probe_reports_timeout_without_retrying():
     session = FakeSession([requests.Timeout("upstream timeout")])
     result = probe_engine(
         "http://localhost:8888",
-        EngineTarget("Startpage", "sp"),
+        EngineTarget("Qwant", "qw"),
         session=session,
     )
     assert result.status == "timeout"

@@ -9,14 +9,13 @@ from scripts.searxng_engine_smoke_test import DEFAULT_ENGINES
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = ROOT / "searxng" / "opportunity-engine-profile.yml"
-EXPECTED_ENABLED = {"bing", "brave", "qwant", "yahoo", "startpage"}
+EXPECTED_ENABLED = {"bing", "brave", "qwant", "yahoo"}
 EXPECTED_PAUSED = {"duckduckgo", "google cse"}
 EXPECTED_SHORTCUTS = {
     "bing": "bi",
     "brave": "br",
     "qwant": "qw",
     "yahoo": "yh",
-    "startpage": "sp",
 }
 
 
@@ -54,13 +53,6 @@ def test_profile_pauses_known_failing_engines_without_removing_them():
     assert EXPECTED_PAUSED <= engines.keys()
     for name in EXPECTED_PAUSED:
         assert engines[name].get("disabled") is True
-
-
-def test_startpage_is_explicitly_configured_as_a_web_engine():
-    startpage = _engines_by_name(_load_profile())["startpage"]
-    assert startpage["engine"] == "startpage"
-    assert startpage["shortcut"] == "sp"
-    assert startpage["startpage_categ"] == "web"
 
 
 def test_engine_timeouts_are_bounded_and_positive():

@@ -10,7 +10,6 @@ This profile keeps BettaFish pointed at the same SearXNG JSON endpoint. It chang
 | Brave | Enable; 5-second engine timeout | Additional general web index |
 | Qwant | Enable; 5-second engine timeout | Additional general web index |
 | Yahoo | Enable; 5-second engine timeout | Additional general web index |
-| Startpage | Add and enable; 5-second timeout | SearXNG built-in Startpage adapter |
 | DuckDuckGo | Temporarily disable | Current instance reported CAPTCHA/timeouts |
 | Google CSE | Temporarily disable | Current instance reported timeouts |
 

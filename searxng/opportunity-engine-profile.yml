@@ -25,10 +25,3 @@ engines:
     disabled: false
     timeout: 5.0
 
-  # Startpage is not enabled in every default profile, so define it explicitly.
-  - name: startpage
-    engine: startpage
-    shortcut: sp
-    startpage_categ: web
-    disabled: false
-    timeout: 5.0
