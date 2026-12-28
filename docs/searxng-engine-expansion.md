@@ -28,10 +28,12 @@ Move an engine from the inactive list into the enabled list when you want to
 re-enable it. The launcher updates each matching SearXNG engine entry, including
 its shortcut, enabled/inactive state, and timeout. It also writes:
 
-`%USERPROFILE%\\.bettafish\\searxng-engine-config.json`
+`%USERPROFILE%\.bettafish\searxng-engine-config.json`
 
-BettaFish reads enabled shortcuts from this file for each search. The
-`BETTAFISH_SEARXNG_CONFIG_PATH` environment variable can override the file path.
+BettaFish reads enabled shortcuts from this file for each search. The path is
+the per-user default `Path.home() / ".bettafish" / "searxng-engine-config.json"`.
+For a non-default path, set `BETTAFISH_SEARXNG_CONFIG_PATH` in the BettaFish
+process environment as well as in the launcher environment.
 
 The application strips user- or AI-supplied standalone SearXNG bang directives
 before adding trusted shortcuts from the launcher file. If the file does not
