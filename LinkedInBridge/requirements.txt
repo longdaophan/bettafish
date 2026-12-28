@@ -1,0 +1,4 @@
+# Install only inside .venv-linkedin-bridge, not the BettaFish environment.
+fastapi>=0.110
+uvicorn>=0.29
+linkedin-scraper>=3.1.2,<4
