@@ -22,28 +22,28 @@ JOB_SIGNALS = (
 # These are buyer-side expressions, not generic words such as "consultant" or
 # "agency". Requiring an explicit request phrase reduces job-seeker noise.
 LEAD_SIGNAL_PATTERNS = (
-    ("request for proposal", re.compile(r"\\brequest for proposals?\\b|\\brfp\\b", re.I)),
-    ("request for quotation", re.compile(r"\\brequest for (?:a )?quotations?\\b|\\brfq\\b", re.I)),
-    ("tender / procurement", re.compile(r"\\btenders?\\b|\\bprocurement\\b|\\binviting bids\\b", re.I)),
+    ("request for proposal", re.compile(r"\brequest for proposals?\b|\brfp\b", re.I)),
+    ("request for quotation", re.compile(r"\brequest for (?:a )?quotations?\b|\brfq\b", re.I)),
+    ("tender / procurement", re.compile(r"\btenders?\b|\bprocurement\b|\binviting bids\b", re.I)),
     ("seeking a service provider", re.compile(
-        r"\\b(?:looking|searching|seeking) for (?:a |an )?(?:service )?(?:provider|vendor|agency|consultant|consultancy|partner|contractor)\\b", re.I
+        r"\b(?:looking|searching|seeking) for (?:a |an )?(?:service )?(?:provider|vendor|agency|consultant|consultancy|partner|contractor)\b", re.I
     )),
     ("requesting recommendations", re.compile(
-        r"\\b(?:can|could|would) anyone recommend\\b|\\bany recommendations for\\b|\\blooking for recommendations\\b|\\banyone know a good\\b", re.I
+        r"\b(?:can|could|would) anyone recommend\b|\bany recommendations for\b|\blooking for recommendations\b|\banyone know a good\b", re.I
     )),
     ("needs an implementation partner", re.compile(
-        r"\\bneed(?:s|ing)? (?:an? )?(?:implementation|technology|data|cloud|software) partner\\b", re.I
+        r"\bneed(?:s|ing)? (?:an? )?(?:implementation|technology|data|cloud|software) partner\b", re.I
     )),
     ("asking who can help", re.compile(
-        r"\\b(?:need|needs|seeking) help (?:with|for)\\b|\\bwho can help (?:with|me)\\b", re.I
+        r"\b(?:need|needs|seeking) help (?:with|for)\b|\bwho can help (?:with|me)\b", re.I
     )),
     ("seeking a project team", re.compile(
-        r"\\b(?:looking|seeking) for (?:a |an )?(?:development team|software team|data team|technology team)\\b", re.I
+        r"\b(?:looking|seeking) for (?:a |an )?(?:development team|software team|data team|technology team)\b", re.I
     )),
 )
 LEAD_NEGATIVE_PATTERNS = (
-    ("job seeker", re.compile(r"\\blooking for (?:a )?job\\b|\\bseeking employment\\b|\\bjob seeker\\b|\\bopen to work\\b", re.I)),
-    ("resume submission", re.compile(r"\\bsubmit (?:my|your) resume\\b|\\bsend (?:my|your) cv\\b|\\battached (?:my )?resume\\b", re.I)),
+    ("job seeker", re.compile(r"\blooking for (?:a )?job\b|\bseeking employment\b|\bjob seeker\b|\bopen to work\b", re.I)),
+    ("resume submission", re.compile(r"\bsubmit (?:my|your) resume\b|\bsend (?:my|your) cv\b|\battached (?:my )?resume\b", re.I)),
 )
 
 STOP_WORDS = {
@@ -61,8 +61,8 @@ LEAD_SOURCE_LABELS = {
 DEFAULT_LEAD_SOURCES = tuple(LEAD_SOURCE_LABELS)
 
 LEGAL_ENTITY_PATTERN = re.compile(
-    r"\\b([A-Z][A-Za-z0-9&'.-]*(?:\\s+[A-Z][A-Za-z0-9&'.-]*){0,4}\\s+"
-    r"(?:Inc\\.?|LLC|Ltd\\.?|Limited|Corporation|Corp\\.?|Company|Group|JSC|PLC|GmbH))\\b"
+    r"\b([A-Z][A-Za-z0-9&'.-]*(?:\s+[A-Z][A-Za-z0-9&'.-]*){0,4}\s+"
+    r"(?:Inc\.?|LLC|Ltd\.?|Limited|Corporation|Corp\.?|Company|Group|JSC|PLC|GmbH))\b"
 )
 
 
@@ -105,7 +105,7 @@ def build_search_queries(
     # engines that support the site: operator will honor a restriction; source
     # coverage in the API makes empty results visible rather than hiding them.
     templates = {
-        "web": f'{base} ("looking for" OR "can anyone recommend" OR "need a provider" OR "need a partner")',
+        "web": f'{base} ("looking for" OR "can anyone recommend" OR "need a provider" OR "need a partner" OR "request for proposal" OR RFP OR tender)',
         "facebook": f'site:facebook.com {base} ("looking for" OR recommend OR "need help" OR "anyone know")',
         "linkedin": f'site:linkedin.com/posts {base} ("looking for" OR seeking OR "implementation partner" OR recommendation)',
         "reddit": f'site:reddit.com {base} ("can anyone recommend" OR "looking for" OR "need a provider")',
@@ -248,7 +248,7 @@ class OpportunityService:
         limit = max(1, min(limit, 50))
 
         plans = build_search_queries(kind, query, location, sources)
-        per_query_limit = min(max(limit, 10), 20)
+        per_query_limit = min(max(limit, 10), 50)
         query_results: dict[str, list[dict[str, Any]]] = {}
         query_errors: dict[str, str] = {}
 
@@ -296,6 +296,22 @@ class OpportunityService:
                 # with at least one product/service term match; job-seeker posts
                 # are always excluded.
                 if kind == "leads":
+                    # Enforce the requested platform at the URL level. Some
+                    # SearXNG engines ignore site: operators; without this
+                    # guard, a general-web result could be mislabeled as a
+                    # Facebook or LinkedIn result.
+                    expected_domains = {
+                        "facebook": ("facebook.com",),
+                        "linkedin": ("linkedin.com",),
+                        "reddit": ("reddit.com",),
+                    }.get(source_key)
+                    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+                    if expected_domains and not any(
+                        host == domain or host.endswith("." + domain)
+                        for domain in expected_domains
+                    ):
+                        continue
+
                     has_buyer_intent = any(signal.startswith("buyer intent:") for signal in signals)
                     has_negative = any(signal.startswith("negative:") for signal in signals)
                     has_query_match = any(signal.startswith("query match:") for signal in signals)
@@ -373,7 +389,7 @@ class OpportunityService:
         return {
             **result,
             "configured_sources": list(LEAD_SOURCE_LABELS),
-            "source_note": "Facebook and LinkedIn are searched through publicly indexed pages/posts, not private accounts or authenticated feeds.",
+            "source_note": "Facebook and LinkedIn searches target public, search-indexed pages/posts. Private groups, private profiles, and authenticated feeds are not accessed; coverage depends on SearXNG engines and index availability.",
         }
 
 
