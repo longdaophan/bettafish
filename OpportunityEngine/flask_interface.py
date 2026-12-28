@@ -43,6 +43,7 @@ def create_opportunities_blueprint(service: OpportunityService | None = None) ->
                 "results": result["results"],
                 "source_coverage": result["source_coverage"],
                 "searches": result["searches"],
+                "query_plan": result.get("query_plan", {"mode": "rules", "ai_enabled": False}),
                 "warnings": result["warnings"],
             })
         except ValueError as exc:
