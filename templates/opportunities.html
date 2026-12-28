@@ -167,14 +167,16 @@
         const scraperBlocked = ['blocked', 'rate_limited'].includes(item.scraper_status);
         const state = item.status === 'error' || scraperBlocked ? 'error' : '';
         const count = Number(item.result_count || 0);
+        const indexed = Number(item.indexed_result_count || 0);
         const label = item.label || sourceLabels[key] || key;
+        const counts = indexed + ' indexed result(s) · ' + count + ' buyer signal(s)';
         const message = item.status === 'error'
           ? 'search failed'
           : scraperBlocked
-            ? 'scraper ' + item.scraper_status + ' · ' + count + ' buyer signal(s)'
-            : item.scraper_status === 'no_targets'
-              ? 'no company-page targets · ' + count + ' buyer signal(s)'
-              : count + ' buyer signal(s)';
+            ? 'scraper ' + item.scraper_status + ' · ' + counts
+            : key === 'linkedin' && item.scraper_status === 'optional_enrichment_skipped'
+              ? counts + ' · optional company-feed enrichment skipped'
+              : counts;
         container.appendChild(makeText('span', 'coverage-item ' + state, label + ': ' + message));
       });
     }
@@ -251,7 +253,13 @@
           ));
         });
         if (item.scraper_status) {
-          plan.appendChild(makeText('div', 'coverage-item', 'Scraper status: ' + item.scraper_status));
+          const statusText = item.scraper_status === 'optional_enrichment_skipped'
+            ? 'Optional company-feed enrichment: skipped because no company page was discovered; public-post search ran independently.'
+            : 'Scraper status: ' + item.scraper_status;
+          plan.appendChild(makeText('div', 'coverage-item', statusText));
+        }
+        if (item.scraper_message) {
+          plan.appendChild(makeText('div', 'coverage-item', item.scraper_message));
         }
         const targets = describeScraperTargets(item.scraper_targets);
         if (targets) plan.appendChild(makeText('div', 'coverage-item', 'Scraper targets: ' + targets));
