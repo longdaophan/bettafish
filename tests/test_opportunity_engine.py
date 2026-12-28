@@ -295,6 +295,12 @@ def test_customer_search_excludes_job_seeker_posts_even_when_social_source_match
                 "snippet": "Seeking employment. Please review my CV.",
                 "source": "google",
             },
+            {
+                "title": "Potential vendor request on a member profile",
+                "url": "https://www.linkedin.com/in/private-person",
+                "snippet": "Our company is requesting a proposal for a Databricks migration.",
+                "source": "google",
+            },
         ],
     )
     result = service.search_detailed(
@@ -401,6 +407,7 @@ def test_build_search_queries_prefers_ai_source_plan_and_keeps_domain_guard():
     assert "Vietnam" in by_source["facebook"]
     assert "site:linkedin.com/company" in by_source["linkedin"]
     assert "site:linkedin.com/posts" in by_source["linkedin"]
+    assert "( OR )" not in by_source["linkedin"]
 
 
 def test_facebook_public_scraper_adapter_uses_public_iterators_only(monkeypatch):
