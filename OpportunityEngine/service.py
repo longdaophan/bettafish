@@ -113,7 +113,7 @@ def _linkedin_deep_search_queries(
     """
     service_term = _clean(normalized_service or base).replace('"', "").strip()
     ai_terms = re.sub(
-        r"site:linkedin\\.com(?:/(?:company|posts|feed/update))?",
+        r"site:linkedin\.com(?:/(?:company|posts|feed/update))?",
         "",
         _clean(ai_query),
         flags=re.I,
