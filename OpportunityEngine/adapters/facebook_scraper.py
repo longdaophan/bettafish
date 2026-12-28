@@ -62,10 +62,10 @@ class FacebookPublicScraperAdapter:
         plan = query_plan if isinstance(query_plan, dict) else {}
         hashtags = self._hashtags(plan.get("facebook_hashtags"), query)
         post_urls = self._post_urls(candidates)
-        pages = self._candidate_pages(candidates)
-        for page in self._configured_pages():
-            if page not in pages:
-                pages.append(page)
+        # Never infer a Page slug from an arbitrary one-segment Facebook
+        # URL: that path may be a personal profile. Only explicit Page targets
+        # supplied by the operator are eligible for account-based scraping.
+        pages = self._configured_pages()
 
         found: dict[str, dict[str, Any]] = {}
         errors: list[str] = []
@@ -162,40 +162,19 @@ class FacebookPublicScraperAdapter:
             path = parsed.path.lower()
             if host not in {"facebook.com", "m.facebook.com"}:
                 continue
+            if path.startswith("/groups/"):
+                continue
             if any(marker in path for marker in ("/posts/", "/permalink.php", "/story.php")):
                 if url not in output:
                     output.append(url)
         return output
 
     @staticmethod
-    def _candidate_pages(candidates: list[dict[str, Any]]) -> list[str]:
-        pages = []
-        for item in candidates or []:
-            if not isinstance(item, dict):
-                continue
-            url = canonicalize_url(item.get("url", ""))
-            if not url:
-                continue
-            parsed = urlsplit(url)
-            host = (parsed.hostname or "").lower().removeprefix("www.")
-            parts = [part for part in parsed.path.split("/") if part]
-            if host not in {"facebook.com", "m.facebook.com"} or len(parts) != 1:
-                continue
-            slug = parts[0]
-            if slug.lower() in {"groups", "profile.php", "people", "watch", "marketplace", "events"}:
-                continue
-            if not re.fullmatch(r"[A-Za-z0-9.]+", slug):
-                continue
-            if slug not in pages:
-                pages.append(slug)
-        return pages
-
-    @staticmethod
     def _configured_pages() -> list[str]:
         output = []
         for value in os.getenv("FACEBOOK_PUBLIC_PAGES", "").split(","):
             slug = value.strip().strip("/")
-            if slug and re.fullmatch(r"[A-Za-z0-9.]+", slug):
+            if slug and re.fullmatch(r"[A-Za-z0-9._-]+", slug):
                 if slug.lower() not in {"groups", "profile.php", "people"} and slug not in output:
                     output.append(slug)
         return output
