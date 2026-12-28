@@ -166,7 +166,11 @@ class OpportunityQueryPlanner:
                 remove_reasoning_from_output(clean_json_tags(text))
             )
         except Exception:
-            cleaned = re.sub(r"^\s*```(?:json)?|\```\s*$", "", text, flags=re.I)
+            cleaned = (text or "").strip()
+            if cleaned.startswith("```"):
+                cleaned = cleaned.split("\n", 1)[-1]
+            if cleaned.endswith("```"):
+                cleaned = cleaned[:-3].strip()
             try:
                 return json.loads(cleaned)
             except (TypeError, ValueError):
