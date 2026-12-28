@@ -58,8 +58,8 @@ def test_launcher_config_requires_supported_schema(tmp_path):
 
 
 
-def test_search_concurrency_defaults_to_two_without_launcher_config(tmp_path):
-    assert load_search_concurrency(tmp_path / "not-created.json") == 2
+def test_search_concurrency_defaults_to_one_without_launcher_config(tmp_path):
+    assert load_search_concurrency(tmp_path / "not-created.json") == 1
 
 
 def test_search_concurrency_is_reloaded_from_launcher_config(tmp_path):

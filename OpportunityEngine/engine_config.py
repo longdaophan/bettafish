@@ -75,7 +75,7 @@ def load_search_concurrency(path: str | Path | None = None) -> int:
     try:
         payload: Any = json.loads(config_path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return 2
+        return 1
     except json.JSONDecodeError as exc:
         raise ValueError(
             f"Invalid SearXNG engine config JSON at {config_path}: {exc.msg}"
@@ -85,7 +85,7 @@ def load_search_concurrency(path: str | Path | None = None) -> int:
         raise ValueError(
             f"Unsupported SearXNG engine config at {config_path}; expected schema_version 1."
         )
-    value = payload.get("max_concurrent_searches", 2)
+    value = payload.get("max_concurrent_searches", 1)
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
         raise ValueError("max_concurrent_searches must be an integer from 1 to 5.")
     return value

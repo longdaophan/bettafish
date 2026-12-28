@@ -17,7 +17,7 @@ set "OPPORTUNITY_INACTIVE_ENGINES="
 set "OPPORTUNITY_ENGINE_TIMEOUT=8"
 set "SEARXNG_OUTGOING_TIMEOUT=8"
 set "SEARXNG_MAX_REQUEST_TIMEOUT=12"
-set "OPPORTUNITY_SEARCH_CONCURRENCY=2"
+set "OPPORTUNITY_SEARCH_CONCURRENCY=1"
 ```
 
 SearXNG has many additional engines, but its catalogue includes specialist
@@ -101,8 +101,8 @@ roots available to SearXNG; it cannot repair an invalid or incomplete chain
 presented by a remote provider.
 
 The default per-engine and outgoing request timeouts are eight seconds, with
-a twelve-second maximum outgoing timeout. BettaFish defaults to two concurrent
-SearXNG queries. Each query now fans out to nine selected web engines;
+a twelve-second maximum outgoing timeout. BettaFish defaults to one concurrent
+SearXNG query. Each query now fans out to nine selected web engines;
 LinkedIn discovery can submit up to ten query variants. Do not increase
 `OPPORTUNITY_SEARCH_CONCURRENCY` until the per-engine smoke test and a full
 opportunity search show stable provider behavior. A higher value increases
