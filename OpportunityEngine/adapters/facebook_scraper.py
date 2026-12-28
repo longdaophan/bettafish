@@ -33,6 +33,15 @@ class FacebookPublicScraperAdapter:
         except (ImportError, ValueError):
             return False
 
+    def health_check(self) -> dict[str, Any]:
+        ready = self.enabled
+        return {
+            "enabled": ready,
+            "status": "ready" if ready else "not installed",
+            "message": "Public Facebook scraper is installed." if ready
+            else "Install requirements-opportunity-social.txt to enable public Facebook extraction.",
+        }
+
     def expand(
         self,
         candidates: list[dict[str, Any]],
