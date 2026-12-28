@@ -177,7 +177,7 @@ def test_linkedin_no_target_explains_health_only_and_does_not_post(monkeypatch):
         5,
     )
 
-    assert result["status"] == "optional_enrichment_skipped"
+    assert result["status"] == "no_targets"
     assert result["targets"]["bridge_requests"] == 0
     assert result["error"] is None
     assert "public LinkedIn posts are searched separately" in result["message"]
