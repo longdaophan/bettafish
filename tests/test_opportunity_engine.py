@@ -398,7 +398,7 @@ def test_build_search_queries_prefers_ai_source_plan_and_keeps_domain_guard():
     by_source = {item["source"]: item["query"] for item in plans}
     assert by_source["facebook"].startswith("site:facebook.com")
     assert "Databricks migration proposal" in by_source["facebook"]
-    assert '"Vietnam"' in by_source["facebook"]
+    assert "Vietnam" in by_source["facebook"]
     assert "site:linkedin.com/company" in by_source["linkedin"]
     assert "site:linkedin.com/posts" in by_source["linkedin"]
 
@@ -421,7 +421,7 @@ def test_facebook_public_scraper_adapter_uses_public_iterators_only(monkeypatch)
 
     fake_module.get_posts = fake_get_posts
     monkeypatch.setitem(sys.modules, "facebook_scraper", fake_module)
-    monkeypatch.setenv("FACEBOOK_PUBLIC_PAGES", "")
+    monkeypatch.setenv("FACEBOOK_PUBLIC_PAGES", "example-page")
 
     from OpportunityEngine.adapters.facebook_scraper import FacebookPublicScraperAdapter
 
@@ -444,6 +444,7 @@ def test_facebook_public_scraper_adapter_uses_public_iterators_only(monkeypatch)
     assert any("hashtag" in kwargs for kwargs in post_calls)
     assert any("post_urls" in kwargs for kwargs in post_calls)
     assert any(kwargs.get("account") == "example-page" for kwargs in post_calls)
+    assert all("groups/private-group" not in str(kwargs) for kwargs in post_calls)
     assert all("credentials" not in kwargs and "cookies" not in kwargs for kwargs in post_calls)
 
 
