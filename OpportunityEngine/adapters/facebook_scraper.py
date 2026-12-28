@@ -70,6 +70,24 @@ class FacebookPublicScraperAdapter:
 
         found: dict[str, dict[str, Any]] = {}
         errors: list[str] = []
+        blocked_http_status: int | None = None
+
+        def record_error(label: str, exc: Exception) -> None:
+            nonlocal blocked_http_status
+            response = getattr(exc, "response", None)
+            status_code = getattr(response, "status_code", None)
+            if status_code in {401, 403, 429}:
+                blocked_http_status = int(status_code)
+                reason = {
+                    401: "authentication required",
+                    403: "access forbidden",
+                    429: "rate limited",
+                }[blocked_http_status]
+                errors.append(
+                    f"{label}: HTTP {blocked_http_status} ({reason}); stopped further Facebook requests"
+                )
+            else:
+                errors.append(f"{label}: {type(exc).__name__}")
 
         # facebook-scraper owns a module-global requests session. Serialize
         # access and clear cookies so this adapter remains anonymous.
@@ -83,7 +101,7 @@ class FacebookPublicScraperAdapter:
             if not callable(keyword_search) and keywords:
                 errors.append("keyword search is unavailable in the installed facebook-scraper package")
             for keyword in keywords:
-                if len(found) >= cap or not callable(keyword_search):
+                if len(found) >= cap or blocked_http_status is not None or not callable(keyword_search):
                     break
                 try:
                     self._consume(
@@ -97,10 +115,10 @@ class FacebookPublicScraperAdapter:
                         cap,
                     )
                 except Exception as exc:
-                    errors.append("keyword search '" + keyword[:60] + "': " + type(exc).__name__)
+                    record_error("keyword search '" + keyword[:60] + "'", exc)
 
             for hashtag in hashtags[:self.max_hashtags]:
-                if len(found) >= cap:
+                if len(found) >= cap or blocked_http_status is not None:
                     break
                 try:
                     self._consume(
@@ -114,10 +132,10 @@ class FacebookPublicScraperAdapter:
                         cap,
                     )
                 except Exception as exc:
-                    errors.append("hashtag " + hashtag + ": " + type(exc).__name__)
+                    record_error("hashtag " + hashtag, exc)
 
             for url in post_urls[:5]:
-                if len(found) >= cap:
+                if len(found) >= cap or blocked_http_status is not None:
                     break
                 try:
                     self._consume(
@@ -130,10 +148,10 @@ class FacebookPublicScraperAdapter:
                         cap,
                     )
                 except Exception as exc:
-                    errors.append("public post URL: " + type(exc).__name__)
+                    record_error("public post URL", exc)
 
             for page in pages[:self.max_pages]:
-                if len(found) >= cap:
+                if len(found) >= cap or blocked_http_status is not None:
                     break
                 try:
                     self._consume(
@@ -147,18 +165,28 @@ class FacebookPublicScraperAdapter:
                         cap,
                     )
                 except Exception as exc:
-                    errors.append("public Page: " + type(exc).__name__)
+                    record_error("public Page", exc)
 
         results = list(found.values())[:cap]
+        if blocked_http_status == 403:
+            status = "partial" if results else "blocked"
+        elif blocked_http_status == 429:
+            status = "partial" if results else "rate_limited"
+        elif results and errors:
+            status = "partial"
+        else:
+            status = "ok" if results else ("error" if errors else "empty")
         return {
             "results": results,
-            "status": "ok" if results else ("error" if errors else "empty"),
+            "status": status,
             "error": "; ".join(errors[:5])[:400] or None,
             "targets": {
                 "keyword_queries": keywords,
                 "hashtags": hashtags[:self.max_hashtags],
                 "public_post_urls": len(post_urls[:5]),
                 "public_pages": len(pages[:self.max_pages]),
+                "blocked_http_status": blocked_http_status,
+                "requests_stopped": blocked_http_status in {401, 403, 429},
             },
         }
 
