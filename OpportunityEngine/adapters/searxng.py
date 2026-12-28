@@ -9,37 +9,30 @@ upstream engines that are failing.
 
 from __future__ import annotations
 
-import os
 import re
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 import requests
 
+from OpportunityEngine.engine_config import load_engine_shortcuts
 from OpportunityEngine.models import canonicalize_url
 from OpportunityEngine.query_safety import sanitize_searxng_query
 
 
-DEFAULT_ENGINE_SHORTCUTS = ("bi", "br", "qw", "yh")
-
-
-def _normalize_engine_shortcuts(value: str | tuple[str, ...] | list[str] | None) -> tuple[str, ...]:
-    """Validate the trusted SearXNG engine shortcuts used by Opportunity search."""
-    if value is None:
-        configured = os.getenv("SEARXNG_ENGINE_SHORTCUTS", "").strip()
-        value = configured or DEFAULT_ENGINE_SHORTCUTS
+def _normalize_engine_shortcuts(value: str | tuple[str, ...] | list[str]) -> tuple[str, ...]:
+    """Validate explicitly supplied shortcuts for tests and embedders."""
     entries = value.split(",") if isinstance(value, str) else list(value)
     shortcuts = []
     for entry in entries:
         shortcut = str(entry or "").strip().lower().lstrip("!")
         if not shortcut or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", shortcut):
-            raise ValueError(
-                "SEARXNG_ENGINE_SHORTCUTS must be a comma-separated list of SearXNG engine shortcuts."
-            )
+            raise ValueError("Engine shortcuts must be valid SearXNG shortcut names.")
         if shortcut not in shortcuts:
             shortcuts.append(shortcut)
     if not shortcuts:
-        raise ValueError("At least one SearXNG engine shortcut must be configured.")
+        raise ValueError("At least one SearXNG engine shortcut must be supplied.")
     return tuple(shortcuts)
 
 
@@ -62,19 +55,34 @@ class SearXNGAdapter:
         timeout: int = 30,
         session: requests.Session | None = None,
         engine_shortcuts: str | tuple[str, ...] | list[str] | None = None,
+        engine_config_path: str | Path | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = max(1, int(timeout))
         self.session = session
-        self.engine_shortcuts = _normalize_engine_shortcuts(engine_shortcuts)
+        # Explicit override for tests and embedders. Normal BettaFish operation
+        # reads the launcher-generated file on every request, making the .bat
+        # the single editable source of provider selection.
+        self._engine_shortcuts_override = (
+            _normalize_engine_shortcuts(engine_shortcuts)
+            if engine_shortcuts is not None else None
+        )
+        self.engine_config_path = engine_config_path
 
     def search(self, query: str, limit: int = 20) -> SearXNGResults:
         query = sanitize_searxng_query(query)
         if not query:
             raise ValueError("Search query cannot be empty after removing SearXNG bang directives.")
-        # SearXNG's current Search API has no supported engines= parameter.
-        # Use trusted engine bangs to select only the configured providers.
-        query = " ".join([*(f"!{shortcut}" for shortcut in self.engine_shortcuts), query])
+        # SearXNG's Search API has no engines= parameter. When the launcher
+        # supplied an enabled-provider list, use only those trusted shortcuts.
+        # Without a launcher file, leave normal selection to SearXNG preferences.
+        engine_shortcuts = (
+            self._engine_shortcuts_override
+            if self._engine_shortcuts_override is not None
+            else load_engine_shortcuts(self.engine_config_path)
+        )
+        if engine_shortcuts:
+            query = " ".join([*(f"!{shortcut}" for shortcut in engine_shortcuts), query])
         limit = max(1, min(int(limit), 50))
         # OpportunityService fans source-targeted queries out concurrently.
         # Use one Session per call unless a test explicitly injects one, so
@@ -165,6 +173,7 @@ class SearXNGAdapter:
 
         diagnostics = {
             "query": str(payload.get("query") or query)[:300],
+            "selected_engine_shortcuts": list(engine_shortcuts),
             "result_count": len(normalized),
             "upstream_result_count": len(raw_results),
             "number_of_results": payload.get("number_of_results"),

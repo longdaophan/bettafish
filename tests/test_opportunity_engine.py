@@ -180,7 +180,7 @@ def test_searxng_adapter_sends_json_params_and_normalizes_results():
     results = adapter.search("!ddg data jobs !!wikipedia", limit=5)
     assert session.call[0] == "http://localhost:8888/search"
     assert session.call[1]["format"] == "json"
-    assert session.call[1]["q"] == "!bi !br !qw !yh data jobs"
+    assert session.call[1]["q"] == "data jobs"
     assert session.call[1]["safesearch"] == 0
     assert session.call[2] == 9
     assert len(results) == 1

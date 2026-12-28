@@ -1,77 +1,72 @@
 # SearXNG engines for BettaFish Opportunity Engine
 
-BettaFish uses the existing local SearXNG JSON endpoint. It does not make direct requests to Bing, Brave, Qwant, or Yahoo.
+The Windows launcher is the single source of truth for provider selection.
+Edit only the provider variables near the top of the \`.bat\`; rerunning it
+updates both SearXNG \`settings.yml\` and the shared BettaFish engine config.
+BettaFish reads that JSON file on every search, so changing the \`.bat\` does
+not require editing Python code or restarting the Flask application.
 
-## Engine policy
+## Change providers in the .bat
 
-| Engine | Profile action | Reason |
-|---|---|---|
-| Bing | Enable; 5-second timeout | General web search |
-| Brave | Enable; 5-second timeout | General web search |
-| Qwant | Enable; 5-second timeout | General web search |
-| Yahoo | Enable; 5-second timeout | General web search |
-| DuckDuckGo | Remove with \`inactive: true\` | The current instance returned CAPTCHA/timeouts |
-| Google CSE | Remove with \`inactive: true\` | The current instance returned timeouts |
+Edit these variables:
 
-Opportunity Engine defaults to the four trusted shortcuts \`!bi !br !qw !yh\`. Set
-\`SEARXNG_ENGINE_SHORTCUTS=bi,br,qw,yh\` in BettaFish's \`.env\` to make the
-selection explicit, or replace the list with shortcuts that exist in your own
-SearXNG instance.
+\`\`\`bat
+set "OPPORTUNITY_ENABLED_ENGINES=bing:bi,brave:br,qwant:qw,yahoo:yh"
+set "OPPORTUNITY_INACTIVE_ENGINES=duckduckgo,google cse"
+set "OPPORTUNITY_ENGINE_TIMEOUT=5"
+\`\`\`
 
-The application removes standalone SearXNG \`!\` engine/category directives and
-\`!!\` external-bang directives from both user and AI-generated search text before
-it reaches SearXNG. It then adds only the trusted configured engine shortcuts.
-This is intentional: SearXNG bang syntax can directly select engines, and a
-category bang can run engines regardless of their default active state.
-SearXNG's current public Search API documents category selection but not an
-\`engines=\` parameter, so BettaFish does not send an unsupported parameter.
+\`OPPORTUNITY_ENABLED_ENGINES\` is a comma-separated list of
+\`engine-name:shortcut\` pairs. Use engine names and shortcuts available in
+the installed SearXNG version. For example, to use Bing and Yahoo only:
 
-The profile uses \`inactive: true\` for DuckDuckGo and Google CSE rather than
-\`disabled: true\`. A disabled engine is merely off by default and can still be
-selected explicitly; an inactive engine is removed from SearXNG's engine
-registry. References: [SearXNG search syntax](https://docs.searxng.org/user/search-syntax.html),
-[engine settings](https://docs.searxng.org/admin/settings/settings_engines.html),
-[Search API](https://docs.searxng.org/dev/search_api).
+\`\`\`bat
+set "OPPORTUNITY_ENABLED_ENGINES=bing:bi,yahoo:yh"
+\`\`\`
 
-No paid API credentials, CAPTCHA solving, proxy rotation, or TLS-verification
-bypass is configured. A blocked upstream remains visible in the diagnostics.
+Move an engine from the inactive list into the enabled list when you want to
+re-enable it. The launcher updates each matching SearXNG engine entry, including
+its shortcut, enabled/inactive state, and timeout. It also writes:
 
-## Apply the profile on Windows
+\`%USERPROFILE%\\.bettafish\\searxng-engine-config.json\`
 
-1. Stop SearXNG using the launcher you normally use.
-2. Back up your current file:
+BettaFish reads enabled shortcuts from this file for each search. The
+\`BETTAFISH_SEARXNG_CONFIG_PATH\` environment variable can override the file path.
 
-       Copy-Item "$env:USERPROFILE\searxng-local\settings.yml" "$env:USERPROFILE\searxng-local\settings.yml.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
+The application strips user- or AI-supplied standalone SearXNG bang directives
+before adding trusted shortcuts from the launcher file. If the file does not
+exist, BettaFish delegates engine selection to SearXNG's normal preferences;
+there is no hard-coded provider fallback in Python.
 
-3. Open the existing \`settings.yml\`. Keep its \`server.secret_key\`, bind address,
-   JSON output format, and unrelated settings. Merge the six engine entries from
-   \`searxng/opportunity-engine-profile.yml\` into the existing top-level
-   \`engines\` list, matching by engine name. Do not replace the full
-   \`settings.yml\` with the small overlay profile.
-4. For DuckDuckGo and Google CSE, make sure the final entries contain
-   \`inactive: true\` (not just \`disabled: true\`). The four selected engines
-   must have \`disabled: false\` and a bounded timeout.
-5. Validate the YAML and restart SearXNG. The engine list printed by the smoke
-   test below must match the four enabled targets.
+## What the launcher applies
 
-From the BettaFish repository root, run:
+- Enabled engines are set to \`disabled: false\`, any \`inactive\` flag is removed,
+  their configured shortcut is set, and the requested timeout is applied.
+- Inactive engines are set to \`inactive: true\` and \`disabled\` is removed.
+- The launcher's server secret, bind address, port, and JSON output settings
+  are preserved or configured as before.
+- No paid APIs, CAPTCHA solving, proxy rotation, or TLS-verification bypass.
 
-    python scripts/searxng_engine_smoke_test.py --base-url http://127.0.0.1:8888
+\`inactive: true\` removes an engine from SearXNG's active registry. This is
+stronger than \`disabled: true\`, which only disables it by default.
 
-The smoke test makes four sequential requests, one per selected engine using
-\`!bi\`, \`!br\`, \`!qw\`, and \`!yh\`. It does not fan one request out to all
-engines and does not retry failed providers. Exit code 0 means all four
-providers returned at least one result; exit code 1 means at least one provider
-timed out, failed, or returned no results.
+## Apply changes
 
-## Interpreting the test
+1. Edit only the provider variables near the top of your .bat.
+2. Run the launcher. It validates configured engine names against the installed
+   SearXNG settings, updates YAML and the shared JSON file, then restarts an
+   instance previously started and recorded by this launcher.
+3. BettaFish uses the new engine list on its next search.
 
-- \`passed\`: the targeted engine returned one or more results.
-- \`no_results\`: SearXNG responded, but the probe query returned no results.
-- \`upstream_error\`: SearXNG reported a provider-level error such as a timeout or CAPTCHA.
-- \`timeout\`, \`http_error\`, \`connection_error\`, \`invalid_response\`: local endpoint or transport/API failure.
+If SearXNG is already running but was not started by this launcher (or its PID
+file is missing), the launcher will not kill an unrelated process. Stop that
+instance manually and run the launcher again.
 
-A valid YAML file is not proof that an upstream provider is reachable. Use the
-per-engine smoke test and the Opportunity Finder's subsequent diagnostics to
-establish runtime health. If a provider is blocked, leave it inactive; do not
-repeatedly retry it or attempt CAPTCHA evasion.
+Run the repository smoke test to probe configured providers individually:
+
+\`\`\`powershell
+python scripts/searxng_engine_smoke_test.py --base-url http://127.0.0.1:8888
+\`\`\`
+
+The smoke test has its own diagnostic target list; update it when you change the
+providers you want to probe.
