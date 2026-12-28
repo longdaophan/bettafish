@@ -308,6 +308,74 @@ class OpportunityService:
             first_error = next(iter(query_errors.values()))
             raise SearXNGError(f"All selected customer-discovery searches failed. {first_error}")
 
+        indexed_counts = {source: len(items) for source, items in query_results.items()}
+        scraper_details: dict[str, dict[str, Any]] = {}
+        if kind == "leads":
+            for source_key in ("facebook", "linkedin"):
+                if source_key not in query_results:
+                    continue
+                social_adapter = self.social_adapters.get(source_key)
+                if social_adapter is None:
+                    scraper_details[source_key] = {
+                        "status": "not configured", "result_count": 0, "error": None
+                    }
+                    continue
+                try:
+                    expanded = social_adapter.expand(
+                        query_results.get(source_key, []), ai_plan, query, per_query_limit
+                    )
+                    if not isinstance(expanded, dict):
+                        raise ValueError("Social adapter returned an invalid response.")
+                    new_items = expanded.get("results", [])
+                    new_items = new_items if isinstance(new_items, list) else []
+                    query_results[source_key].extend(new_items)
+                    scraper_details[source_key] = {
+                        "status": str(expanded.get("status") or "unknown"),
+                        "result_count": len(new_items),
+                        "error": str(expanded.get("error") or "")[:400] or None,
+                    }
+                except Exception as exc:
+                    scraper_details[source_key] = {
+                        "status": "error",
+                        "result_count": 0,
+                        "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+                    }
+
+        # Classify a bounded set of normalized search evidence with the same
+        # QueryEngine LLM. If it is unavailable/malformed, existing deterministic
+        # scoring remains authoritative for that result.
+        ai_assessments: dict[str, dict[str, Any]] = {}
+        if self.query_planner is not None:
+            evidence = []
+            evidence_urls = []
+            seen_evidence = set()
+            for source_items in query_results.values():
+                for raw in source_items:
+                    if not isinstance(raw, dict):
+                        continue
+                    url = canonicalize_url(raw.get("url", ""))
+                    if not url or url in seen_evidence:
+                        continue
+                    seen_evidence.add(url)
+                    evidence_urls.append(url)
+                    evidence.append({
+                        "title": _clean(raw.get("title") or url)[:300],
+                        "snippet": _clean(raw.get("snippet") or "")[:1200],
+                        "url": url,
+                    })
+                    if len(evidence) >= 40:
+                        break
+                if len(evidence) >= 40:
+                    break
+            try:
+                classified = self.query_planner.classify_results(kind, query, evidence)
+                if isinstance(classified, dict):
+                    for index, assessment in classified.items():
+                        if isinstance(index, int) and 0 <= index < len(evidence_urls):
+                            ai_assessments[evidence_urls[index]] = assessment
+            except Exception:
+                ai_assessments = {}
+
         records: dict[str, Opportunity] = {}
         coverage: dict[str, dict[str, Any]] = {}
         search_details: list[dict[str, Any]] = []
@@ -325,12 +393,31 @@ class OpportunityService:
                 title = _clean(raw.get("title") or url)[:400]
                 snippet = _clean(raw.get("snippet") or "")[:3000]
                 score, signals = score_result(kind, query, title, snippet, url)
+                ai_review = ai_assessments.get(url)
 
+                # AI can recognize semantic matches beyond exact keyword overlap,
+                # but it must explicitly identify buyer intent for customer mode.
+                if ai_review is not None:
+                    if not ai_review.get("relevant"):
+                        continue
+                    if kind == "leads" and not ai_review.get("buyer_intent"):
+                        continue
+                    if any(signal.startswith("negative:") for signal in signals):
+                        continue
+                    reason = str(ai_review.get("reason") or "").strip()
+                    confidence = ai_review.get("confidence", "low")
+                    score_floor = {"high": 88, "medium": 70, "low": 52}.get(confidence, 52)
+                    score = max(score, score_floor)
+                    if kind == "leads" and not any(signal.startswith("buyer intent:") for signal in signals):
+                        signals.append("buyer intent: AI evidence classification")
+                    if not any(signal.startswith("query match:") for signal in signals):
+                        signals.append("query match: AI semantic relevance")
+                    if reason:
+                        signals.append("AI evidence: " + reason)
                 # Customer mode is meant to find buyer evidence, not ordinary
-                # mentions of the service. Keep only an explicit intent signal
-                # with at least one product/service term match; job-seeker posts
-                # are always excluded.
-                if kind == "leads":
+                # mentions of the service. If AI did not assess this result,
+                # retain the deterministic buyer-intent and exact-match gate.
+                if kind == "leads" and ai_review is None:
                     # Enforce the requested platform at the URL level. Some
                     # SearXNG engines ignore site: operators; without this
                     # guard, a general-web result could be mislabeled as a
@@ -383,31 +470,52 @@ class OpportunityService:
                 accepted += 1
 
             error = query_errors.get(source_key)
+            scraper_info = scraper_details.get(source_key, {})
             coverage[source_key] = {
                 "label": plan["label"],
                 "status": "error" if error else ("results found" if accepted else "no matching results"),
                 "result_count": accepted,
                 "error": error,
+                "scraper_status": scraper_info.get("status"),
+                "scraper_result_count": scraper_info.get("result_count", 0),
+                "scraper_error": scraper_info.get("error"),
             }
             search_details.append({
                 "source": source_key,
                 "label": plan["label"],
                 "query": plan["query"],
                 "raw_result_count": len(raw_results),
+                "indexed_result_count": indexed_counts.get(source_key, len(raw_results)),
+                "scraper_status": scraper_info.get("status"),
+                "scraper_result_count": scraper_info.get("result_count", 0),
+                "scraper_error": scraper_info.get("error"),
                 "matched_result_count": accepted,
                 "error": error,
             })
 
         sorted_records = sorted(records.values(), key=lambda item: (item.score, item.published_at or ""), reverse=True)[:limit]
         self.repository.save_many(sorted_records)
+        warnings = [
+            f"{LEAD_SOURCE_LABELS[source]} search failed: {error}"
+            for source, error in query_errors.items()
+        ]
+        for source, detail in scraper_details.items():
+            if detail.get("error") and detail.get("status") not in {"disabled", "not configured"}:
+                warnings.append(f"{LEAD_SOURCE_LABELS[source]} scraper: {detail['error']}")
         return {
             "results": [item.to_dict() for item in sorted_records],
             "source_coverage": coverage,
             "searches": search_details,
-            "warnings": [
-                f"{LEAD_SOURCE_LABELS[source]} search failed: {error}"
-                for source, error in query_errors.items()
-            ],
+            "query_plan": {
+                "mode": "AI" if ai_plan else "rules",
+                "ai_enabled": self.query_planner is not None,
+                "normalized_service": (ai_plan or {}).get("normalized_service"),
+                "related_terms": (ai_plan or {}).get("related_terms", []),
+                "buyer_intent_phrases": (ai_plan or {}).get("buyer_intent_phrases", []),
+                "facebook_hashtags": (ai_plan or {}).get("facebook_hashtags", []),
+                "error": ai_plan_error,
+            },
+            "warnings": warnings,
         }
 
     def list_recent(self, kind: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
