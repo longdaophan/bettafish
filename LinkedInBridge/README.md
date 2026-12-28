@@ -57,11 +57,25 @@ Add this to the root `.env`:
 
 ```dotenv
 BETTAFISH_LINKEDIN_BRIDGE_URL=http://127.0.0.1:8765
+
+# Optional: one or more company pages whose feeds you are authorized to read.
+# The bridge sends one POST per valid target (up to three per search).
+LINKEDIN_COMPANY_URLS=https://www.linkedin.com/company/example-company/
 ```
 
-Restart BettaFish after the bridge is running. Configure known company pages in
-`LINKEDIN_COMPANY_URLS` as a comma-separated list if they do not appear in
-SearXNG discovery.
+Restart BettaFish after the bridge is running. The bridge's `/health` endpoint
+is polled independently when the workspace loads. A
+`POST /scrape/company-posts` is sent only when a valid
+`/company/<slug>` target is found through SearXNG discovery or configured in
+`LINKEDIN_COMPANY_URLS`. If SearXNG returns no company URLs and the environment
+variable is empty, the expected bridge log is health checks only; diagnostics
+now report `no_targets` and `bridge_requests: 0` instead of implying that a
+scrape request was made.
+
+The bridge reads posts from those company feeds. It does **not** search all
+LinkedIn members' posts for buyer-intent phrases. A company-page URL should
+therefore be treated as an explicitly selected feed to inspect, not as a
+replacement for global LinkedIn search.
 
 ## Limits and safe operation
 
