@@ -87,7 +87,7 @@
           <label class="source-option"><input type="checkbox" name="leadSource" value="reddit" checked> Reddit discussions</label>
           <label class="source-option"><input type="checkbox" name="leadSource" value="procurement" checked> RFPs / tenders</label>
         </div>
-        <p class="source-note">Facebook uses free-text keyword search plus optional AI hashtags, SearXNG-discovered public post URLs and Pages listed in FACEBOOK_PUBLIC_PAGES; no Page slug or hashtag configuration is required. LinkedIn uses SearXNG public-post discovery plus a separate company-page discovery query; the local bridge expands posts from discovered company pages and optional LINKEDIN_COMPANY_URLS. The bridge does not provide global member-post search. Install the Facebook dependency with requirements-opportunity-social.txt and see LinkedInBridge/README.md for the separate bridge. Private groups, personal profiles and messages are not accessed.</p>
+        <p class="source-note">Facebook uses SearXNG public-result discovery plus an optional anonymous scraper. Facebook may reject anonymous scraper requests with HTTP 403; the adapter stops further requests when blocked and reports the status rather than retrying or evading access controls. LinkedIn uses SearXNG company-page discovery plus optional company URLs from LINKEDIN_COMPANY_URLS. A scrape POST is sent only when a valid /company/&lt;slug&gt; target exists; otherwise diagnostics explain why no POST was sent and show the bridge-call count. The LinkedIn bridge reads company feeds, not global member-post search. See LinkedInBridge/README.md for setup. Private groups, personal profiles and messages are not accessed.</p>
       </div>
       <div class="actions">
         <div>
@@ -164,10 +164,17 @@
       container.replaceChildren();
       if (!coverage || typeof coverage !== 'object') return;
       Object.entries(coverage).forEach(([key, item]) => {
-        const state = item.status === 'error' ? 'error' : '';
+        const scraperBlocked = ['blocked', 'rate_limited'].includes(item.scraper_status);
+        const state = item.status === 'error' || scraperBlocked ? 'error' : '';
         const count = Number(item.result_count || 0);
         const label = item.label || sourceLabels[key] || key;
-        const message = item.status === 'error' ? 'search failed' : count + ' buyer signal(s)';
+        const message = item.status === 'error'
+          ? 'search failed'
+          : scraperBlocked
+            ? 'scraper ' + item.scraper_status + ' · ' + count + ' buyer signal(s)'
+            : item.scraper_status === 'no_targets'
+              ? 'no company-page targets · ' + count + ' buyer signal(s)'
+              : count + ' buyer signal(s)';
         container.appendChild(makeText('span', 'coverage-item ' + state, label + ': ' + message));
       });
     }
@@ -191,6 +198,12 @@
       }
       if (Number(targets.configured_company_urls || 0)) {
         parts.push('configured company pages: ' + targets.configured_company_urls);
+      }
+      if (targets.bridge_requests !== undefined) {
+        parts.push('LinkedIn bridge scrape POST calls: ' + Number(targets.bridge_requests || 0));
+      }
+      if (targets.blocked_http_status) {
+        parts.push('Facebook HTTP status: ' + targets.blocked_http_status);
       }
       return parts.join(' · ');
     }
