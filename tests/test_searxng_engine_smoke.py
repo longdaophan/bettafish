@@ -257,10 +257,14 @@ def test_run_smoke_test_checks_engines_sequentially_and_preserves_injected_sessi
     assert not session.closed
 
 
-def test_run_smoke_test_still_closes_session_when_probe_raises():
+def test_run_smoke_test_closes_owned_session_when_probe_raises(monkeypatch):
     session = FakeSession([RuntimeError("simulated unexpected failure")])
+    monkeypatch.setattr(
+        "scripts.searxng_engine_smoke_test.requests.Session",
+        lambda: session,
+    )
     with pytest.raises(RuntimeError):
-        run_smoke_test(session=session)
+        run_smoke_test()
     assert session.closed
 
 
