@@ -225,9 +225,17 @@ def intent_level(score: int, signals: list[str]) -> str:
 
 
 class OpportunityService:
-    def __init__(self, adapter: Any, repository: OpportunityRepository) -> None:
+    def __init__(
+        self,
+        adapter: Any,
+        repository: OpportunityRepository,
+        query_planner: Any | None = None,
+        social_adapters: dict[str, Any] | None = None,
+    ) -> None:
         self.adapter = adapter
         self.repository = repository
+        self.query_planner = query_planner
+        self.social_adapters = social_adapters or {}
 
     def search(
         self,
@@ -265,7 +273,16 @@ class OpportunityService:
             raise ValueError("limit must be an integer.") from exc
         limit = max(1, min(limit, 50))
 
-        plans = build_search_queries(kind, query, location, sources)
+        ai_plan = None
+        ai_plan_error = None
+        if self.query_planner is not None:
+            try:
+                ai_plan = self.query_planner.plan(kind, query, location)
+                if not isinstance(ai_plan, dict):
+                    raise ValueError("AI query planner returned an invalid plan.")
+            except Exception as exc:
+                ai_plan_error = f"{type(exc).__name__}: {str(exc)[:240]}"
+        plans = build_search_queries(kind, query, location, sources, ai_plan)
         per_query_limit = min(max(limit, 10), 50)
         query_results: dict[str, list[dict[str, Any]]] = {}
         query_errors: dict[str, str] = {}
