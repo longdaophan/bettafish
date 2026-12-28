@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from scripts.searxng_engine_smoke_test import DEFAULT_ENGINES
+from scripts.searxng_engine_smoke_test import load_configured_targets
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,10 +70,24 @@ def test_profile_contains_no_credentials_or_local_server_secrets():
         assert forbidden not in text
 
 
-def test_smoke_test_targets_match_the_enabled_profile_engines_and_shortcuts():
+def test_profile_template_keeps_initial_enabled_engine_examples():
     engines = _engines_by_name(_load_profile())
-    targets = {target.name.casefold(): target.shortcut for target in DEFAULT_ENGINES}
-    assert set(targets) == EXPECTED_ENABLED
-    assert targets == EXPECTED_SHORTCUTS
-    for name in targets:
+    assert EXPECTED_ENABLED <= engines.keys()
+    for name, shortcut in EXPECTED_SHORTCUTS.items():
         assert engines[name].get("disabled") is False
+        assert engines[name].get("timeout") == 5.0
+
+
+def test_smoke_test_reads_provider_targets_from_launcher_config(tmp_path):
+    import json
+
+    config = tmp_path / "searxng-engine-config.json"
+    config.write_text(json.dumps({
+        "schema_version": 1,
+        "enabled_engines": [
+            {"name": name, "shortcut": shortcut}
+            for name, shortcut in EXPECTED_SHORTCUTS.items()
+        ],
+    }), encoding="utf-8")
+    targets = load_configured_targets(config)
+    assert {target.name.casefold(): target.shortcut for target in targets} == EXPECTED_SHORTCUTS

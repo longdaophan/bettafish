@@ -8,10 +8,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from OpportunityEngine.engine_config import load_enabled_engines
 
 
 @dataclass(frozen=True)
@@ -20,12 +25,12 @@ class EngineTarget:
     shortcut: str
 
 
-DEFAULT_ENGINES = (
-    EngineTarget("Bing", "bi"),
-    EngineTarget("Brave", "br"),
-    EngineTarget("Qwant", "qw"),
-    EngineTarget("Yahoo", "yh"),
-)
+def load_configured_targets(path: str | Path | None = None) -> tuple[EngineTarget, ...]:
+    """Load the provider names and shortcuts written by the Windows launcher."""
+    return tuple(
+        EngineTarget(name, shortcut)
+        for name, shortcut in load_enabled_engines(path)
+    )
 
 
 @dataclass
@@ -159,14 +164,20 @@ def run_smoke_test(
     base_url: str = "http://127.0.0.1:8888",
     timeout: float = 12.0,
     session: requests.Session | None = None,
+    engines: tuple[EngineTarget, ...] | None = None,
 ) -> list[ProbeResult]:
-    """Probe each configured engine once, sequentially, to avoid a burst."""
+    """Probe the launcher's configured engines once, sequentially."""
+    targets = tuple(engines) if engines is not None else load_configured_targets()
+    if not targets:
+        raise ValueError(
+            "No SearXNG engines are configured. Run the Local Prospect Radar .bat first."
+        )
     client = session or requests.Session()
     should_close = session is None
     try:
         return [
             probe_engine(base_url, target, timeout=timeout, session=client)
-            for target in DEFAULT_ENGINES
+            for target in targets
         ]
     finally:
         if should_close:
@@ -179,7 +190,13 @@ def main(argv: list[str] | None = None, session: requests.Session | None = None)
     parser.add_argument("--timeout", type=float, default=12.0)
     args = parser.parse_args(argv)
 
-    results = run_smoke_test(args.base_url, args.timeout, session=session)
+    try:
+        results = run_smoke_test(args.base_url, args.timeout, session=session)
+    except ValueError as exc:
+        print(json.dumps([ProbeResult(
+            "configuration", "", "configuration_error", error=str(exc)
+        ).to_dict()], indent=2))
+        return 1
     print(json.dumps([result.to_dict() for result in results], indent=2))
     return 0 if results and all(result.status == "passed" for result in results) else 1
 

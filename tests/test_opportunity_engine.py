@@ -191,6 +191,52 @@ def test_searxng_adapter_sends_json_params_and_normalizes_results():
 
 
 
+
+
+def test_searxng_adapter_reads_launcher_engine_list_on_every_request(tmp_path):
+    import json
+
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"results": []}
+
+    class Session:
+        def __init__(self):
+            self.queries = []
+
+        def get(self, url, params, timeout):
+            self.queries.append(params["q"])
+            return Response()
+
+    config_path = tmp_path / "searxng-engine-config.json"
+    config_path.write_text(json.dumps({
+        "schema_version": 1,
+        "enabled_engines": [
+            {"name": "bing", "shortcut": "bi"},
+            {"name": "yahoo", "shortcut": "yh"},
+        ],
+    }), encoding="utf-8")
+    session = Session()
+    adapter = SearXNGAdapter(session=session, engine_config_path=config_path)
+
+    adapter.search("!ddg first query")
+    config_path.write_text(json.dumps({
+        "schema_version": 1,
+        "enabled_engines": [{"name": "brave", "shortcut": "br"}],
+    }), encoding="utf-8")
+    adapter.search("!google second query")
+
+    assert session.queries == [
+        "!bi !yh first query",
+        "!br second query",
+    ]
+
+
 def test_searxng_adapter_rejects_a_query_that_contains_only_bang_directives():
     class Session:
         def get(self, *args, **kwargs):

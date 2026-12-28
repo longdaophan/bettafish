@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from OpportunityEngine.engine_config import load_engine_shortcuts
+from OpportunityEngine.engine_config import load_enabled_engines, load_engine_shortcuts
 
 
 def write_config(path, engines):
@@ -25,9 +25,11 @@ def test_launcher_config_is_read_again_after_batch_file_changes(tmp_path):
         {"name": "brave", "shortcut": "br"},
     ])
     assert load_engine_shortcuts(config) == ("bi", "br")
+    assert load_enabled_engines(config) == (("bing", "bi"), ("brave", "br"))
 
     write_config(config, [{"name": "yahoo", "shortcut": "yh"}])
     assert load_engine_shortcuts(config) == ("yh",)
+    assert load_enabled_engines(config) == (("yahoo", "yh"),)
 
 
 def test_launcher_config_rejects_invalid_shortcuts_and_duplicate_names(tmp_path):

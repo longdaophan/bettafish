@@ -6,11 +6,19 @@ import pytest
 import requests
 
 from scripts.searxng_engine_smoke_test import (
-    DEFAULT_ENGINES,
     EngineTarget,
+    load_configured_targets,
     main,
     probe_engine,
     run_smoke_test,
+)
+
+
+TEST_ENGINES = (
+    EngineTarget("Bing", "bi"),
+    EngineTarget("Brave", "br"),
+    EngineTarget("Qwant", "qw"),
+    EngineTarget("Yahoo", "yh"),
 )
 
 
@@ -57,12 +65,19 @@ class FakeSession:
         self.closed = True
 
 
-def test_default_probe_set_is_expected_and_uses_unique_shortcuts():
-    assert {item.name for item in DEFAULT_ENGINES} == {
-        "Bing", "Brave", "Qwant", "Yahoo"
-    }
-    shortcuts = [item.shortcut for item in DEFAULT_ENGINES]
-    assert len(shortcuts) == len(set(shortcuts))
+def test_probe_targets_are_loaded_from_launcher_file(tmp_path):
+    config = tmp_path / "searxng-engine-config.json"
+    config.write_text(json.dumps({
+        "schema_version": 1,
+        "enabled_engines": [
+            {"name": "Custom Engine A", "shortcut": "a1"},
+            {"name": "Custom Engine B", "shortcut": "b2"},
+        ],
+    }), encoding="utf-8")
+    assert load_configured_targets(config) == (
+        EngineTarget("Custom Engine A", "a1"),
+        EngineTarget("Custom Engine B", "b2"),
+    )
 
 
 def test_probe_targets_one_engine_with_json_and_preserves_injected_session():
@@ -240,18 +255,19 @@ def test_probe_rejects_results_field_with_wrong_type():
     assert result.status == "invalid_response"
 
 
-def test_run_smoke_test_checks_engines_sequentially_and_preserves_injected_session():
-    session = FakeSession([FakeResponse() for _ in DEFAULT_ENGINES])
+def test_run_smoke_test_checks_configured_engines_sequentially_and_preserves_session():
+    session = FakeSession([FakeResponse() for _ in TEST_ENGINES])
     results = run_smoke_test(
         "http://localhost:8888",
         timeout=8,
         session=session,
+        engines=TEST_ENGINES,
     )
-    assert len(results) == len(DEFAULT_ENGINES)
+    assert len(results) == len(TEST_ENGINES)
     assert all(result.status == "passed" for result in results)
-    assert len(session.calls) == len(DEFAULT_ENGINES)
+    assert len(session.calls) == len(TEST_ENGINES)
     assert [call[1]["q"].split()[0] for call in session.calls] == [
-        f"!{item.shortcut}" for item in DEFAULT_ENGINES
+        f"!{item.shortcut}" for item in TEST_ENGINES
     ]
     assert all(call[2] == 8 for call in session.calls)
     assert not session.closed
@@ -264,20 +280,28 @@ def test_run_smoke_test_closes_owned_session_when_probe_raises(monkeypatch):
         lambda: session,
     )
     with pytest.raises(RuntimeError):
-        run_smoke_test()
+        run_smoke_test(engines=TEST_ENGINES)
     assert session.closed
 
 
-def test_main_emits_json_and_returns_zero_only_when_all_probes_pass(capsys):
-    session = FakeSession([FakeResponse() for _ in DEFAULT_ENGINES])
+def test_main_emits_json_and_returns_zero_only_when_all_probes_pass(capsys, monkeypatch):
+    monkeypatch.setattr(
+        "scripts.searxng_engine_smoke_test.load_configured_targets",
+        lambda: TEST_ENGINES,
+    )
+    session = FakeSession([FakeResponse() for _ in TEST_ENGINES])
     assert main(["--base-url", "http://localhost:8888"], session=session) == 0
     output = json.loads(capsys.readouterr().out)
-    assert len(output) == len(DEFAULT_ENGINES)
+    assert len(output) == len(TEST_ENGINES)
     assert {item["status"] for item in output} == {"passed"}
 
 
-def test_main_returns_nonzero_when_any_engine_is_unhealthy(capsys):
-    responses = [FakeResponse() for _ in DEFAULT_ENGINES]
+def test_main_returns_nonzero_when_any_engine_is_unhealthy(capsys, monkeypatch):
+    monkeypatch.setattr(
+        "scripts.searxng_engine_smoke_test.load_configured_targets",
+        lambda: TEST_ENGINES,
+    )
+    responses = [FakeResponse() for _ in TEST_ENGINES]
     responses[1] = FakeResponse({
         "results": [],
         "unresponsive_engines": [["brave", "HTTP 429"]],
