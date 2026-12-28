@@ -84,11 +84,12 @@ class LinkedInBridgeAdapter:
         if not selected_targets:
             return {
                 "results": [],
-                "status": "no_targets",
-                "error": (
-                    "No LinkedIn company-page URLs were discovered, so no scrape POST was sent. "
-                    "Add known company-page URLs to LINKEDIN_COMPANY_URLS or restore SearXNG "
-                    "company-page discovery. This bridge scrapes company feeds, not global LinkedIn search."
+                "status": "optional_enrichment_skipped",
+                "error": None,
+                "message": (
+                    "No company page was found for optional company-feed enrichment. "
+                    "This is not a configuration error: public LinkedIn posts are searched "
+                    "separately through SearXNG, and LINKEDIN_COMPANY_URLS is not required."
                 ),
                 "target_count": 0,
                 "targets": {
