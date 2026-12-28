@@ -476,7 +476,7 @@ class OpportunityService:
                 if social_adapter is None:
                     scraper_details[source_key] = {
                         "status": "not configured", "result_count": 0,
-                        "error": None, "targets": None,
+                        "error": None, "message": None, "targets": None,
                     }
                     continue
                 try:
@@ -492,6 +492,7 @@ class OpportunityService:
                         "status": str(expanded.get("status") or "unknown"),
                         "result_count": len(new_items),
                         "error": str(expanded.get("error") or "")[:400] or None,
+                        "message": str(expanded.get("message") or "")[:400] or None,
                         "targets": expanded.get("targets"),
                     }
                 except Exception as exc:
@@ -499,6 +500,7 @@ class OpportunityService:
                         "status": "error",
                         "result_count": 0,
                         "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+                        "message": None,
                         "targets": None,
                     }
 
@@ -672,6 +674,7 @@ class OpportunityService:
                     "results found" if accepted else "no matching results"
                 ),
                 "result_count": accepted,
+                "indexed_result_count": indexed_counts.get(source_key, len(raw_results)),
                 "error": error or query_warning,
                 "scraper_status": scraper_info.get("status"),
                 "scraper_result_count": scraper_info.get("result_count", 0),
@@ -689,6 +692,7 @@ class OpportunityService:
                 "scraper_status": scraper_info.get("status"),
                 "scraper_result_count": scraper_info.get("result_count", 0),
                 "scraper_error": scraper_info.get("error"),
+                "scraper_message": scraper_info.get("message"),
                 "scraper_targets": scraper_info.get("targets"),
                 "matched_result_count": accepted,
                 "error": error or query_warning,
@@ -768,9 +772,10 @@ class OpportunityService:
             "source_note": (
                 "AI query expansion and evidence classification reuse the configured "
                 "QueryEngine LLM when available. Facebook expansion uses public "
-                "hashtags, public post URLs and public Pages. LinkedIn expansion "
-                "uses the separate local bridge for known company-page feeds. "
-                "Neither provider performs unrestricted global member-post search."
+                "hashtags, public post URLs and public Pages. LinkedIn public posts "
+                "are searched independently through SearXNG; the separate local bridge "
+                "only adds optional company-page feed enrichment. Neither path searches "
+                "private content or guarantees unrestricted coverage of all LinkedIn posts."
             ),
         }
 
