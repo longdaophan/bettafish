@@ -45,8 +45,8 @@ Existing Flask application
                     ├── explainable relevance scorer
                     ├── source-aware query planner
                     │     ├── general web / company sites
-                    │     ├── Facebook public-index query (site:facebook.com)
-                    │     ├── LinkedIn company/post query (site:linkedin.com/company OR site:linkedin.com/posts)
+                    │     ├── Facebook public-index query + free-text post search
+                    │     ├── LinkedIn public-post query + separate company-page discovery query
                     │     ├── Reddit public discussions
                     │     └── procurement / RFP notices
                     ├── SearXNG adapter (parallel queries + per-source diagnostics)
@@ -79,14 +79,14 @@ Combine the user query and optional location with job-intent terms such as jobs,
 Run independent SearXNG searches for each selected source instead of sending one broad query:
 
 - General web: service terms plus buyer requests, recommendations, RFPs, RFQs, and tenders.
-- Facebook: AI-expanded `site:facebook.com` queries, with optional hashtag expansion and explicit public Page targets.
-- LinkedIn: SearXNG discovers `linkedin.com/company` targets (and public posts); the optional local bridge expands recent posts from known company feeds. This is not global LinkedIn member-post search.
+- Facebook: AI-expanded `site:facebook.com` queries plus the optional scraper's free-text keyword search; AI hashtags, discovered public post URLs, and explicitly configured public Pages are supplementary retrieval paths.
+- LinkedIn: run both public-post discovery and a separate `site:linkedin.com/company` query to discover company-page URLs for the optional local bridge. The bridge expands recent posts from those company feeds. This is not global LinkedIn member-post search.
 - Reddit: public discussion queries for recommendations and service needs.
 - Procurement: RFP, RFQ, tender, and procurement queries.
 
-Before searching, BettaFish reuses the existing QueryEngine OpenAI-compatible LLM client to interpret the request, expand related terms, create source-specific queries, and suggest Facebook hashtags. The LLM output is JSON-cleaned and validated. After retrieval, a bounded batch of titles/snippets is sent through an AI evidence-classification pass; URL-domain validation and job-seeker exclusions still apply. When AI credentials are missing or an AI response is invalid, deterministic query planning and regex scoring remain available.
+Before searching, BettaFish reuses the existing QueryEngine OpenAI-compatible LLM client to interpret the request, expand related terms, create source-specific queries, and suggest Facebook hashtags. Model output is decoded as a complete JSON value; malformed or truncated output falls back without accepting a partially repaired object. After retrieval, a bounded batch of titles/snippets is sent through an AI evidence-classification pass, sampled round-robin across sources; URL-domain validation and job-seeker exclusions still apply. When AI credentials are missing or an AI response is invalid, deterministic query planning and explainable scoring remain available. Deterministic lead matching folds Vietnamese diacritics for token matching and includes Vietnamese buyer-intent and job-seeker phrases without modifying stored source text.
 
-The source-specific SearXNG searches run concurrently. Facebook's optional adapter uses the `facebook-scraper` public hashtag, public post-URL and public Page iterators. LinkedIn's optional bridge uses `linkedin_scraper.CompanyPostsScraper` on company-page URLs discovered by SearXNG or explicitly configured by the operator. Both return normalized evidence into the same scorer and SQLite repository. The API and UI report the AI plan, search query, indexed-result count, scraper status, expanded-post count and matching opportunities.
+The source-specific SearXNG queries run concurrently and are reassembled deterministically. Facebook's optional adapter calls the upstream `get_posts_by_search()` free-text method using the normalized service, original query, and a bounded related-term phrase. It also supports optional AI-suggested hashtags, SearXNG-discovered public post URLs, and explicitly configured public Pages; no Facebook Page slug or hashtag configuration is required for keyword retrieval. LinkedIn's optional bridge uses `linkedin_scraper.CompanyPostsScraper` on company-page URLs found by the separate SearXNG company-discovery query or explicitly configured by the operator. The service preserves scraper targets, query-level errors, indexed counts, expanded-post counts and matched-opportunity counts in API/UI diagnostics. AI evidence sampling is balanced across selected sources so a high-volume web result set cannot consume the entire classification budget before social results are considered.
 
 Buyer intent must be supported by source text showing a buyer-side need (for example, asking for recommendations, a provider, a proposal, a tender, or help with a project) that is semantically relevant to the requested product/service. AI classification can recognize paraphrases beyond exact keyword matches; deterministic fallback still uses explainable term and intent signals. Job-seeker and resume language is excluded. Scores are evidence rankings, not purchase probabilities; human review remains necessary.
 
@@ -104,8 +104,8 @@ Invalid input returns HTTP 400. Search-provider errors return HTTP 502 with an a
 
 - Local SearXNG general-web and source-targeted searches.
 - AI-assisted query expansion and result evidence classification via the existing QueryEngine model configuration, with deterministic fallback.
-- Facebook: optional public hashtag searches, public post-URL expansion, and operator-configured public Pages using the MIT-licensed `facebook-scraper` package. No cookies or login credentials are loaded. Install with `pip install -r requirements-opportunity-social.txt`; set `FACEBOOK_PUBLIC_PAGES` to a comma-separated list of Page slugs the operator is authorized to monitor.
-- LinkedIn: optional company-page feed expansion through a separately installed local bridge using the supplied `linkedin_scraper` package. It requires an operator-created manual browser session and only scrapes company feeds visible to that session.
+- Facebook: optional free-text keyword search via `get_posts_by_search()`, plus hashtag, public post-URL and operator-configured public Page expansion using the MIT-licensed `facebook-scraper` package. No cookies or login credentials are loaded. Install with `pip install -r requirements-opportunity-social.txt`. `FACEBOOK_PUBLIC_PAGES` is an optional comma-separated list of public Page slugs, not a prerequisite for keyword search.
+- LinkedIn: SearXNG performs public-post discovery and a separate company-page discovery query. The optional company-feed expansion uses a separately installed local bridge and the supplied `linkedin_scraper` package. It requires an operator-created manual browser session and only scrapes company feeds visible to that session. `LINKEDIN_COMPANY_URLS` is optional when SearXNG discovers company pages.
 - Search-index results and scraper output are evidence, not verified customer relationships; coverage and availability are not guaranteed.
 
 ### Direct platform APIs (not enabled by default)
