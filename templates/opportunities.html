@@ -246,7 +246,19 @@
       try {
         const response = await fetch('/api/opportunities/health');
         const payload = await response.json();
-        label.textContent = payload.success ? 'SearXNG connected · public-index search available (social results depend on indexing)' : (payload.message || 'SearXNG unavailable');
+        const capabilities = [];
+        capabilities.push(payload.ai_query_planning && payload.ai_query_planning.enabled
+          ? 'AI query/classification enabled' : 'deterministic query fallback');
+        const social = payload.social_scrapers || {};
+        ['facebook', 'linkedin'].forEach(source => {
+          const item = social[source];
+          if (item && item.status && item.status !== 'not configured') {
+            capabilities.push(source + ': ' + item.status);
+          }
+        });
+        label.textContent = (payload.success
+          ? 'SearXNG connected · search available'
+          : (payload.message || 'SearXNG unavailable')) + ' · ' + capabilities.join(' · ');
       } catch (_) {
         label.textContent = 'SearXNG health check failed';
       }
