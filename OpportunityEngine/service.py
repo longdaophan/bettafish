@@ -530,7 +530,22 @@ class OpportunityService:
         return {
             **result,
             "configured_sources": list(LEAD_SOURCE_LABELS),
-            "source_note": "Facebook and LinkedIn searches target public, search-indexed pages/posts. Private groups, private profiles, and authenticated feeds are not accessed; coverage depends on SearXNG engines and index availability.",
+            "ai_query_planning": {"enabled": self.query_planner is not None},
+            "social_scrapers": {
+                "facebook": {
+                    "enabled": bool(getattr(self.social_adapters.get("facebook"), "enabled", False)),
+                },
+                "linkedin": {
+                    "enabled": bool(getattr(self.social_adapters.get("linkedin"), "enabled", False)),
+                },
+            },
+            "source_note": (
+                "AI query expansion and evidence classification reuse the configured "
+                "QueryEngine LLM when available. Facebook expansion uses public "
+                "hashtags, public post URLs and public Pages. LinkedIn expansion "
+                "uses the separate local bridge for known company-page feeds. "
+                "Neither provider performs unrestricted global member-post search."
+            ),
         }
 
 
@@ -549,4 +564,9 @@ def create_default_service() -> OpportunityService:
     return OpportunityService(
         SearXNGAdapter(base_url=SEARXNG_BASE_URL, timeout=SEARXNG_TIMEOUT),
         OpportunityRepository(db_path),
+        query_planner=create_default_query_planner(),
+        social_adapters={
+            "facebook": FacebookPublicScraperAdapter(),
+            "linkedin": LinkedInBridgeAdapter(),
+        },
     )
