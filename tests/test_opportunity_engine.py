@@ -273,11 +273,15 @@ def test_customer_search_uses_only_results_from_the_selected_social_platforms(tm
         sources=["facebook", "linkedin"],
     )
 
-    assert len(adapter.queries) == 3
+    assert len(adapter.queries) == 4
     query_by_source = {query for query, _ in adapter.queries}
     assert any("site:facebook.com" in query for query in query_by_source)
     assert any("site:linkedin.com/posts" in query for query in query_by_source)
     assert any("site:linkedin.com/company" in query for query in query_by_source)
+    assert any(
+        query == "site:linkedin.com/company Databricks migration"
+        for query in query_by_source
+    )
     assert {item["platform"] for item in result["results"]} == {"Facebook", "LinkedIn"}
     assert {item["discovery_source"] for item in result["results"]} == {"facebook", "linkedin"}
     assert {item["url"] for item in result["results"]} == {
