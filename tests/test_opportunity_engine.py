@@ -9,7 +9,12 @@ from OpportunityEngine.adapters.searxng import SearXNGAdapter, SearXNGError
 from OpportunityEngine.flask_interface import create_opportunities_blueprint
 from OpportunityEngine.models import Opportunity, canonicalize_url
 from OpportunityEngine.repository import OpportunityRepository
-from OpportunityEngine.service import OpportunityService, build_search_query, score_result
+from OpportunityEngine.service import (
+    OpportunityService,
+    build_search_query,
+    build_search_queries,
+    score_result,
+)
 
 
 class FakeAdapter:
@@ -212,3 +217,104 @@ def test_api_maps_provider_errors_to_502(tmp_path):
     response = app.test_client().post("/api/opportunities/search", json={"kind": "jobs", "query": "Python"})
     assert response.status_code == 502
     assert "SearXNG unavailable" in response.get_json()["error"]
+
+
+
+def test_customer_query_plan_targets_facebook_and_linkedin_public_posts():
+    plans = build_search_queries(
+        "leads",
+        "Databricks migration",
+        "Vietnam",
+        sources=["facebook", "linkedin"],
+    )
+    by_source = {plan["source"]: plan for plan in plans}
+    assert set(by_source) == {"facebook", "linkedin"}
+    assert "site:facebook.com" in by_source["facebook"]["query"]
+    assert "site:linkedin.com/posts" in by_source["linkedin"]["query"]
+    assert "Databricks migration" in by_source["facebook"]["query"]
+    assert '"Vietnam"' in by_source["linkedin"]["query"]
+
+
+def test_customer_search_uses_only_results_from_the_selected_social_platforms(tmp_path):
+    service, adapter, repository = make_service(
+        tmp_path,
+        [
+            {
+                "title": "Can anyone recommend a Databricks migration partner?",
+                "url": "https://www.facebook.com/groups/data/posts/123",
+                "snippet": "We need help with a Databricks migration.",
+                "source": "google",
+                "author": "Public Facebook group",
+            },
+            {
+                "title": "Request for proposal: Databricks migration",
+                "url": "https://www.linkedin.com/posts/example_databricks-migration-123",
+                "snippet": "Our company is seeking an implementation partner for Databricks.",
+                "source": "google",
+                "author": "Company page",
+            },
+            {
+                "title": "Looking for a Databricks migration partner",
+                "url": "https://unrelated.example.com/discussion",
+                "snippet": "Can anyone recommend a provider?",
+                "source": "google",
+            },
+        ],
+    )
+
+    result = service.search_detailed(
+        "leads",
+        "Databricks migration",
+        location="Vietnam",
+        limit=20,
+        sources=["facebook", "linkedin"],
+    )
+
+    assert len(adapter.queries) == 2
+    query_by_source = {query for query, _ in adapter.queries}
+    assert any("site:facebook.com" in query for query in query_by_source)
+    assert any("site:linkedin.com/posts" in query for query in query_by_source)
+    assert {item["platform"] for item in result["results"]} == {"Facebook", "LinkedIn"}
+    assert {item["discovery_source"] for item in result["results"]} == {"facebook", "linkedin"}
+    assert {item["url"] for item in result["results"]} == {
+        "https://www.facebook.com/groups/data/posts/123",
+        "https://www.linkedin.com/posts/example_databricks-migration-123",
+    }
+    assert result["source_coverage"]["facebook"]["result_count"] == 1
+    assert result["source_coverage"]["linkedin"]["result_count"] == 1
+    assert len(repository.list_recent(kind="leads", limit=10)) == 2
+
+
+def test_customer_search_excludes_job_seeker_posts_even_when_social_source_matches(tmp_path):
+    service, _, _ = make_service(
+        tmp_path,
+        [
+            {
+                "title": "Looking for a job in Databricks",
+                "url": "https://www.linkedin.com/posts/person_open-to-work-123",
+                "snippet": "Seeking employment. Please review my CV.",
+                "source": "google",
+            },
+        ],
+    )
+    result = service.search_detailed(
+        "leads",
+        "Databricks",
+        sources=["linkedin"],
+    )
+    assert result["results"] == []
+    assert result["source_coverage"]["linkedin"]["result_count"] == 0
+
+
+def test_customer_intent_regexes_match_buyer_phrases():
+    score, signals = score_result(
+        "leads",
+        "AI automation",
+        "Can anyone recommend an AI automation company?",
+        "We need help with AI automation for our business.",
+        "https://www.linkedin.com/posts/company_ai-automation-123",
+    )
+    assert score > 0
+    assert any(signal == "buyer intent: requesting recommendations" for signal in signals)
+    assert any(signal == "buyer intent: asking who can help" for signal in signals)
+    assert any(signal == "query match: automation" for signal in signals)
