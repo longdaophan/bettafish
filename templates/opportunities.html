@@ -63,7 +63,7 @@
   </header>
   <main>
     <section class="panel">
-      <p class="intro">Find public job postings or real buyer-side requests for the product or service you offer. Customer discovery searches the wider web plus public, search-indexed Facebook and LinkedIn content, Reddit discussions, and procurement notices.</p>
+      <p class="intro">Find public job postings or buyer-side requests for the product or service you offer. Customer discovery combines AI-expanded web queries with optional Facebook public-post and LinkedIn company-feed expansion, plus Reddit and procurement searches.</p>
       <div class="form-grid">
         <div>
           <label for="kind">Discovery mode</label>
@@ -82,12 +82,12 @@
         <label>Customer-discovery sources</label>
         <div class="source-options">
           <label class="source-option"><input type="checkbox" name="leadSource" value="web" checked> General web</label>
-          <label class="source-option"><input type="checkbox" name="leadSource" value="facebook" checked> Facebook public pages / groups</label>
-          <label class="source-option"><input type="checkbox" name="leadSource" value="linkedin" checked> LinkedIn public posts / pages</label>
+          <label class="source-option"><input type="checkbox" name="leadSource" value="facebook" checked> Facebook public posts / hashtags / configured Pages</label>
+          <label class="source-option"><input type="checkbox" name="leadSource" value="linkedin" checked> LinkedIn company-page feeds (optional bridge)</label>
           <label class="source-option"><input type="checkbox" name="leadSource" value="reddit" checked> Reddit discussions</label>
           <label class="source-option"><input type="checkbox" name="leadSource" value="procurement" checked> RFPs / tenders</label>
         </div>
-        <p class="source-note">Facebook and LinkedIn searches are sent as separate site-targeted queries to SearXNG. Only publicly indexed pages/posts can appear; private groups, private profiles, and authenticated feeds are not accessed. SearXNG passes the site: operator to upstream engines, and only engines that support it apply that query filter. BettaFish also checks the result domain before assigning a social source.</p>
+        <p class="source-note">SearXNG first discovers public Facebook posts and LinkedIn company pages. The optional Facebook adapter expands public hashtags, public post URLs and Pages explicitly listed in FACEBOOK_PUBLIC_PAGES; it does not use login cookies and excludes group URLs. The optional LinkedIn bridge expands recent posts from known company pages visible to a manually created local session; it is not global member-post search. Install the Facebook dependency with requirements-opportunity-social.txt and see LinkedInBridge/README.md for the separate bridge. Private groups, personal profiles and messages are not accessed.</p>
       </div>
       <div class="actions">
         <div>
@@ -109,8 +109,8 @@
     const byId = (id) => document.getElementById(id);
     const allowedKinds = new Set(['jobs', 'leads']);
     const sourceLabels = {
-      web: 'General web', facebook: 'Facebook public pages / groups',
-      linkedin: 'LinkedIn public posts / pages', reddit: 'Reddit discussions',
+      web: 'General web', facebook: 'Facebook public posts / hashtags / configured Pages',
+      linkedin: 'LinkedIn company-page feeds', reddit: 'Reddit discussions',
       procurement: 'Public RFPs / tenders'
     };
 
