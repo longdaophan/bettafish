@@ -42,10 +42,12 @@ class LinkedInBridgeAdapter:
             if not isinstance(payload, dict):
                 raise ValueError("Invalid bridge health response.")
             session_ready = payload.get("session_configured") is True
+            configured_urls = self._configured_company_urls()
             return {
                 "enabled": True,
                 "status": "ready" if session_ready else "session missing",
                 "message": str(payload.get("message") or "LinkedIn bridge responded.")[:240],
+                "configured_company_url_count": len(configured_urls),
             }
         except Exception as exc:
             return {
@@ -67,26 +69,42 @@ class LinkedInBridgeAdapter:
                 "results": [],
                 "status": "disabled",
                 "error": "LinkedIn company-post bridge is not configured.",
+                "targets": {
+                    "company_urls": [],
+                    "discovered_company_urls": 0,
+                    "configured_company_urls": 0,
+                    "bridge_requests": 0,
+                },
             }
 
-        targets = self._company_targets(candidates)
-        for value in os.getenv("LINKEDIN_COMPANY_URLS", "").split(","):
-            url = self._company_url(value.strip())
-            if url and url not in targets:
-                targets.append(url)
-        if not targets:
+        discovered_targets = self._company_targets(candidates)
+        configured_targets = self._configured_company_urls()
+        targets = list(dict.fromkeys(discovered_targets + configured_targets))
+        selected_targets = targets[:3]
+        if not selected_targets:
             return {
                 "results": [],
-                "status": "empty",
-                "error": None,
+                "status": "no_targets",
+                "error": (
+                    "No LinkedIn company-page URLs were discovered, so no scrape POST was sent. "
+                    "Add known company-page URLs to LINKEDIN_COMPANY_URLS or restore SearXNG "
+                    "company-page discovery. This bridge scrapes company feeds, not global LinkedIn search."
+                ),
                 "target_count": 0,
-                "targets": {"company_urls": [], "discovered_company_urls": 0},
+                "targets": {
+                    "company_urls": [],
+                    "discovered_company_urls": 0,
+                    "configured_company_urls": len(configured_targets),
+                    "bridge_requests": 0,
+                },
             }
 
         records: dict[str, dict[str, Any]] = {}
         errors = []
-        for company_url in targets[:3]:
+        bridge_requests = 0
+        for company_url in selected_targets:
             try:
+                bridge_requests += 1
                 response = self.http_post(
                     self.base_url + "/scrape/company-posts",
                     json={"company_url": company_url, "limit": min(max(int(limit), 1), 10)},
@@ -122,7 +140,6 @@ class LinkedInBridgeAdapter:
                 errors.append(company_url + ": " + type(exc).__name__)
 
         results = list(records.values())[:max(1, min(int(limit), 20))]
-        selected_targets = targets[:3]
         return {
             "results": results,
             "status": "ok" if results else ("error" if errors else "empty"),
@@ -130,10 +147,20 @@ class LinkedInBridgeAdapter:
             "target_count": len(selected_targets),
             "targets": {
                 "company_urls": selected_targets,
-                "discovered_company_urls": len(self._company_targets(candidates)),
-                "configured_company_urls": max(0, len(targets) - len(self._company_targets(candidates))),
+                "discovered_company_urls": len(discovered_targets),
+                "configured_company_urls": len(configured_targets),
+                "bridge_requests": bridge_requests,
             },
         }
+
+    @classmethod
+    def _configured_company_urls(cls) -> list[str]:
+        output = []
+        for value in os.getenv("LINKEDIN_COMPANY_URLS", "").split(","):
+            url = cls._company_url(value.strip())
+            if url and url not in output:
+                output.append(url)
+        return output
 
     @classmethod
     def _company_targets(cls, candidates: list[dict[str, Any]]) -> list[str]:
