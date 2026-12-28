@@ -157,24 +157,33 @@ class OpportunityQueryPlanner:
 
     @staticmethod
     def _parse_json(raw: str | None) -> Any:
-        text = raw or ""
-        try:
-            from QueryEngine.utils.text_processing import (
-                clean_json_tags, remove_reasoning_from_output, extract_clean_response
-            )
-            return extract_clean_response(
-                remove_reasoning_from_output(clean_json_tags(text))
-            )
-        except Exception:
-            cleaned = (text or "").strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.split("\n", 1)[-1]
-            if cleaned.endswith("```"):
-                cleaned = cleaned[:-3].strip()
+        """Parse a JSON object/array without the legacy repair helper's false negatives.
+
+        The shared QueryEngine helper returns an error dictionary after printing a
+        warning when its own heuristics fail. It also cannot tolerate valid JSON
+        followed by a short model preamble/trailer. Decode the first JSON value
+        directly; never accept a partially repaired/truncated object.
+        """
+        if isinstance(raw, (dict, list)):
+            return raw
+        text = str(raw or "").strip().lstrip("\ufeff")
+        if not text:
+            return None
+
+        # Remove common Markdown fences while retaining any text around JSON.
+        text = re.sub(r"```(?:json)?", "", text, flags=re.IGNORECASE).strip()
+        starts = [position for position, char in enumerate(text) if char in "{["]
+        if not starts:
+            return None
+
+        decoder = json.JSONDecoder()
+        for start in starts[:1]:
             try:
-                return json.loads(cleaned)
-            except (TypeError, ValueError):
+                value, _end = decoder.raw_decode(text[start:])
+            except json.JSONDecodeError:
                 return None
+            return value if isinstance(value, (dict, list)) else None
+        return None
 
     @staticmethod
     def _clean_text(value: Any, maximum: int = 500) -> str:

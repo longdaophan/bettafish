@@ -87,7 +87,7 @@
           <label class="source-option"><input type="checkbox" name="leadSource" value="reddit" checked> Reddit discussions</label>
           <label class="source-option"><input type="checkbox" name="leadSource" value="procurement" checked> RFPs / tenders</label>
         </div>
-        <p class="source-note">SearXNG first discovers public Facebook posts and LinkedIn company pages. The optional Facebook adapter expands public hashtags, public post URLs and Pages explicitly listed in FACEBOOK_PUBLIC_PAGES; it does not use login cookies and excludes group URLs. The optional LinkedIn bridge expands recent posts from known company pages visible to a manually created local session; it is not global member-post search. Install the Facebook dependency with requirements-opportunity-social.txt and see LinkedInBridge/README.md for the separate bridge. Private groups, personal profiles and messages are not accessed.</p>
+        <p class="source-note">Facebook uses free-text keyword search plus optional AI hashtags, SearXNG-discovered public post URLs and Pages listed in FACEBOOK_PUBLIC_PAGES; no Page slug or hashtag configuration is required. LinkedIn uses SearXNG public-post discovery plus a separate company-page discovery query; the local bridge expands posts from discovered company pages and optional LINKEDIN_COMPANY_URLS. The bridge does not provide global member-post search. Install the Facebook dependency with requirements-opportunity-social.txt and see LinkedInBridge/README.md for the separate bridge. Private groups, personal profiles and messages are not accessed.</p>
       </div>
       <div class="actions">
         <div>
@@ -172,6 +172,29 @@
       });
     }
 
+    function describeScraperTargets(targets) {
+      if (!targets || typeof targets !== 'object') return '';
+      const parts = [];
+      if (Array.isArray(targets.keyword_queries) && targets.keyword_queries.length) {
+        parts.push('keyword searches: ' + targets.keyword_queries.join(' | '));
+      }
+      if (Array.isArray(targets.hashtags) && targets.hashtags.length) {
+        parts.push('hashtags: ' + targets.hashtags.map(tag => '#' + tag).join(' '));
+      }
+      if (Array.isArray(targets.company_urls) && targets.company_urls.length) {
+        parts.push('company pages: ' + targets.company_urls.join(' | '));
+      }
+      if (Number(targets.public_post_urls || 0)) parts.push('public post URLs: ' + targets.public_post_urls);
+      if (Number(targets.public_pages || 0)) parts.push('configured Pages: ' + targets.public_pages);
+      if (Number(targets.discovered_company_urls || 0)) {
+        parts.push('discovered company pages: ' + targets.discovered_company_urls);
+      }
+      if (Number(targets.configured_company_urls || 0)) {
+        parts.push('configured company pages: ' + targets.configured_company_urls);
+      }
+      return parts.join(' · ');
+    }
+
     function renderSearches(searches, queryPlan) {
       const container = byId('searchPlans');
       container.replaceChildren();
@@ -205,10 +228,20 @@
           Number(item.matched_result_count || 0) + ' matched opportunity(s)'
         ].join(' · ');
         plan.appendChild(makeText('strong', '', label + ' — ' + summary));
-        plan.appendChild(makeText('code', '', item.query || 'No query recorded.'));
+        const queries = Array.isArray(item.queries) && item.queries.length
+          ? item.queries : [item.query || 'No query recorded.'];
+        queries.forEach((query, index) => {
+          plan.appendChild(makeText(
+            'code',
+            '',
+            (queries.length > 1 ? 'Query ' + (index + 1) + ': ' : '') + query
+          ));
+        });
         if (item.scraper_status) {
           plan.appendChild(makeText('div', 'coverage-item', 'Scraper status: ' + item.scraper_status));
         }
+        const targets = describeScraperTargets(item.scraper_targets);
+        if (targets) plan.appendChild(makeText('div', 'coverage-item', 'Scraper targets: ' + targets));
         if (item.scraper_error) {
           plan.appendChild(makeText('div', 'coverage-item error', item.scraper_error));
         }

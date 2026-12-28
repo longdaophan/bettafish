@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -43,15 +44,35 @@ LEAD_SIGNAL_PATTERNS = (
     ("seeking a project team", re.compile(
         r"\b(?:looking|seeking) for (?:a |an )?(?:development team|software team|data team|technology team)\b", re.I
     )),
+    ("Vietnamese buyer: looking for a provider", re.compile(
+        r"\b(?:can tim|dang tim|tim kiem|can tim kiem) (?:mot )?(?:nha cung cap|don vi cung cap|don vi|cong ty|doi tac|nha thau)\b", re.I
+    )),
+    ("Vietnamese buyer: requesting a quote or tender", re.compile(
+        r"\b(?:xin|can|gui|nhan|moi) (?:duoc )?(?:bao gia|chao gia)\b|\b(?:moi thau|dau thau|ho so moi thau)\b", re.I
+    )),
+    ("Vietnamese buyer: needs implementation or consulting", re.compile(
+        r"\b(?:can|dang can|muon tim|dang tim) (?:mot )?(?:(?:don vi|doi tac|nha cung cap|cong ty) )?(?:trien khai|tu van|ho tro|phat trien|chuyen doi|di doi)\b", re.I
+    )),
+    ("Vietnamese buyer: asking for a recommendation", re.compile(
+        r"\b(?:ai biet|cho hoi|xin hoi|co ai biet) (?:giup )?(?:don vi|doi tac|nha cung cap|cong ty)?\b|\bben nao (?:nhan|co the nhan)\b", re.I
+    )),
 )
 LEAD_NEGATIVE_PATTERNS = (
     ("job seeker", re.compile(r"\blooking for (?:a )?job\b|\bseeking employment\b|\bjob seeker\b|\bopen to work\b", re.I)),
     ("resume submission", re.compile(r"\bsubmit (?:my|your) resume\b|\bsend (?:my|your) cv\b|\battached (?:my )?resume\b", re.I)),
+    ("Vietnamese job seeker", re.compile(
+        r"\b(?:dang )?(?:tim viec|tim viec lam|tim cong viec|ung tuyen|xin viec)\b", re.I
+    )),
 )
 
 STOP_WORDS = {
     "and", "or", "the", "for", "with", "from", "that", "this", "need",
     "looking", "find", "search", "services", "service", "company", "companies",
+    # Common Vietnamese function words and generic service descriptors after
+    # diacritic folding. Product/technology terms remain searchable.
+    "va", "cho", "cua", "can", "dang", "tim", "kiem", "mot", "cac",
+    "nha", "cung", "cap", "don", "vi", "dich", "vu", "doi", "tac",
+    "trien", "khai", "tu", "van", "ho", "tro", "cong", "ty",
 }
 
 LEAD_SOURCE_LABELS = {
@@ -122,16 +143,41 @@ def build_search_queries(
     for source in selected:
         ai_query = _clean(ai_queries.get(source, "")) if isinstance(ai_queries, dict) else ""
         planned_query = ai_query or templates[source]
+        additional_queries: list[str] = []
         if source == "linkedin":
-            # Company URLs are needed by the LinkedIn CompanyPostsScraper bridge;
-            # post URLs remain useful as indexed evidence. Search both kinds.
+            # Keep indexed public-post discovery in the primary query, but run a
+            # dedicated company-page query as well. The bridge cannot scrape an
+            # arbitrary post URL; it needs /company/<slug> to open that feed.
             linkedin_terms = re.sub(
-                r"site:linkedin\.com(?:/company|/posts)?",
+                r"site:linkedin\.com(?:/(?:company|posts|feed/update))?",
                 "",
                 planned_query,
                 flags=re.I,
             ).strip()
             planned_query = "(site:linkedin.com/company OR site:linkedin.com/posts) " + linkedin_terms
+
+            normalized_service = _clean(
+                query_plan.get("normalized_service", "")
+            ) if isinstance(query_plan, dict) else ""
+            company_term = (normalized_service or base).replace('"', "").strip()
+            related_terms = (
+                query_plan.get("related_terms", [])
+                if isinstance(query_plan, dict) else []
+            )
+            related_terms = [
+                _clean(value).replace('"', "")[:80]
+                for value in related_terms
+                if isinstance(value, str) and _clean(value)
+            ][:3] if isinstance(related_terms, list) else []
+            company_query = f'site:linkedin.com/company "{company_term}"'
+            if related_terms:
+                company_query += " (" + " OR ".join(
+                    f'"{value}"' for value in related_terms
+                ) + ")"
+            if location and _clean(location).lower() not in company_query.lower():
+                company_query = _with_location(company_query, location)
+            if company_query.lower() != planned_query.lower():
+                additional_queries.append(company_query)
         else:
             required_domain = {
                 "facebook": "site:facebook.com",
@@ -145,6 +191,7 @@ def build_search_queries(
             "source": source,
             "label": LEAD_SOURCE_LABELS[source],
             "query": planned_query,
+            "additional_queries": additional_queries,
         })
     return plans
 
@@ -154,9 +201,15 @@ def build_search_query(kind: str, query: str, location: str | None = None) -> st
     return build_search_queries(kind, query, location)[0]["query"]
 
 
+def _fold_text(value: str) -> str:
+    """Case-fold and remove Vietnamese diacritics for language-tolerant matching."""
+    folded = unicodedata.normalize("NFKD", str(value or "").casefold().replace("đ", "d"))
+    return "".join(character for character in folded if not unicodedata.combining(character))
+
+
 def _tokens(value: str) -> set[str]:
     return {
-        token for token in re.findall(r"[a-zA-Z0-9+#.]{2,}", value.lower())
+        token for token in re.findall(r"[a-z0-9+#.]{2,}", _fold_text(value))
         if token not in STOP_WORDS
     }
 
@@ -190,9 +243,12 @@ def score_result(
     snippet: str,
     url: str,
 ) -> tuple[int, list[str]]:
-    text = f"{title} {snippet}".lower()
+    text = _fold_text(f"{title} {snippet}")
     host = (urlsplit(url).hostname or "").lower()
-    matched_terms = sorted(term for term in _tokens(query) if term in text)
+    matched_terms = sorted(
+        term for term in _tokens(query)
+        if re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text)
+    )
 
     if kind == "jobs":
         signals = [signal for signal in JOB_SIGNALS if signal in text]
@@ -294,27 +350,68 @@ class OpportunityService:
                 ai_plan_error = f"{type(exc).__name__}: {str(exc)[:240]}"
         plans = build_search_queries(kind, query, location, sources, ai_plan)
         per_query_limit = min(max(limit, 10), 50)
-        query_results: dict[str, list[dict[str, Any]]] = {}
-        query_errors: dict[str, str] = {}
+        queries_by_source = {
+            plan["source"]: list(dict.fromkeys(
+                [plan["query"]] + list(plan.get("additional_queries") or [])
+            ))
+            for plan in plans
+        }
+        query_batches: dict[str, dict[int, list[dict[str, Any]]]] = {
+            source: {} for source in queries_by_source
+        }
+        query_failures: dict[str, list[str]] = {
+            source: [] for source in queries_by_source
+        }
 
-        # Run independent source searches concurrently to keep multi-source
-        # discovery responsive. The default adapter uses a fresh HTTP request
-        # session per call; injected test adapters may be shared.
-        with ThreadPoolExecutor(max_workers=min(len(plans), 5)) as pool:
+        tasks = [
+            (source, index, search_query)
+            for source, search_queries in queries_by_source.items()
+            for index, search_query in enumerate(search_queries)
+        ]
+        # Independent SearXNG requests run concurrently. Results are reassembled
+        # in query order below so diagnostics and deduplication are deterministic.
+        with ThreadPoolExecutor(max_workers=min(len(tasks), 5)) as pool:
             futures = {
-                pool.submit(self.adapter.search, plan["query"], per_query_limit): plan
-                for plan in plans
+                pool.submit(self.adapter.search, search_query, per_query_limit): (source, index, search_query)
+                for source, index, search_query in tasks
             }
             for future in as_completed(futures):
-                plan = futures[future]
+                source, index, search_query = futures[future]
                 try:
                     result = future.result()
-                    query_results[plan["source"]] = result if isinstance(result, list) else []
+                    query_batches[source][index] = result if isinstance(result, list) else []
                 except Exception as exc:
-                    query_errors[plan["source"]] = str(exc)
-                    query_results[plan["source"]] = []
+                    query_failures[source].append(
+                        f"{search_query[:120]}: {type(exc).__name__}: {str(exc)[:160]}"
+                    )
 
-        if query_errors and all(source in query_errors for source in (plan["source"] for plan in plans)):
+        query_results: dict[str, list[dict[str, Any]]] = {}
+        query_errors: dict[str, str] = {}
+        query_warnings: dict[str, str] = {}
+        for source, search_queries in queries_by_source.items():
+            merged: list[dict[str, Any]] = []
+            seen_urls: set[str] = set()
+            for index in range(len(search_queries)):
+                for raw in query_batches[source].get(index, []):
+                    if not isinstance(raw, dict):
+                        continue
+                    result_url = canonicalize_url(raw.get("url", ""))
+                    if result_url and result_url not in seen_urls:
+                        seen_urls.add(result_url)
+                        merged.append(raw)
+            query_results[source] = merged
+
+            failures = query_failures[source]
+            if failures:
+                message = "; ".join(failures[:3])[:500]
+                if not query_batches[source]:
+                    query_errors[source] = message
+                else:
+                    query_warnings[source] = message
+
+        # A source may have one failed query and another successful query.
+        # Report partial failures without discarding the successful evidence.
+        if query_errors and all(plan["source"] in query_errors for plan in plans):
             first_error = next(iter(query_errors.values()))
             raise SearXNGError(f"All selected customer-discovery searches failed. {first_error}")
 
@@ -327,7 +424,8 @@ class OpportunityService:
                 social_adapter = self.social_adapters.get(source_key)
                 if social_adapter is None:
                     scraper_details[source_key] = {
-                        "status": "not configured", "result_count": 0, "error": None
+                        "status": "not configured", "result_count": 0,
+                        "error": None, "targets": None,
                     }
                     continue
                 try:
@@ -343,12 +441,14 @@ class OpportunityService:
                         "status": str(expanded.get("status") or "unknown"),
                         "result_count": len(new_items),
                         "error": str(expanded.get("error") or "")[:400] or None,
+                        "targets": expanded.get("targets"),
                     }
                 except Exception as exc:
                     scraper_details[source_key] = {
                         "status": "error",
                         "result_count": 0,
                         "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+                        "targets": None,
                     }
 
         # Classify a bounded set of normalized search evidence with the same
@@ -359,12 +459,29 @@ class OpportunityService:
             evidence = []
             evidence_urls = []
             seen_evidence = set()
-            for source_items in query_results.values():
-                for raw in source_items:
+            source_items = [
+                (plan["source"], query_results.get(plan["source"], []))
+                for plan in plans
+            ]
+            max_source_results = max((len(items) for _source, items in source_items), default=0)
+            # Round-robin sampling gives every selected source a share of the
+            # 40-item LLM budget, regardless of SearXNG response size/order.
+            for result_index in range(max_source_results):
+                for source_key, items in source_items:
+                    if result_index >= len(items) or len(evidence) >= 40:
+                        continue
+                    raw = items[result_index]
                     if not isinstance(raw, dict):
                         continue
                     url = canonicalize_url(raw.get("url", ""))
                     if not url or url in seen_evidence:
+                        continue
+                    parsed = urlsplit(url)
+                    if (
+                        source_key == "linkedin"
+                        and parsed.path.lower().startswith("/company/")
+                    ):
+                        # Company URLs are bridge targets, not buyer evidence.
                         continue
                     seen_evidence.add(url)
                     evidence_urls.append(url)
@@ -373,8 +490,6 @@ class OpportunityService:
                         "snippet": _clean(raw.get("snippet") or "")[:1200],
                         "url": url,
                     })
-                    if len(evidence) >= 40:
-                        break
                 if len(evidence) >= 40:
                     break
             try:
@@ -496,27 +611,36 @@ class OpportunityService:
                 accepted += 1
 
             error = query_errors.get(source_key)
+            query_warning = query_warnings.get(source_key)
             scraper_info = scraper_details.get(source_key, {})
             coverage[source_key] = {
                 "label": plan["label"],
-                "status": "error" if error else ("results found" if accepted else "no matching results"),
+                "status": (
+                    "error" if error else
+                    "partial" if query_warning else
+                    "results found" if accepted else "no matching results"
+                ),
                 "result_count": accepted,
-                "error": error,
+                "error": error or query_warning,
                 "scraper_status": scraper_info.get("status"),
                 "scraper_result_count": scraper_info.get("result_count", 0),
                 "scraper_error": scraper_info.get("error"),
+                "scraper_targets": scraper_info.get("targets"),
             }
+            source_queries = queries_by_source[source_key]
             search_details.append({
                 "source": source_key,
                 "label": plan["label"],
                 "query": plan["query"],
+                "queries": source_queries,
                 "raw_result_count": len(raw_results),
                 "indexed_result_count": indexed_counts.get(source_key, len(raw_results)),
                 "scraper_status": scraper_info.get("status"),
                 "scraper_result_count": scraper_info.get("result_count", 0),
                 "scraper_error": scraper_info.get("error"),
+                "scraper_targets": scraper_info.get("targets"),
                 "matched_result_count": accepted,
-                "error": error,
+                "error": error or query_warning,
             })
 
         sorted_records = sorted(records.values(), key=lambda item: (item.score, item.published_at or ""), reverse=True)[:limit]
@@ -525,6 +649,10 @@ class OpportunityService:
             f"{LEAD_SOURCE_LABELS[source]} search failed: {error}"
             for source, error in query_errors.items()
         ]
+        warnings.extend(
+            f"{LEAD_SOURCE_LABELS[source]} had a partial search failure: {error}"
+            for source, error in query_warnings.items()
+        )
         for source, detail in scraper_details.items():
             if detail.get("error") and detail.get("status") not in {"disabled", "not configured"}:
                 warnings.append(f"{LEAD_SOURCE_LABELS[source]} scraper: {detail['error']}")

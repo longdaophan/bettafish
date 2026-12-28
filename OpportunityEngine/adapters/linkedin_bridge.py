@@ -75,7 +75,13 @@ class LinkedInBridgeAdapter:
             if url and url not in targets:
                 targets.append(url)
         if not targets:
-            return {"results": [], "status": "empty", "error": None, "target_count": 0}
+            return {
+                "results": [],
+                "status": "empty",
+                "error": None,
+                "target_count": 0,
+                "targets": {"company_urls": [], "discovered_company_urls": 0},
+            }
 
         records: dict[str, dict[str, Any]] = {}
         errors = []
@@ -116,11 +122,17 @@ class LinkedInBridgeAdapter:
                 errors.append(company_url + ": " + type(exc).__name__)
 
         results = list(records.values())[:max(1, min(int(limit), 20))]
+        selected_targets = targets[:3]
         return {
             "results": results,
             "status": "ok" if results else ("error" if errors else "empty"),
             "error": "; ".join(errors[:3])[:400] or None,
-            "target_count": min(len(targets), 3),
+            "target_count": len(selected_targets),
+            "targets": {
+                "company_urls": selected_targets,
+                "discovered_company_urls": len(self._company_targets(candidates)),
+                "configured_company_urls": max(0, len(targets) - len(self._company_targets(candidates))),
+            },
         }
 
     @classmethod

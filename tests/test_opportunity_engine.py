@@ -231,8 +231,11 @@ def test_customer_query_plan_targets_facebook_and_linkedin_public_posts():
     assert set(by_source) == {"facebook", "linkedin"}
     assert "site:facebook.com" in by_source["facebook"]["query"]
     assert "site:linkedin.com/posts" in by_source["linkedin"]["query"]
+    assert by_source["linkedin"]["additional_queries"]
+    assert "site:linkedin.com/company" in by_source["linkedin"]["additional_queries"][0]
     assert "Databricks migration" in by_source["facebook"]["query"]
     assert '"Vietnam"' in by_source["linkedin"]["query"]
+    assert '"Vietnam"' in by_source["linkedin"]["additional_queries"][0]
 
 
 def test_customer_search_uses_only_results_from_the_selected_social_platforms(tmp_path):
@@ -270,10 +273,11 @@ def test_customer_search_uses_only_results_from_the_selected_social_platforms(tm
         sources=["facebook", "linkedin"],
     )
 
-    assert len(adapter.queries) == 2
+    assert len(adapter.queries) == 3
     query_by_source = {query for query, _ in adapter.queries}
     assert any("site:facebook.com" in query for query in query_by_source)
     assert any("site:linkedin.com/posts" in query for query in query_by_source)
+    assert any("site:linkedin.com/company" in query for query in query_by_source)
     assert {item["platform"] for item in result["results"]} == {"Facebook", "LinkedIn"}
     assert {item["discovery_source"] for item in result["results"]} == {"facebook", "linkedin"}
     assert {item["url"] for item in result["results"]} == {
@@ -401,13 +405,15 @@ def test_build_search_queries_prefers_ai_source_plan_and_keeps_domain_guard():
         sources=["facebook", "linkedin"],
         query_plan=ai_plan,
     )
-    by_source = {item["source"]: item["query"] for item in plans}
-    assert by_source["facebook"].startswith("site:facebook.com")
-    assert "Databricks migration proposal" in by_source["facebook"]
-    assert "Vietnam" in by_source["facebook"]
-    assert "site:linkedin.com/company" in by_source["linkedin"]
-    assert "site:linkedin.com/posts" in by_source["linkedin"]
-    assert "( OR )" not in by_source["linkedin"]
+    by_source = {item["source"]: item for item in plans}
+    assert by_source["facebook"]["query"].startswith("site:facebook.com")
+    assert "Databricks migration proposal" in by_source["facebook"]["query"]
+    assert "Vietnam" in by_source["facebook"]["query"]
+    assert "site:linkedin.com/company" in by_source["linkedin"]["query"]
+    assert "site:linkedin.com/posts" in by_source["linkedin"]["query"]
+    assert by_source["linkedin"]["additional_queries"]
+    assert "site:linkedin.com/company" in by_source["linkedin"]["additional_queries"][0]
+    assert "( OR )" not in by_source["linkedin"]["query"]
 
 
 def test_facebook_public_scraper_adapter_uses_public_iterators_only(monkeypatch):
@@ -427,6 +433,16 @@ def test_facebook_public_scraper_adapter_uses_public_iterators_only(monkeypatch)
         }])
 
     fake_module.get_posts = fake_get_posts
+
+    def fake_get_posts_by_search(word, **kwargs):
+        calls.append(("get_posts_by_search", {"word": word, **kwargs}))
+        return iter([{
+            "post_url": "https://www.facebook.com/example-page/posts/123",
+            "text": "Our company needs a Databricks migration partner. Can anyone recommend one?",
+            "timestamp": 1790000000,
+        }])
+
+    fake_module.get_posts_by_search = fake_get_posts_by_search
     monkeypatch.setitem(sys.modules, "facebook_scraper", fake_module)
     monkeypatch.setenv("FACEBOOK_PUBLIC_PAGES", "example-page")
 
@@ -446,8 +462,12 @@ def test_facebook_public_scraper_adapter_uses_public_iterators_only(monkeypatch)
     assert len(result["results"]) == 1
     assert result["results"][0]["source"] == "facebook-scraper"
     assert result["targets"]["hashtags"] == ["Databricks"]
+    assert result["targets"]["keyword_queries"] == ["Databricks migration"]
     assert any(name == "unset_cookies" for name, _ in calls)
     post_calls = [kwargs for name, kwargs in calls if name == "get_posts"]
+    keyword_calls = [kwargs for name, kwargs in calls if name == "get_posts_by_search"]
+    assert keyword_calls and keyword_calls[0]["word"] == "Databricks migration"
+    assert keyword_calls[0]["page_limit"] == 3
     assert any("hashtag" in kwargs for kwargs in post_calls)
     assert any("post_urls" in kwargs for kwargs in post_calls)
     assert any(kwargs.get("account") == "example-page" for kwargs in post_calls)
@@ -492,6 +512,10 @@ def test_linkedin_bridge_adapter_only_targets_company_urls():
     assert calls[0][1]["company_url"] == "https://www.linkedin.com/company/example-company/"
     assert result["status"] == "ok"
     assert result["results"][0]["source"] == "linkedin-scraper-company-feed"
+    assert result["targets"]["company_urls"] == [
+        "https://www.linkedin.com/company/example-company/"
+    ]
+    assert result["targets"]["discovered_company_urls"] == 1
 
 
 def test_linkedin_bridge_adapter_is_disabled_without_endpoint():
@@ -564,3 +588,354 @@ def test_service_integrates_ai_review_and_facebook_scraper_results(tmp_path):
     }
     assert result["searches"][0]["scraper_status"] == "ok"
     assert result["searches"][0]["scraper_result_count"] == 1
+
+
+
+def test_facebook_keyword_search_works_without_optional_pages_or_hashtags(monkeypatch):
+    import sys
+    import types
+
+    calls = []
+    fake_module = types.ModuleType("facebook_scraper")
+    fake_module.unset_cookies = lambda: calls.append(("unset_cookies", {}))
+
+    def fake_keyword_search(word, **kwargs):
+        calls.append(("keyword", {"word": word, **kwargs}))
+        return iter([{
+            "post_url": "https://www.facebook.com/acme/posts/987",
+            "text": "Our company needs a data migration partner. Can anyone recommend one?",
+            "time": None,
+        }])
+
+    fake_module.get_posts_by_search = fake_keyword_search
+    fake_module.get_posts = lambda **kwargs: iter([])
+    monkeypatch.setitem(sys.modules, "facebook_scraper", fake_module)
+    monkeypatch.delenv("FACEBOOK_PUBLIC_PAGES", raising=False)
+
+    from OpportunityEngine.adapters.facebook_scraper import FacebookPublicScraperAdapter
+
+    result = FacebookPublicScraperAdapter().expand(
+        candidates=[],
+        query_plan={},
+        query="Databricks migration consulting",
+        limit=10,
+    )
+
+    assert result["status"] == "ok"
+    assert len(result["results"]) == 1
+    assert result["results"][0]["url"] == "https://www.facebook.com/acme/posts/987"
+    keyword_calls = [payload for name, payload in calls if name == "keyword"]
+    assert keyword_calls
+    assert keyword_calls[0]["word"] == "Databricks migration consulting"
+    assert keyword_calls[0]["page_limit"] == 3
+    assert keyword_calls[0]["options"] == {"allow_extra_requests": False}
+    assert result["targets"]["public_pages"] == 0
+    assert result["targets"]["hashtags"] == []
+
+
+def test_facebook_keyword_queries_use_ai_normalization_and_related_terms():
+    from OpportunityEngine.adapters.facebook_scraper import FacebookPublicScraperAdapter
+
+    queries = FacebookPublicScraperAdapter._keyword_queries(
+        {
+            "normalized_service": "Databricks migration consulting",
+            "related_terms": ["lakehouse migration", "data platform modernization", "extra term"],
+        },
+        "Need a company for Databricks",
+    )
+
+    assert queries == [
+        "Databricks migration consulting",
+        "Need a company for Databricks",
+        "Databricks migration consulting lakehouse migration data platform modernization",
+    ]
+    assert len(queries) <= 3
+
+
+def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reported(tmp_path):
+    class Planner:
+        def plan(self, kind, query, location):
+            return {
+                "mode": "AI",
+                "normalized_service": "Databricks migration consulting",
+                "related_terms": ["lakehouse modernization"],
+                "facebook_hashtags": [],
+                "search_queries": {
+                    "linkedin": "site:linkedin.com/posts Databricks migration provider Vietnam"
+                },
+            }
+
+        def classify_results(self, kind, query, evidence):
+            self.classified_urls = [item["url"] for item in evidence]
+            return {
+                index: {
+                    "relevant": True,
+                    "buyer_intent": True,
+                    "confidence": "high",
+                    "reason": "The post requests an implementation provider.",
+                }
+                for index, _item in enumerate(evidence)
+            }
+
+    class SearchAdapter:
+        def __init__(self):
+            self.queries = []
+
+        def search(self, search_query, limit=20):
+            self.queries.append(search_query)
+            if "site:linkedin.com/company" in search_query and "site:linkedin.com/posts" not in search_query:
+                return [{
+                    "title": "Acme company page",
+                    "url": "https://www.linkedin.com/company/acme-data/",
+                    "snippet": "Data platform company",
+                    "source": "searxng",
+                }]
+            return [{
+                "title": "Requesting a Databricks migration partner",
+                "url": "https://www.linkedin.com/posts/acme-data_databricks-request-123",
+                "snippet": "Our organization is seeking an implementation partner for Databricks migration.",
+                "source": "searxng",
+            }]
+
+        def health_check(self):
+            return {"ok": True, "provider": "fake", "message": "ready"}
+
+    class LinkedInAdapter:
+        def __init__(self):
+            self.candidates = []
+
+        def expand(self, candidates, query_plan, query, limit):
+            self.candidates = candidates
+            return {
+                "status": "ok",
+                "error": None,
+                "targets": {
+                    "company_urls": ["https://www.linkedin.com/company/acme-data/"],
+                    "discovered_company_urls": 1,
+                    "configured_company_urls": 0,
+                },
+                "results": [{
+                    "title": "Acme needs a Databricks migration partner",
+                    "url": "https://www.linkedin.com/feed/update/urn:li:activity:987654",
+                    "snippet": "We are requesting proposals from Databricks migration providers.",
+                    "source": "linkedin-scraper-company-feed",
+                }],
+            }
+
+    search_adapter = SearchAdapter()
+    linkedin_adapter = LinkedInAdapter()
+    planner = Planner()
+    service = OpportunityService(
+        search_adapter,
+        OpportunityRepository(tmp_path / "linkedin-company-discovery.sqlite3"),
+        query_planner=planner,
+        social_adapters={"linkedin": linkedin_adapter},
+    )
+
+    result = service.search_detailed(
+        "leads", "Databricks migration consulting", "Vietnam", 20, ["linkedin"]
+    )
+
+    assert len(search_adapter.queries) == 2
+    assert any("site:linkedin.com/posts" in value for value in search_adapter.queries)
+    assert any(
+        "site:linkedin.com/company" in value and "site:linkedin.com/posts" not in value
+        for value in search_adapter.queries
+    )
+    assert any(
+        item["url"] == "https://www.linkedin.com/company/acme-data/"
+        for item in linkedin_adapter.candidates
+    )
+    assert "https://www.linkedin.com/company/acme-data/" not in planner.classified_urls
+    assert {item["url"] for item in result["results"]} == {
+        "https://www.linkedin.com/posts/acme-data_databricks-request-123",
+        "https://www.linkedin.com/feed/update/urn:li:activity:987654",
+    }
+    assert result["searches"][0]["scraper_targets"]["company_urls"] == [
+        "https://www.linkedin.com/company/acme-data/"
+    ]
+    assert len(result["searches"][0]["queries"]) == 2
+
+
+def test_classification_sampling_does_not_starve_social_sources(tmp_path):
+    class SearchAdapter:
+        def search(self, search_query, limit=20):
+            if "site:facebook.com" in search_query:
+                return [{
+                    "title": "Need a Databricks migration partner",
+                    "url": "https://www.facebook.com/acme/posts/123",
+                    "snippet": "Can anyone recommend a provider for Databricks migration?",
+                }]
+            return [
+                {
+                    "title": f"Web result {index}",
+                    "url": f"https://example.com/result/{index}",
+                    "snippet": "Databricks migration service provider information",
+                }
+                for index in range(45)
+            ]
+
+        def health_check(self):
+            return {"ok": True, "provider": "fake", "message": "ready"}
+
+    class Planner:
+        def __init__(self):
+            self.classified_urls = []
+
+        def plan(self, kind, query, location):
+            return {"mode": "AI", "search_queries": {}}
+
+        def classify_results(self, kind, query, evidence):
+            self.classified_urls = [item["url"] for item in evidence]
+            return {
+                index: {
+                    "relevant": True,
+                    "buyer_intent": True,
+                    "confidence": "high",
+                    "reason": "Buyer request in supplied evidence.",
+                }
+                for index, _item in enumerate(evidence)
+            }
+
+    planner = Planner()
+    service = OpportunityService(
+        SearchAdapter(),
+        OpportunityRepository(tmp_path / "balanced-classification.sqlite3"),
+        query_planner=planner,
+    )
+
+    service.search_detailed("leads", "Databricks migration", sources=["web", "facebook"])
+
+    assert len(planner.classified_urls) == 40
+    assert "https://www.facebook.com/acme/posts/123" in planner.classified_urls
+
+
+def test_json_parser_accepts_fenced_json_with_surrounding_text_and_rejects_truncation():
+    from OpportunityEngine.query_planner import OpportunityQueryPlanner
+
+    parsed = OpportunityQueryPlanner._parse_json(
+        'Model response:\n```json\n{"items":[{"index":0,"relevant":true}]}\n```\nEnd.'
+    )
+    assert parsed == {"items": [{"index": 0, "relevant": True}]}
+    assert OpportunityQueryPlanner._parse_json('{"items":[{"index":0') is None
+
+
+def test_classification_malformed_model_output_uses_empty_assessment_fallback():
+    from OpportunityEngine.query_planner import OpportunityQueryPlanner
+
+    class FakeLLM:
+        def invoke(self, system_prompt, user_prompt, **kwargs):
+            return '{"items":[{"index":0,"relevant":true'
+
+    planner = OpportunityQueryPlanner(FakeLLM())
+    assert planner.classify_results("leads", "Databricks migration", [
+        {"title": "Request for proposal", "snippet": "Need a provider", "url": "https://example.com/rfp"}
+    ]) == {}
+
+
+def test_vietnamese_buyer_intent_and_service_terms_match_without_diacritics():
+    buyer_score, buyer_signals = score_result(
+        "leads",
+        "dịch vụ Databricks migration",
+        "Cần tìm nhà cung cấp triển khai Databricks",
+        "Doanh nghiệp đang tìm đối tác triển khai giải pháp Databricks migration.",
+        "https://www.facebook.com/business/posts/123",
+    )
+    assert any("Vietnamese buyer" in signal for signal in buyer_signals)
+    assert "query match: databricks" in buyer_signals
+    assert "query match: migration" in buyer_signals
+    assert buyer_score > 0
+
+    seeker_score, seeker_signals = score_result(
+        "leads",
+        "Data Engineer",
+        "Đang tìm việc Data Engineer",
+        "Tôi đang xin việc và tìm công việc Data Engineer.",
+        "https://www.facebook.com/person/posts/456",
+    )
+    assert any(signal == "negative: Vietnamese job seeker" for signal in seeker_signals)
+    assert seeker_score < buyer_score
+
+
+
+def test_linkedin_adapter_exposes_empty_company_target_diagnostics():
+    from OpportunityEngine.adapters.linkedin_bridge import LinkedInBridgeAdapter
+
+    adapter = LinkedInBridgeAdapter(
+        "http://127.0.0.1:8765",
+        http_post=lambda *args, **kwargs: pytest.fail("No company URL should be scraped"),
+    )
+    result = adapter.expand(
+        [{"url": "https://www.linkedin.com/in/member-profile/"}],
+        None,
+        "Databricks migration",
+        5,
+    )
+
+    assert result["status"] == "empty"
+    assert result["target_count"] == 0
+    assert result["targets"]["company_urls"] == []
+    assert result["targets"]["discovered_company_urls"] == 0
+
+
+def test_linkedin_company_discovery_failure_does_not_discard_public_post_results(tmp_path):
+    class Planner:
+        def plan(self, kind, query, location):
+            return {
+                "mode": "AI",
+                "normalized_service": "Databricks migration",
+                "related_terms": [],
+                "search_queries": {
+                    "linkedin": "site:linkedin.com/posts Databricks migration request",
+                },
+            }
+
+        def classify_results(self, kind, query, evidence):
+            return {
+                index: {
+                    "relevant": True,
+                    "buyer_intent": True,
+                    "confidence": "high",
+                    "reason": "Public post explicitly requests a migration provider.",
+                }
+                for index, _item in enumerate(evidence)
+            }
+
+    class SearchAdapter:
+        def search(self, search_query, limit=20):
+            if "site:linkedin.com/company" in search_query and "site:linkedin.com/posts" not in search_query:
+                raise RuntimeError("company discovery query failed")
+            return [{
+                "title": "Need a Databricks migration provider",
+                "url": "https://www.linkedin.com/posts/acme_databricks-request-456",
+                "snippet": "Our company is requesting proposals from Databricks migration providers.",
+            }]
+
+        def health_check(self):
+            return {"ok": True, "provider": "fake", "message": "ready"}
+
+    class EmptyBridge:
+        def expand(self, candidates, query_plan, query, limit):
+            return {
+                "status": "empty",
+                "error": None,
+                "targets": {"company_urls": [], "discovered_company_urls": 0},
+                "results": [],
+            }
+
+    service = OpportunityService(
+        SearchAdapter(),
+        OpportunityRepository(tmp_path / "linkedin-partial-failure.sqlite3"),
+        query_planner=Planner(),
+        social_adapters={"linkedin": EmptyBridge()},
+    )
+
+    result = service.search_detailed(
+        "leads", "Databricks migration", sources=["linkedin"]
+    )
+
+    assert len(result["results"]) == 1
+    assert result["results"][0]["url"] == "https://www.linkedin.com/posts/acme_databricks-request-456"
+    assert result["source_coverage"]["linkedin"]["status"] == "partial"
+    assert "company discovery query failed" in result["searches"][0]["error"]
+    assert any("partial search failure" in warning for warning in result["warnings"])

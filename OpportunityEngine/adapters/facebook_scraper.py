@@ -56,29 +56,52 @@ class FacebookPublicScraperAdapter:
                 "results": [],
                 "status": "unavailable",
                 "error": "Optional dependency missing; install requirements-opportunity-social.txt.",
+                "targets": {"keyword_queries": [], "hashtags": [], "public_post_urls": 0, "public_pages": 0},
             }
 
         cap = max(1, min(int(limit), 20))
         plan = query_plan if isinstance(query_plan, dict) else {}
-        hashtags = self._hashtags(plan.get("facebook_hashtags"), query)
+        keywords = self._keyword_queries(plan, query)
+        hashtags = self._hashtags(plan.get("facebook_hashtags"))
         post_urls = self._post_urls(candidates)
-        # Never infer a Page slug from an arbitrary one-segment Facebook
-        # URL: that path may be a personal profile. Only explicit Page targets
-        # supplied by the operator are eligible for account-based scraping.
+        # Page slugs are optional operator-supplied supplements. Keyword search
+        # and discovered public-post extraction work without any Page config.
         pages = self._configured_pages()
 
         found: dict[str, dict[str, Any]] = {}
         errors: list[str] = []
 
-        # facebook-scraper owns a module-global requests-html session. Serialize
-        # access and explicitly clear any cookies a prior caller may have set.
+        # facebook-scraper owns a module-global requests session. Serialize
+        # access and clear cookies so this adapter remains anonymous.
         with self._lock:
             try:
                 fs.unset_cookies()
             except Exception:
                 pass
 
+            keyword_search = getattr(fs, "get_posts_by_search", None)
+            if not callable(keyword_search) and keywords:
+                errors.append("keyword search is unavailable in the installed facebook-scraper package")
+            for keyword in keywords:
+                if len(found) >= cap or not callable(keyword_search):
+                    break
+                try:
+                    self._consume(
+                        keyword_search(
+                            word=keyword,
+                            page_limit=3,
+                            timeout=self.timeout,
+                            options={"allow_extra_requests": False},
+                        ),
+                        found,
+                        cap,
+                    )
+                except Exception as exc:
+                    errors.append("keyword search '" + keyword[:60] + "': " + type(exc).__name__)
+
             for hashtag in hashtags[:self.max_hashtags]:
+                if len(found) >= cap:
+                    break
                 try:
                     self._consume(
                         fs.get_posts(
@@ -94,6 +117,8 @@ class FacebookPublicScraperAdapter:
                     errors.append("hashtag " + hashtag + ": " + type(exc).__name__)
 
             for url in post_urls[:5]:
+                if len(found) >= cap:
+                    break
                 try:
                     self._consume(
                         fs.get_posts(
@@ -108,6 +133,8 @@ class FacebookPublicScraperAdapter:
                     errors.append("public post URL: " + type(exc).__name__)
 
             for page in pages[:self.max_pages]:
+                if len(found) >= cap:
+                    break
                 try:
                     self._consume(
                         fs.get_posts(
@@ -126,8 +153,9 @@ class FacebookPublicScraperAdapter:
         return {
             "results": results,
             "status": "ok" if results else ("error" if errors else "empty"),
-            "error": "; ".join(errors[:4])[:400] or None,
+            "error": "; ".join(errors[:5])[:400] or None,
             "targets": {
+                "keyword_queries": keywords,
                 "hashtags": hashtags[:self.max_hashtags],
                 "public_post_urls": len(post_urls[:5]),
                 "public_pages": len(pages[:self.max_pages]),
@@ -135,17 +163,33 @@ class FacebookPublicScraperAdapter:
         }
 
     @staticmethod
-    def _hashtags(values: Any, query: str) -> list[str]:
+    def _keyword_queries(query_plan: dict[str, Any], query: str) -> list[str]:
+        """Build a small, deterministic set of real free-text Facebook searches."""
+        candidates = []
+        normalized = str(query_plan.get("normalized_service") or "").strip()
+        original = str(query or "").strip()
+        related = query_plan.get("related_terms")
+        related = related if isinstance(related, list) else []
+        expanded = " ".join(
+            [normalized or original] +
+            [str(item).strip() for item in related[:2] if str(item).strip()]
+        )
+        for value in (normalized, original, expanded):
+            cleaned = " ".join(str(value or "").split())[:180]
+            if cleaned and cleaned.casefold() not in {item.casefold() for item in candidates}:
+                candidates.append(cleaned)
+            if len(candidates) >= 3:
+                break
+        return candidates
+
+    @staticmethod
+    def _hashtags(values: Any) -> list[str]:
         supplied = values if isinstance(values, list) else []
         tags = []
         for item in supplied:
             tag = re.sub(r"[^A-Za-z0-9_]", "", str(item or "").lstrip("#").replace(" ", ""))
             if tag and tag.lower() not in {value.lower() for value in tags}:
                 tags.append(tag)
-        if not tags:
-            words = re.findall(r"[A-Za-z0-9]{3,}", query or "")
-            if words:
-                tags.append("".join(word.title() for word in words[:3])[:48])
         return tags
 
     @staticmethod
