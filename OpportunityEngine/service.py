@@ -10,7 +10,10 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from OpportunityEngine.adapters.searxng import SearXNGAdapter, SearXNGError
+from OpportunityEngine.adapters.facebook_scraper import FacebookPublicScraperAdapter
+from OpportunityEngine.adapters.linkedin_bridge import LinkedInBridgeAdapter
 from OpportunityEngine.models import Opportunity, canonicalize_url
+from OpportunityEngine.query_planner import create_default_query_planner
 from OpportunityEngine.repository import OpportunityRepository
 
 
@@ -53,8 +56,8 @@ STOP_WORDS = {
 
 LEAD_SOURCE_LABELS = {
     "web": "General web",
-    "facebook": "Facebook public pages and groups",
-    "linkedin": "LinkedIn public posts and pages",
+    "facebook": "Facebook public posts, hashtags and Pages",
+    "linkedin": "LinkedIn company-page posts",
     "reddit": "Reddit public discussions",
     "procurement": "Public tenders and RFPs",
 }
@@ -79,6 +82,7 @@ def build_search_queries(
     query: str,
     location: str | None = None,
     sources: list[str] | tuple[str, ...] | None = None,
+    query_plan: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     """Create separate source-targeted queries rather than one generic lead query."""
     kind = _clean(kind).lower()
@@ -87,8 +91,10 @@ def build_search_queries(
         raise ValueError("Enter a search query.")
 
     if kind == "jobs":
-        planned = _with_location(f"{base} jobs careers vacancies hiring remote", location)
-        return [{"source": "web", "label": "General web and job boards", "query": planned}]
+        ai_queries = query_plan.get("search_queries", {}) if isinstance(query_plan, dict) else {}
+        ai_query = _clean(ai_queries.get("web", "")) if isinstance(ai_queries, dict) else ""
+        planned = ai_query or f"{base} jobs careers vacancies hiring remote"
+        return [{"source": "web", "label": "General web and job boards", "query": _with_location(planned, location)}]
 
     if kind != "leads":
         raise ValueError("kind must be 'jobs' or 'leads'.")
@@ -107,18 +113,30 @@ def build_search_queries(
     templates = {
         "web": f'{base} ("looking for" OR "can anyone recommend" OR "need a provider" OR "need a partner" OR "request for proposal" OR RFP OR tender)',
         "facebook": f'site:facebook.com {base} ("looking for" OR recommend OR "need help" OR "anyone know")',
-        "linkedin": f'site:linkedin.com/posts {base} ("looking for" OR seeking OR "implementation partner" OR recommendation)',
+        "linkedin": f'(site:linkedin.com/posts OR site:linkedin.com/company) {base} ("looking for" OR seeking OR "implementation partner" OR recommendation)',
         "reddit": f'site:reddit.com {base} ("can anyone recommend" OR "looking for" OR "need a provider")',
         "procurement": f'{base} (RFP OR RFQ OR tender OR procurement OR "request for proposal")',
     }
-    return [
-        {
+    ai_queries = query_plan.get("search_queries", {}) if isinstance(query_plan, dict) else {}
+    plans = []
+    for source in selected:
+        ai_query = _clean(ai_queries.get(source, "")) if isinstance(ai_queries, dict) else ""
+        planned_query = ai_query or templates[source]
+        required_domain = {
+            "facebook": "site:facebook.com",
+            "linkedin": "site:linkedin.com",
+            "reddit": "site:reddit.com",
+        }.get(source)
+        if required_domain and required_domain not in planned_query.lower():
+            planned_query = required_domain + " " + planned_query
+        if location and _clean(location).lower() not in planned_query.lower():
+            planned_query = _with_location(planned_query, location)
+        plans.append({
             "source": source,
             "label": LEAD_SOURCE_LABELS[source],
-            "query": _with_location(templates[source], location),
-        }
-        for source in selected
-    ]
+            "query": planned_query,
+        })
+    return plans
 
 
 def build_search_query(kind: str, query: str, location: str | None = None) -> str:
