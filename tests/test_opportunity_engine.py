@@ -890,7 +890,8 @@ def test_linkedin_adapter_exposes_empty_company_target_diagnostics():
     )
 
     assert result["status"] == "no_targets"
-    assert "no scrape POST was sent" in result["error"]
+    assert result["error"] is None
+    assert "optional company-feed enrichment" in result["message"]
     assert result["target_count"] == 0
     assert result["targets"]["company_urls"] == []
     assert result["targets"]["discovered_company_urls"] == 0
