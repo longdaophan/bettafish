@@ -22,8 +22,8 @@ jobs:
       - name: Install focused dependencies
         run: python -m pip install pytest Flask requests openai truststore==0.10.5
       - name: Compile Opportunity Engine and isolated LinkedIn bridge
-        run: python -m compileall -q OpportunityEngine LinkedInBridge
+        run: python -m compileall -q tls_bootstrap.py OpportunityEngine LinkedInBridge
       - name: Run Opportunity Engine tests
-        run: python -m pytest -q tests/test_opportunity_engine.py
+        run: python -m pytest -q tests/test_tls_bootstrap.py tests/test_opportunity_engine.py
       - name: Run existing Report Engine regression tests
         run: python -m pytest -q tests/test_report_workflow_regressions.py
