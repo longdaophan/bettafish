@@ -40,7 +40,8 @@ Existing Flask application
   └── /opportunities page
         └── /api/opportunities/*
               └── OpportunityService
-                    ├── query planner (jobs / leads)
+                    ├── shared QueryEngine LLM query planner (JSON validated)
+                    ├── AI evidence classifier with deterministic fallback
                     ├── explainable relevance scorer
                     ├── source-aware query planner
                     │     ├── general web / company sites
@@ -49,6 +50,8 @@ Existing Flask application
                     │     ├── Reddit public discussions
                     │     └── procurement / RFP notices
                     ├── SearXNG adapter (parallel queries + per-source diagnostics)
+                    ├── Facebook public-post adapter (optional MIT dependency)
+                    ├── LinkedIn company-feed HTTP bridge (separate process)
                     └── SQLite repository (deduplicated persisted results)
 ```
 
@@ -77,11 +80,13 @@ Run independent SearXNG searches for each selected source instead of sending one
 
 - General web: service terms plus buyer requests, recommendations, RFPs, RFQs, and tenders.
 - Facebook: `site:facebook.com` plus the service terms and buyer-request phrases.
-- LinkedIn: `site:linkedin.com/posts` plus the service terms and buyer-request phrases.
+- LinkedIn: SearXNG discovers `linkedin.com/company` targets (and public posts); the optional local bridge expands recent posts from known company feeds. This is not global LinkedIn member-post search.
 - Reddit: public discussion queries for recommendations and service needs.
 - Procurement: RFP, RFQ, tender, and procurement queries.
 
-The source-specific searches run concurrently. BettaFish checks the returned URL domain before accepting a Facebook, LinkedIn, or Reddit result, because some upstream SearXNG engines may ignore the `site:` operator. The API and UI report per-source query, raw result count, matched buyer-signal count, and errors.
+Before searching, BettaFish reuses the existing QueryEngine OpenAI-compatible LLM client to interpret the request, expand related terms, create source-specific queries, and suggest Facebook hashtags. The LLM output is JSON-cleaned and validated. After retrieval, a bounded batch of titles/snippets is sent through an AI evidence-classification pass; URL-domain validation and job-seeker exclusions still apply. When AI credentials are missing or an AI response is invalid, deterministic query planning and regex scoring remain available.
+
+The source-specific SearXNG searches run concurrently. Facebook's optional adapter uses the `facebook-scraper` public hashtag, public post-URL and public Page iterators. LinkedIn's optional bridge uses `linkedin_scraper.CompanyPostsScraper` on company-page URLs discovered by SearXNG or explicitly configured by the operator. Both return normalized evidence into the same scorer and SQLite repository. The API and UI report the AI plan, search query, indexed-result count, scraper status, expanded-post count and matching opportunities.
 
 Buyer intent must be evidenced by a buyer-side phrase (for example, a recommendation request, request for proposal, tender, or explicit need for help) and at least one match against the requested product/service terms. Job-seeker and resume language is excluded. The initial implementation ranks and stores evidence; it does not claim every lead is a qualified buyer. Human review remains necessary.
 
@@ -97,12 +102,11 @@ Invalid input returns HTTP 400. Search-provider errors return HTTP 502 with an a
 
 ### First release
 
-- Local SearXNG general-web search.
-- Separate, source-targeted public-index searches for Facebook pages/groups and LinkedIn posts/pages.
-- Separate Reddit and public procurement/RFP searches.
-- URL-domain enforcement prevents unrelated general-web results from being misrepresented as Facebook or LinkedIn results.
-- Source coverage and the exact search queries are shown in the UI so a zero-result or unsupported-engine case is diagnosable.
-- Results are public search-index evidence only. No login, session cookies, private groups, private profiles, or authenticated social feeds are crawled.
+- Local SearXNG general-web and source-targeted searches.
+- AI-assisted query expansion and result evidence classification via the existing QueryEngine model configuration, with deterministic fallback.
+- Facebook: optional public hashtag searches, public post-URL expansion, and operator-configured public Pages using the MIT-licensed `facebook-scraper` package. No cookies or login credentials are loaded.
+- LinkedIn: optional company-page feed expansion through a separately installed local bridge using the supplied `linkedin_scraper` package. It requires an operator-created manual browser session and only scrapes company feeds visible to that session.
+- Search-index results and scraper output are evidence, not verified customer relationships; coverage and availability are not guaranteed.
 
 ### Direct platform APIs (not enabled by default)
 
@@ -118,7 +122,7 @@ References:
 - LinkedIn Posts API: https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api?view=li-lms-2026-08
 - LinkedIn API access: https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access
 
-Future direct adapters may be added for Pages/organizations the operator owns or is authorized to access, after configuring credentials, object IDs/URNs, scopes, and approvals. They must remain separate from public-index discovery and show their own access/coverage status.
+The LinkedIn bridge is kept separate from BettaFish core because the upstream repository currently has a license inconsistency: its `pyproject.toml` declares Apache 2.0, while its checked-in `LICENSE` and GitHub metadata identify GPL-3.0. BettaFish is GPL-2.0-only. The bridge is a standalone loopback process in its own environment and has its own GPL-3.0 notice; it is not imported or linked by core. Resolve the upstream license with its maintainer before redistributing a combined package. Setup is documented in `LinkedInBridge/README.md`.
 
 ## 8. Security, privacy, and reliability
 
@@ -144,11 +148,12 @@ Future direct adapters may be added for Pages/organizations the operator owns or
 6. Scores and detected signals are deterministic and visible.
 7. API validation and provider error handling have tests.
 8. A dedicated GitHub Actions workflow runs the new test suite on pushes to the feature branch and pull requests into the customized target branch.
-9. Facebook and LinkedIn public-index searches are explicitly implemented; no private-profile scraper or fake direct API integration is introduced.
+9. AI query expansion and AI evidence classification run when configured and fall back deterministically when unavailable.
+10. Facebook public-post expansion and LinkedIn company-feed expansion are independently optional and expose provider status/errors.
 
 ## 10. Delivery phases
 
 - **Design:** this document, reviewed against the current branch architecture.
 - **Implementation:** adapter, query planner/scorer, repository, Flask API, and separate UI page.
 - **Verification:** focused unit/API tests plus existing Report Engine regression suite where CI dependencies permit; inspect GitHub Actions before reporting success.
-- **Future scope:** additional source adapters, saved search profiles, scheduled monitoring/alerts, CV matching, lead pipeline/CRM stages, and optional LLM-assisted enrichment with evidence-grounded outputs.
+- **Future scope:** additional approved source adapters, saved search profiles, scheduled monitoring/alerts, lead pipeline/CRM stages, authorized Facebook Graph API access, and broader LinkedIn access through an approved API or compatible licensed provider.
