@@ -166,10 +166,13 @@ def test_searxng_adapter_sends_json_params_and_normalizes_results():
     assert session.call[0] == "http://localhost:8888/search"
     assert session.call[1]["format"] == "json"
     assert session.call[1]["q"] == "data jobs"
+    assert session.call[1]["safesearch"] == 0
     assert session.call[2] == 9
     assert len(results) == 1
     assert results[0]["url"] == "https://example.com/job"
     assert results[0]["published_at"] == "2026-12-01"
+    assert results.diagnostics["result_count"] == 1
+    assert results.diagnostics["unresponsive_engines"] == []
 
 
 def test_searxng_adapter_explains_disabled_json_format():
@@ -1066,3 +1069,138 @@ def test_linkedin_company_pages_are_discovered_without_manual_company_list(tmp_p
         item["url"] == "https://www.linkedin.com/feed/update/urn:li:activity:9001"
         for item in result["results"]
     )
+
+
+def test_searxng_adapter_preserves_unresponsive_engine_diagnostics():
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "query": "databricks migration",
+                "number_of_results": 0,
+                "results": [],
+                "unresponsive_engines": [
+                    ["google", "too many requests"],
+                    ["brave", "HTTP connection error"],
+                ],
+            }
+
+    class Session:
+        def get(self, *args, **kwargs):
+            return Response()
+
+    results = SearXNGAdapter(session=Session()).search("databricks migration")
+
+    assert results == []
+    assert results.diagnostics["result_count"] == 0
+    assert results.diagnostics["number_of_results"] == 0
+    assert results.diagnostics["unresponsive_engines"] == [
+        {"engine": "google", "error": "too many requests"},
+        {"engine": "brave", "error": "HTTP connection error"},
+    ]
+
+
+def test_searxng_health_check_fails_when_json_api_has_no_working_engines():
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "query": "wikipedia",
+                "number_of_results": 0,
+                "results": [],
+                "unresponsive_engines": [
+                    ["google", "too many requests"],
+                    ["brave", "HTTP connection error"],
+                ],
+            }
+
+    class Session:
+        def get(self, *args, **kwargs):
+            return Response()
+
+    health = SearXNGAdapter(session=Session()).health_check()
+
+    assert health["ok"] is False
+    assert health["status"] == "no_results"
+    assert health["result_count"] == 0
+    assert "google: too many requests" in health["message"]
+    assert "brave: HTTP connection error" in health["message"]
+
+
+def test_searxng_health_check_reports_degraded_but_usable_engines():
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "query": "wikipedia",
+                "number_of_results": 1,
+                "results": [{
+                    "title": "Wikipedia",
+                    "url": "https://www.wikipedia.org/",
+                    "content": "The free encyclopedia.",
+                    "engine": "wikipedia",
+                }],
+                "unresponsive_engines": [
+                    ["google", "too many requests"],
+                ],
+            }
+
+    class Session:
+        def get(self, *args, **kwargs):
+            return Response()
+
+    health = SearXNGAdapter(session=Session()).health_check()
+
+    assert health["ok"] is True
+    assert health["status"] == "degraded"
+    assert health["result_count"] == 1
+    assert "google: too many requests" in health["message"]
+
+
+def test_opportunity_search_exposes_searxng_engine_failures(tmp_path):
+    class DiagnosticResults(list):
+        def __init__(self, values, diagnostics):
+            super().__init__(values)
+            self.diagnostics = diagnostics
+
+    class DiagnosticAdapter(FakeAdapter):
+        def search(self, query, limit=20):
+            self.queries.append((query, limit))
+            return DiagnosticResults([], {
+                "query": query,
+                "result_count": 0,
+                "upstream_result_count": 0,
+                "number_of_results": 0,
+                "unresponsive_engines": [
+                    {"engine": "google", "error": "too many requests"}
+                ],
+                "suggestions": [],
+                "corrections": [],
+                "answers_count": 0,
+            })
+
+    service = OpportunityService(
+        DiagnosticAdapter(),
+        OpportunityRepository(tmp_path / "searxng-engine-diagnostics.sqlite3"),
+    )
+    result = service.search_detailed("jobs", "Data Engineer")
+
+    assert result["results"] == []
+    assert result["searches"][0]["engine_diagnostics"][0]["result_count"] == 0
+    assert result["searches"][0]["engine_diagnostics"][0]["unresponsive_engines"] == [
+        {"engine": "google", "error": "too many requests"}
+    ]
+    assert any("SearXNG upstream engines reported failures" in value for value in result["warnings"])
+    assert "google: too many requests" in result["searches"][0]["error"]

@@ -425,6 +425,9 @@ class OpportunityService:
         query_batches: dict[str, dict[int, list[dict[str, Any]]]] = {
             source: {} for source in queries_by_source
         }
+        query_engine_diagnostics: dict[str, dict[int, dict[str, Any]]] = {
+            source: {} for source in queries_by_source
+        }
         query_failures: dict[str, list[str]] = {
             source: [] for source in queries_by_source
         }
@@ -446,6 +449,9 @@ class OpportunityService:
                 try:
                     result = future.result()
                     query_batches[source][index] = result if isinstance(result, list) else []
+                    diagnostics = getattr(result, "diagnostics", None)
+                    if isinstance(diagnostics, dict):
+                        query_engine_diagnostics[source][index] = diagnostics
                 except Exception as exc:
                     query_failures[source].append(
                         f"{search_query[:120]}: {type(exc).__name__}: {str(exc)[:160]}"
@@ -467,10 +473,43 @@ class OpportunityService:
                         merged.append(raw)
             query_results[source] = merged
 
+            # Keep diagnostics from each SearXNG response attached to its
+            # original query. An HTTP 200 with results=[] can still contain
+            # upstream failures in unresponsive_engines.
+            engine_diagnostics = []
+            engine_failures = []
+            for index, search_query in enumerate(search_queries):
+                diagnostics = query_engine_diagnostics[source].get(index)
+                if not isinstance(diagnostics, dict):
+                    continue
+                entry = {"query": search_query, **diagnostics}
+                engine_diagnostics.append(entry)
+                for failure in diagnostics.get("unresponsive_engines", []):
+                    if not isinstance(failure, dict):
+                        continue
+                    engine_name = _clean(failure.get("engine") or "unknown")[:100]
+                    engine_error = _clean(failure.get("error") or "unspecified engine error")[:180]
+                    detail = f"{engine_name}: {engine_error}"
+                    if detail not in engine_failures:
+                        engine_failures.append(detail)
+
+            query_engine_diagnostics[source][-1] = {
+                "summary": engine_diagnostics,
+                "failures": engine_failures[:12],
+            }
+
             failures = query_failures[source]
+            messages = []
             if failures:
-                message = "; ".join(failures[:3])[:500]
-                if not query_batches[source]:
+                messages.extend(failures[:3])
+            if engine_failures:
+                messages.append(
+                    "SearXNG upstream engines reported failures: "
+                    + "; ".join(engine_failures[:8])
+                )
+            if messages:
+                message = "; ".join(messages)[:700]
+                if failures and not query_batches[source]:
                     query_errors[source] = message
                 else:
                     query_warnings[source] = message
@@ -695,6 +734,7 @@ class OpportunityService:
                 "scraper_result_count": scraper_info.get("result_count", 0),
                 "scraper_error": scraper_info.get("error"),
                 "scraper_targets": scraper_info.get("targets"),
+                "engine_diagnostics": query_engine_diagnostics[source].get(-1, {}).get("summary", []),
             }
             source_queries = queries_by_source[source_key]
             search_details.append({
@@ -709,6 +749,7 @@ class OpportunityService:
                 "scraper_error": scraper_info.get("error"),
                 "scraper_message": scraper_info.get("message"),
                 "scraper_targets": scraper_info.get("targets"),
+                "engine_diagnostics": query_engine_diagnostics[source_key].get(-1, {}).get("summary", []),
                 "matched_result_count": accepted,
                 "error": error or query_warning,
             })
@@ -790,7 +831,8 @@ class OpportunityService:
                 "hashtags, public post URLs and public Pages. LinkedIn public posts "
                 "are searched independently through SearXNG; the separate local bridge "
                 "only adds optional company-page feed enrichment. Neither path searches "
-                "private content or guarantees unrestricted coverage of all LinkedIn posts."
+                "private content or guarantees unrestricted coverage of all LinkedIn posts. "
+                "SearXNG health includes an upstream-result probe and reports unresponsive engines."
             ),
         }
 
