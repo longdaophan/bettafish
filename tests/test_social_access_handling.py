@@ -59,7 +59,6 @@ def test_facebook_stops_all_anonymous_requests_after_access_block(
     assert [name for name, _value in calls] == ["unset_cookies", "keyword"]
 
 
-
 def test_facebook_keeps_public_search_candidates_when_scraper_is_blocked(tmp_path):
     class SearchAdapter:
         def search(self, query, limit=20):
