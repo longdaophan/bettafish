@@ -451,7 +451,11 @@ class OpportunityService:
                 platform = detect_platform(url)
                 discovery_source = source_key if kind == "leads" else "web"
                 source = str(raw.get("source") or raw.get("search_engine") or "")[:120]
-                author = _clean(raw.get("author") or "")[:160] or None
+                # Social discovery is organization-level; do not persist a
+                # personal display name supplied by a search result.
+                author = None if source_key in {"facebook", "linkedin"} else (
+                    _clean(raw.get("author") or "")[:160] or None
+                )
                 company = _clean(raw.get("company") or "")[:120] or extract_company_name(f"{title} {snippet}")
                 unique_key = url
                 previous = records.get(unique_key)
