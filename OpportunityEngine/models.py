@@ -22,7 +22,6 @@ def canonicalize_url(value: Any) -> str | None:
             return None
         if not parsed.hostname or parsed.username or parsed.password:
             return None
-        # Accessing .port validates malformed/out-of-range ports.
         port = parsed.port
         host = parsed.hostname.lower()
         if ":" in host and not host.startswith("["):
@@ -50,6 +49,11 @@ class Opportunity:
     signals: list[str] = field(default_factory=list)
     query: str = ""
     discovered_at: str = field(default_factory=utc_now_iso)
+    platform: str = "Website"
+    author: str | None = None
+    discovery_source: str = "web"
+    search_query: str = ""
+    intent_level: str = "weak"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
