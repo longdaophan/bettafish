@@ -14,14 +14,22 @@
     main { max-width: 1100px; margin: 26px auto; padding: 0 18px 48px; }
     .panel { background: #fff; border: 1px solid #dce2e8; border-radius: 12px; padding: 20px; box-shadow: 0 3px 14px rgba(0,0,0,.04); }
     .intro { margin: 0 0 18px; color: #536170; line-height: 1.5; }
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr 130px; gap: 12px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr 180px; gap: 12px; }
     label { display: block; font-size: 13px; color: #45515e; font-weight: 700; margin-bottom: 6px; }
     input, select { width: 100%; padding: 11px 12px; border: 1px solid #c8d1da; border-radius: 8px; font: inherit; background: #fff; }
-    .actions { display: flex; align-items: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
+    .source-wrap { margin-top: 16px; }
+    .source-options { display: flex; flex-wrap: wrap; gap: 8px; }
+    .source-option { display: inline-flex; align-items: center; gap: 7px; background: #f8fafc; border: 1px solid #dce2e8; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #334155; cursor: pointer; }
+    .source-option input { width: auto; margin: 0; }
+    .source-note { color: #64748b; font-size: 12px; margin: 8px 0 0; }
+    .actions { display: flex; align-items: end; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
     button { border: 0; background: #1f2937; color: white; border-radius: 8px; padding: 11px 18px; font-weight: 700; cursor: pointer; }
     button:disabled { opacity: .55; cursor: wait; }
-    #health { color: #64748b; font-size: 13px; }
+    #health { color: #64748b; font-size: 13px; align-self: center; }
     #message { min-height: 22px; margin: 12px 0 0; color: #a33; font-size: 14px; }
+    .coverage { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .coverage-item { border: 1px solid #dce2e8; border-radius: 7px; padding: 7px 9px; font-size: 12px; color: #475569; background: #f8fafc; }
+    .coverage-item.error { border-color: #e5b4b4; color: #9b3333; background: #fff7f7; }
     .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
     .results-head h2 { margin: 0; font-size: 19px; }
     #resultCount { color: #64748b; font-size: 13px; }
@@ -30,14 +38,18 @@
     .result-title { margin: 0; font-size: 17px; line-height: 1.35; }
     .result-title a { color: #174ea6; text-decoration: none; }
     .result-title a:hover { text-decoration: underline; }
-    .score { flex: 0 0 auto; align-self: flex-start; background: #eef2f7; color: #293548; border-radius: 20px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+    .badges { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; justify-content: end; }
+    .score, .intent { flex: 0 0 auto; border-radius: 20px; padding: 5px 10px; font-size: 12px; font-weight: 700; background: #eef2f7; color: #293548; }
+    .intent.high { background: #e8f5ec; color: #176436; }
+    .intent.medium { background: #eef4ff; color: #2855a0; }
+    .intent.early-signal { background: #fff6e5; color: #825a13; }
     .meta { color: #687585; font-size: 12px; margin-top: 7px; }
     .snippet { color: #344252; line-height: 1.5; margin: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .signals { display: flex; flex-wrap: wrap; gap: 6px; }
     .signal { background: #f1f5f9; color: #455468; border-radius: 5px; padding: 4px 7px; font-size: 11px; }
     .empty { color: #64748b; padding: 26px; background: #fff; border: 1px dashed #cbd5e1; border-radius: 10px; text-align: center; }
     .disclaimer { color: #768393; font-size: 12px; line-height: 1.5; margin-top: 18px; }
-    @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } header { padding: 16px; } main { margin-top: 16px; } .panel { padding: 15px; } }
+    @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } header { padding: 16px; } main { margin-top: 16px; } .panel { padding: 15px; } .result-top { display: block; } .badges { justify-content: start; margin-top: 8px; } }
   </style>
 </head>
 <body>
@@ -47,20 +59,31 @@
   </header>
   <main>
     <section class="panel">
-      <p class="intro">Search public web evidence for relevant job postings or organizations that may need a service. Results are saved locally and ranked with transparent keyword signals.</p>
+      <p class="intro">Find public job postings or real buyer-side requests for the product or service you offer. Customer discovery searches the wider web plus public, search-indexed Facebook and LinkedIn content, Reddit discussions, and procurement notices.</p>
       <div class="form-grid">
         <div>
           <label for="kind">Discovery mode</label>
           <select id="kind"><option value="jobs">Find jobs</option><option value="leads">Find potential customers</option></select>
         </div>
         <div>
-          <label for="query">Role, skills, product, or service</label>
-          <input id="query" maxlength="300" placeholder="e.g. Data Engineer, Databricks, AI automation" value="Data Engineer Python SQL Databricks">
+          <label id="queryLabel" for="query">Role and skills</label>
+          <input id="query" maxlength="300" placeholder="e.g. Data Engineer Python SQL Databricks" value="Data Engineer Python SQL Databricks">
         </div>
         <div>
-          <label for="location">Location</label>
-          <input id="location" maxlength="120" placeholder="e.g. Vietnam / Remote">
+          <label for="location">Location / market</label>
+          <input id="location" maxlength="120" placeholder="e.g. Vietnam, Singapore, Remote">
         </div>
+      </div>
+      <div class="source-wrap" id="leadSources" hidden>
+        <label>Customer-discovery sources</label>
+        <div class="source-options">
+          <label class="source-option"><input type="checkbox" name="leadSource" value="web" checked> General web</label>
+          <label class="source-option"><input type="checkbox" name="leadSource" value="facebook" checked> Facebook public pages / groups</label>
+          <label class="source-option"><input type="checkbox" name="leadSource" value="linkedin" checked> LinkedIn public posts / pages</label>
+          <label class="source-option"><input type="checkbox" name="leadSource" value="reddit" checked> Reddit discussions</label>
+          <label class="source-option"><input type="checkbox" name="leadSource" value="procurement" checked> RFPs / tenders</label>
+        </div>
+        <p class="source-note">Facebook and LinkedIn results are found through public search-engine indexes. This does not access private groups, private profiles, or authenticated feeds. Results depend on what upstream engines have indexed.</p>
       </div>
       <div class="actions">
         <div>
@@ -71,7 +94,8 @@
         <span id="health">Checking SearXNG…</span>
       </div>
       <div id="message" role="status" aria-live="polite"></div>
-      <p class="disclaimer">A relevance score is a heuristic, not a hiring probability or verified buying intent. Review the linked source before acting. This release does not scrape private profiles or automate applications and outreach.</p>
+      <div id="coverage" class="coverage" aria-live="polite"></div>
+      <p class="disclaimer">Customer results are retained only when the page contains a buyer-intent phrase and matches at least one of your service terms. Scores rank evidence; they are not a probability that a company will buy. Verify the source before contacting anyone.</p>
     </section>
     <div class="results-head"><h2 id="resultsTitle">Recent results</h2><span id="resultCount"></span></div>
     <section id="results" aria-live="polite"><div class="empty">Loading saved opportunities…</div></section>
@@ -79,6 +103,11 @@
   <script>
     const byId = (id) => document.getElementById(id);
     const allowedKinds = new Set(['jobs', 'leads']);
+    const sourceLabels = {
+      web: 'General web', facebook: 'Facebook public pages / groups',
+      linkedin: 'LinkedIn public posts / pages', reddit: 'Reddit discussions',
+      procurement: 'Public RFPs / tenders'
+    };
 
     function makeText(tag, className, value) {
       const node = document.createElement(tag);
@@ -104,11 +133,17 @@
       }
       heading.appendChild(link);
       top.appendChild(heading);
-      top.appendChild(makeText('span', 'score', 'Score ' + Number(item.score || 0)));
+      const badges = makeText('div', 'badges', '');
+      badges.appendChild(makeText('span', 'score', 'Score ' + Number(item.score || 0)));
+      if (item.intent_level) {
+        const intentClass = String(item.intent_level).toLowerCase().replaceAll(' ', '-');
+        badges.appendChild(makeText('span', 'intent ' + intentClass, item.intent_level));
+      }
+      top.appendChild(badges);
       card.appendChild(top);
 
       const domain = (() => { try { return new URL(item.url).hostname; } catch (_) { return ''; } })();
-      const meta = [item.company, item.location, item.source || domain, item.published_at].filter(Boolean).join(' · ');
+      const meta = [item.company, item.author ? 'Page / author: ' + item.author : '', item.location, item.platform || domain, item.source ? 'via ' + item.source : '', item.published_at].filter(Boolean).join(' · ');
       card.appendChild(makeText('div', 'meta', meta));
       card.appendChild(makeText('p', 'snippet', item.snippet || 'No search snippet was provided by the source.'));
       if (Array.isArray(item.signals) && item.signals.length) {
@@ -119,16 +154,41 @@
       return card;
     }
 
+    function renderCoverage(coverage) {
+      const container = byId('coverage');
+      container.replaceChildren();
+      if (!coverage || typeof coverage !== 'object') return;
+      Object.entries(coverage).forEach(([key, item]) => {
+        const state = item.status === 'error' ? 'error' : '';
+        const count = Number(item.result_count || 0);
+        const label = item.label || sourceLabels[key] || key;
+        const message = item.status === 'error' ? 'search failed' : count + ' buyer signal(s)';
+        container.appendChild(makeText('span', 'coverage-item ' + state, label + ': ' + message));
+      });
+    }
+
     function renderResults(items, title) {
       byId('resultsTitle').textContent = title;
       byId('resultCount').textContent = items.length + ' result(s)';
       const container = byId('results');
       container.replaceChildren();
       if (!items.length) {
-        container.appendChild(makeText('div', 'empty', 'No saved results yet. Run a search to discover opportunities.'));
+        const text = byId('kind').value === 'leads'
+          ? 'No matching buyer-intent evidence was found in the selected sources. Check the source coverage above, try broader service terms, or expand the location.'
+          : 'No saved results yet. Run a job search to discover opportunities.';
+        container.appendChild(makeText('div', 'empty', text));
         return;
       }
       items.forEach(item => container.appendChild(createResultCard(item)));
+    }
+
+    function syncMode() {
+      const leads = byId('kind').value === 'leads';
+      byId('leadSources').hidden = !leads;
+      byId('queryLabel').textContent = leads ? 'Product or service you offer' : 'Role and skills';
+      byId('query').placeholder = leads
+        ? 'e.g. Databricks migration consulting, AI automation, data engineering services'
+        : 'e.g. Data Engineer Python SQL Databricks';
     }
 
     async function loadHealth() {
@@ -136,7 +196,7 @@
       try {
         const response = await fetch('/api/opportunities/health');
         const payload = await response.json();
-        label.textContent = payload.success ? 'SearXNG connected' : (payload.message || 'SearXNG unavailable');
+        label.textContent = payload.success ? 'SearXNG connected · Facebook / LinkedIn public-index searches enabled' : (payload.message || 'SearXNG unavailable');
       } catch (_) {
         label.textContent = 'SearXNG health check failed';
       }
@@ -144,6 +204,7 @@
 
     async function loadRecent() {
       const kind = byId('kind').value;
+      byId('coverage').replaceChildren();
       try {
         const response = await fetch('/api/opportunities/?kind=' + encodeURIComponent(kind) + '&limit=20');
         const payload = await response.json();
@@ -162,21 +223,34 @@
         byId('message').textContent = 'Choose a discovery mode and enter a search query.';
         return;
       }
+      const sources = kind === 'leads'
+        ? Array.from(document.querySelectorAll('input[name="leadSource"]:checked')).map(input => input.value)
+        : undefined;
+      if (kind === 'leads' && !sources.length) {
+        byId('message').textContent = 'Select at least one customer-discovery source.';
+        return;
+      }
       const button = byId('searchButton');
       button.disabled = true;
-      button.textContent = 'Searching…';
+      button.textContent = kind === 'leads' ? 'Searching selected sources…' : 'Searching…';
       byId('message').textContent = '';
+      byId('coverage').replaceChildren();
       try {
         const response = await fetch('/api/opportunities/search', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind, query, location, limit: Number(byId('limit').value) })
+          body: JSON.stringify({ kind, query, location, limit: Number(byId('limit').value), sources })
         });
         const payload = await response.json();
         if (!response.ok || !payload.success) throw new Error(payload.error || 'Search failed.');
-        renderResults(payload.results || [], kind === 'jobs' ? 'Job matches' : 'Potential customer signals');
+        renderCoverage(payload.source_coverage);
+        if (Array.isArray(payload.warnings) && payload.warnings.length) {
+          byId('message').textContent = payload.warnings.join(' ');
+        }
+        renderResults(payload.results || [], kind === 'jobs' ? 'Job matches' : 'Buyer-intent evidence');
       } catch (error) {
         byId('message').textContent = error.message;
+        byId('results').replaceChildren(makeText('div', 'empty', 'Search failed. Check SearXNG connectivity and the API error above.'));
       } finally {
         button.disabled = false;
         button.textContent = 'Search opportunities';
@@ -184,8 +258,9 @@
     }
 
     byId('searchButton').addEventListener('click', runSearch);
-    byId('kind').addEventListener('change', loadRecent);
+    byId('kind').addEventListener('change', () => { syncMode(); loadRecent(); });
     byId('query').addEventListener('keydown', event => { if (event.key === 'Enter') runSearch(); });
+    syncMode();
     loadHealth();
     loadRecent();
   </script>
