@@ -231,11 +231,18 @@ def test_customer_query_plan_targets_facebook_and_linkedin_public_posts():
     assert set(by_source) == {"facebook", "linkedin"}
     assert "site:facebook.com" in by_source["facebook"]["query"]
     assert "site:linkedin.com/posts" in by_source["linkedin"]["query"]
-    assert by_source["linkedin"]["additional_queries"]
-    assert "site:linkedin.com/company" in by_source["linkedin"]["additional_queries"][0]
+    assert len(by_source["linkedin"]["additional_queries"]) >= 3
+    assert any(
+        "site:linkedin.com/company" in query
+        for query in by_source["linkedin"]["additional_queries"]
+    )
+    assert any(
+        '"looking for"' in query
+        for query in by_source["linkedin"]["additional_queries"]
+    )
     assert "Databricks migration" in by_source["facebook"]["query"]
     assert '"Vietnam"' in by_source["linkedin"]["query"]
-    assert '"Vietnam"' in by_source["linkedin"]["additional_queries"][0]
+    assert all('"Vietnam"' in query for query in by_source["linkedin"]["additional_queries"])
 
 
 def test_customer_search_uses_only_results_from_the_selected_social_platforms(tmp_path):
@@ -273,15 +280,14 @@ def test_customer_search_uses_only_results_from_the_selected_social_platforms(tm
         sources=["facebook", "linkedin"],
     )
 
-    assert len(adapter.queries) == 4
+    assert len(adapter.queries) == 6
     query_by_source = {query for query, _ in adapter.queries}
     assert any("site:facebook.com" in query for query in query_by_source)
     assert any("site:linkedin.com/posts" in query for query in query_by_source)
     assert any("site:linkedin.com/company" in query for query in query_by_source)
-    assert any(
-        query == "site:linkedin.com/company Databricks migration"
-        for query in query_by_source
-    )
+    assert any('"looking for"' in query for query in query_by_source)
+    assert any('"request for proposal"' in query for query in query_by_source)
+    assert any('"need a partner"' in query for query in query_by_source)
     assert {item["platform"] for item in result["results"]} == {"Facebook", "LinkedIn"}
     assert {item["discovery_source"] for item in result["results"]} == {"facebook", "linkedin"}
     assert {item["url"] for item in result["results"]} == {
@@ -413,10 +419,16 @@ def test_build_search_queries_prefers_ai_source_plan_and_keeps_domain_guard():
     assert by_source["facebook"]["query"].startswith("site:facebook.com")
     assert "Databricks migration proposal" in by_source["facebook"]["query"]
     assert "Vietnam" in by_source["facebook"]["query"]
-    assert "site:linkedin.com/company" in by_source["linkedin"]["query"]
-    assert "site:linkedin.com/posts" in by_source["linkedin"]["query"]
+    assert by_source["linkedin"]["query"].startswith("site:linkedin.com/posts")
     assert by_source["linkedin"]["additional_queries"]
-    assert "site:linkedin.com/company" in by_source["linkedin"]["additional_queries"][0]
+    assert any(
+        "site:linkedin.com/company" in value
+        for value in by_source["linkedin"]["additional_queries"]
+    )
+    assert any(
+        "site:linkedin.com/posts" in value
+        for value in by_source["linkedin"]["additional_queries"]
+    )
     assert "( OR )" not in by_source["linkedin"]["query"]
 
 
@@ -740,7 +752,7 @@ def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reporte
         "leads", "Databricks migration consulting", "Vietnam", 20, ["linkedin"]
     )
 
-    assert len(search_adapter.queries) == 3
+    assert len(search_adapter.queries) == 7
     assert any("site:linkedin.com/posts" in value for value in search_adapter.queries)
     assert any(
         "site:linkedin.com/company" in value and "site:linkedin.com/posts" not in value
@@ -758,7 +770,7 @@ def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reporte
     assert result["searches"][0]["scraper_targets"]["company_urls"] == [
         "https://www.linkedin.com/company/acme-data/"
     ]
-    assert len(result["searches"][0]["queries"]) == 3
+    assert len(result["searches"][0]["queries"]) == 7
 
 
 def test_classification_sampling_does_not_starve_social_sources(tmp_path):
