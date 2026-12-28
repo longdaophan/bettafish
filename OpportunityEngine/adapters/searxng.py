@@ -88,6 +88,8 @@ class SearXNGAdapter:
                     "url": url,
                     "snippet": snippet,
                     "source": source or host,
+                    "search_engine": source or host,
+                    "author": str(raw.get("author") or "").strip()[:160] or None,
                     "published_at": str(published).strip()[:80] if published else None,
                     "company": str(raw.get("company") or "").strip()[:200] or None,
                 }
