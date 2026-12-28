@@ -83,11 +83,11 @@
         <div class="source-options">
           <label class="source-option"><input type="checkbox" name="leadSource" value="web" checked> General web</label>
           <label class="source-option"><input type="checkbox" name="leadSource" value="facebook" checked> Facebook public posts / hashtags / configured Pages</label>
-          <label class="source-option"><input type="checkbox" name="leadSource" value="linkedin" checked> LinkedIn company-page feeds (optional bridge)</label>
+          <label class="source-option"><input type="checkbox" name="leadSource" value="linkedin" checked> LinkedIn public posts + discovered company feeds</label>
           <label class="source-option"><input type="checkbox" name="leadSource" value="reddit" checked> Reddit discussions</label>
           <label class="source-option"><input type="checkbox" name="leadSource" value="procurement" checked> RFPs / tenders</label>
         </div>
-        <p class="source-note">Facebook uses SearXNG public-result discovery plus an optional anonymous scraper. Facebook may reject anonymous scraper requests with HTTP 403; the adapter stops further requests when blocked and reports the status rather than retrying or evading access controls. LinkedIn uses SearXNG company-page discovery plus optional company URLs from LINKEDIN_COMPANY_URLS. A scrape POST is sent only when a valid /company/&lt;slug&gt; target exists; otherwise diagnostics explain why no POST was sent and show the bridge-call count. The LinkedIn bridge reads company feeds, not global member-post search. See LinkedInBridge/README.md for setup. Private groups, personal profiles and messages are not accessed.</p>
+        <p class="source-note">Facebook uses SearXNG public-result discovery plus an optional anonymous scraper. Facebook may reject anonymous scraper requests with HTTP 403; the adapter stops further requests when blocked and reports the status rather than retrying or evading access controls. LinkedIn runs a broad multi-query SearXNG search over public LinkedIn posts, buyer-intent phrases and related service terms, plus automatic company-page discovery. No company URL needs to be supplied. When company pages are discovered, the local bridge expands their feeds automatically; it does not perform unrestricted global member-post search. The bridge POST count and discovered targets appear in diagnostics. See LinkedInBridge/README.md for setup. Private groups, personal profiles and messages are not accessed.</p>
       </div>
       <div class="actions">
         <div>
@@ -110,7 +110,7 @@
     const allowedKinds = new Set(['jobs', 'leads']);
     const sourceLabels = {
       web: 'General web', facebook: 'Facebook public posts / hashtags / configured Pages',
-      linkedin: 'LinkedIn company-page feeds', reddit: 'Reddit discussions',
+      linkedin: 'LinkedIn public posts + discovered company feeds', reddit: 'Reddit discussions',
       procurement: 'Public RFPs / tenders'
     };
 
