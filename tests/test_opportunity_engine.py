@@ -1023,9 +1023,9 @@ def test_linkedin_company_pages_are_discovered_without_manual_company_list(tmp_p
 
         def search(self, search_query, limit=20):
             self.queries.append(search_query)
-            # Simulate SearXNG finding a public company page from either a
-            # site-restricted query or the URL-text fallback.
-            if "linkedin.com/company" in search_query:
+            # Only the unrestricted URL-text query returns the company page.
+            # This proves automatic discovery does not depend on site: support.
+            if '"linkedin.com/company/"' in search_query:
                 return [{
                     "title": "Acme Data company page",
                     "url": "https://vn.linkedin.com/company/acme-data/about/",
