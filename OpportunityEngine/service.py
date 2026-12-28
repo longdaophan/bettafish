@@ -105,13 +105,16 @@ def _linkedin_deep_search_queries(
     related_terms: list[str],
     location: str | None,
 ) -> tuple[str, list[str]]:
-    """Build bounded, independent searches for public LinkedIn posts and pages.
+    """Build a bounded batch that prioritizes automatic company-page discovery.
 
-    This is discovery through the configured public search backend. The local
-    LinkedIn bridge remains a company-feed extractor and is called only for
-    company URLs discovered by these queries or supplied as optional config.
+    Public post discovery and company-page discovery are separate search paths.
+    Company queries are deliberately near the front of the batch and include
+    both site-restricted and unrestricted URL-text variants because SearXNG
+    engines do not all interpret the site: operator consistently. The optional
+    LINKEDIN_COMPANY_URLS setting only supplements these discoveries.
     """
     service_term = _clean(normalized_service or base).replace('"', "").strip()
+    base_term = _clean(base).replace('"', "").strip()
     ai_terms = re.sub(
         r"site:linkedin\.com(?:/(?:company|posts|feed/update))?",
         "",
@@ -120,7 +123,8 @@ def _linkedin_deep_search_queries(
     ).strip(" ()")
     # Avoid making one LLM-generated OR-heavy query the only route to results.
     primary_terms = ai_terms or service_term
-    candidates = [
+
+    post_candidates = [
         f"site:linkedin.com/posts {primary_terms}",
         f"site:linkedin.com/posts {service_term}",
         f'site:linkedin.com/posts "{service_term}" "looking for"',
@@ -128,21 +132,31 @@ def _linkedin_deep_search_queries(
         f'site:linkedin.com/posts "{service_term}" "need a partner"',
         f"site:linkedin.com/feed/update {service_term}",
     ]
-    if related_terms:
-        first_related = _clean(related_terms[0]).replace('"', "")
-        if first_related:
-            candidates.append(f'site:linkedin.com/posts "{first_related}"')
+
     company_tokens = [
         token for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9+#.-]*", service_term)
-        if token.casefold() not in {
-            "service", "services", "solution", "solutions", "business",
-            "expertise", "provider", "providers",
+        if token.casefold() not in STOP_WORDS and token.casefold() not in {
+            "solution", "solutions", "business", "expertise", "provider", "providers",
         }
     ]
-    if company_tokens:
-        candidates.append(
-            "site:linkedin.com/company " + " ".join(company_tokens[:3])
-        )
+    company_term = " ".join(company_tokens[:4]) or service_term
+    related_term = (
+        _clean(related_terms[0]).replace('"', "")
+        if related_terms and isinstance(related_terms[0], str) else ""
+    )
+    fallback_company_term = related_term or base_term or service_term
+
+    # Run these three company discovery routes immediately after the primary
+    # post query: exact phrase, extracted service keywords, then URL-text search.
+    company_candidates = [
+        f'site:linkedin.com/company "{service_term}"',
+        f"site:linkedin.com/company {company_term}",
+        f'"linkedin.com/company/" "{fallback_company_term}"',
+    ]
+
+    candidates = [post_candidates[0], *company_candidates, *post_candidates[1:]]
+    if related_term:
+        candidates.append(f'site:linkedin.com/posts "{related_term}"')
 
     queries: list[str] = []
     seen: set[str] = set()
@@ -158,8 +172,9 @@ def _linkedin_deep_search_queries(
     primary = queries[0] if queries else _with_location(
         "site:linkedin.com/posts " + service_term, location
     )
-    # Bound provider calls to a useful deep-search batch (eight total max).
-    return primary, queries[1:8]
+    # At most ten requests total; company discovery is never pushed out by
+    # optional post variants or related-term expansion.
+    return primary, queries[1:10]
 
 
 def build_search_queries(

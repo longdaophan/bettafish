@@ -752,7 +752,7 @@ def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reporte
         "leads", "Databricks migration consulting", "Vietnam", 20, ["linkedin"]
     )
 
-    assert len(search_adapter.queries) == 8
+    assert len(search_adapter.queries) == 10
     assert any("site:linkedin.com/posts" in value for value in search_adapter.queries)
     assert any("site:linkedin.com/feed/update" in value for value in search_adapter.queries)
     assert any(
@@ -771,7 +771,7 @@ def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reporte
     assert result["searches"][0]["scraper_targets"]["company_urls"] == [
         "https://www.linkedin.com/company/acme-data/"
     ]
-    assert len(result["searches"][0]["queries"]) == 8
+    assert len(result["searches"][0]["queries"]) == 10
 
 
 def test_classification_sampling_does_not_starve_social_sources(tmp_path):
@@ -959,3 +959,110 @@ def test_linkedin_company_discovery_failure_does_not_discard_public_post_results
     assert result["source_coverage"]["linkedin"]["status"] == "partial"
     assert "company discovery query failed" in result["searches"][0]["error"]
     assert any("partial search failure" in warning for warning in result["warnings"])
+
+
+def test_linkedin_company_discovery_queries_are_prioritized_and_have_site_operator_fallback():
+    plans = build_search_queries(
+        "leads",
+        "Databricks migration",
+        "Vietnam",
+        sources=["linkedin"],
+        query_plan={
+            "normalized_service": "Databricks migration consulting",
+            "related_terms": ["lakehouse modernization"],
+            "search_queries": {
+                "linkedin": "site:linkedin.com/company Databricks migration buyer request"
+            },
+        },
+    )
+    linkedin = plans[0]
+    queries = [linkedin["query"], *linkedin["additional_queries"]]
+    company_queries = [
+        (index, value) for index, value in enumerate(queries)
+        if "linkedin.com/company" in value
+    ]
+
+    assert len(queries) <= 10
+    assert len(company_queries) >= 3
+    assert [index for index, _value in company_queries[:3]] == [1, 2, 3]
+    assert any('"Databricks migration consulting"' in value for _index, value in company_queries)
+    assert any('"linkedin.com/company/"' in value for _index, value in company_queries)
+    assert all('"Vietnam"' in value for _index, value in company_queries)
+
+
+def test_linkedin_company_pages_are_discovered_without_manual_company_list(tmp_path, monkeypatch):
+    from OpportunityEngine.adapters.linkedin_bridge import LinkedInBridgeAdapter
+
+    monkeypatch.setenv("LINKEDIN_COMPANY_URLS", "")
+    bridge_calls = []
+
+    class BridgeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "results": [{
+                    "title": "Acme requests a Databricks migration proposal",
+                    "url": "https://www.linkedin.com/feed/update/urn:li:activity:9001",
+                    "snippet": (
+                        "Our organization is requesting a proposal for Databricks "
+                        "migration and looking for a service provider."
+                    ),
+                    "published_at": "2026-12-20",
+                }]
+            }
+
+    def fake_bridge_post(url, json, timeout):
+        bridge_calls.append((url, json, timeout))
+        return BridgeResponse()
+
+    class SearchAdapter:
+        def __init__(self):
+            self.queries = []
+
+        def search(self, search_query, limit=20):
+            self.queries.append(search_query)
+            # Simulate SearXNG finding a public company page from either a
+            # site-restricted query or the URL-text fallback.
+            if "linkedin.com/company" in search_query:
+                return [{
+                    "title": "Acme Data company page",
+                    "url": "https://vn.linkedin.com/company/acme-data/about/",
+                    "snippet": "Acme Data provides Databricks migration services.",
+                    "source": "searxng",
+                }]
+            return []
+
+        def health_check(self):
+            return {"ok": True, "provider": "fake", "message": "ready"}
+
+    search_adapter = SearchAdapter()
+    linkedin_bridge = LinkedInBridgeAdapter(
+        "http://127.0.0.1:8765",
+        http_post=fake_bridge_post,
+    )
+    service = OpportunityService(
+        search_adapter,
+        OpportunityRepository(tmp_path / "linkedin-auto-company-discovery.sqlite3"),
+        social_adapters={"linkedin": linkedin_bridge},
+    )
+
+    result = service.search_detailed(
+        "leads",
+        "Databricks migration",
+        location="Vietnam",
+        limit=20,
+        sources=["linkedin"],
+    )
+
+    assert bridge_calls
+    assert len(bridge_calls) == 1
+    assert bridge_calls[0][1]["company_url"] == "https://www.linkedin.com/company/acme-data/"
+    assert result["searches"][0]["scraper_targets"]["configured_company_urls"] == 0
+    assert result["searches"][0]["scraper_targets"]["discovered_company_urls"] == 1
+    assert result["searches"][0]["scraper_targets"]["bridge_requests"] == 1
+    assert any(
+        item["url"] == "https://www.linkedin.com/feed/update/urn:li:activity:9001"
+        for item in result["results"]
+    )
