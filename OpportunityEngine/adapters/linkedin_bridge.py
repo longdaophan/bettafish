@@ -84,7 +84,7 @@ class LinkedInBridgeAdapter:
         if not selected_targets:
             return {
                 "results": [],
-                "status": "optional_enrichment_skipped",
+                "status": "no_targets",
                 "error": None,
                 "message": (
                     "No company page was found for optional company-feed enrichment. "
