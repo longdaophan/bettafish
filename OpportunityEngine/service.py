@@ -1,14 +1,15 @@
-"""Opportunity query planning, explainable scoring, and orchestration."""
+"""Opportunity query planning, evidence scoring, and source-aware discovery."""
 
 from __future__ import annotations
 
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from OpportunityEngine.adapters.searxng import SearXNGAdapter
+from OpportunityEngine.adapters.searxng import SearXNGAdapter, SearXNGError
 from OpportunityEngine.models import Opportunity, canonicalize_url
 from OpportunityEngine.repository import OpportunityRepository
 
@@ -17,46 +18,153 @@ JOB_SIGNALS = (
     "job", "jobs", "career", "careers", "vacancy", "vacancies", "hiring",
     "apply now", "full-time", "part-time", "remote", "salary", "responsibilities",
 )
-LEAD_SIGNALS = (
-    "looking for a provider", "looking for a vendor", "seeking a provider",
-    "seeking a vendor", "need help", "need a partner", "implementation partner",
-    "request for proposal", "request for quotation", "rfp", "rfq", "consultancy",
-    "consultant", "vendor", "agency", "project requirement", "contract opportunity",
-    "software development company",
+
+# These are buyer-side expressions, not generic words such as "consultant" or
+# "agency". Requiring an explicit request phrase reduces job-seeker noise.
+LEAD_SIGNAL_PATTERNS = (
+    ("request for proposal", re.compile(r"\\brequest for proposals?\\b|\\brfp\\b", re.I)),
+    ("request for quotation", re.compile(r"\\brequest for (?:a )?quotations?\\b|\\brfq\\b", re.I)),
+    ("tender / procurement", re.compile(r"\\btenders?\\b|\\bprocurement\\b|\\binviting bids\\b", re.I)),
+    ("seeking a service provider", re.compile(
+        r"\\b(?:looking|searching|seeking) for (?:a |an )?(?:service )?(?:provider|vendor|agency|consultant|consultancy|partner|contractor)\\b", re.I
+    )),
+    ("requesting recommendations", re.compile(
+        r"\\b(?:can|could|would) anyone recommend\\b|\\bany recommendations for\\b|\\blooking for recommendations\\b|\\banyone know a good\\b", re.I
+    )),
+    ("needs an implementation partner", re.compile(
+        r"\\bneed(?:s|ing)? (?:an? )?(?:implementation|technology|data|cloud|software) partner\\b", re.I
+    )),
+    ("asking who can help", re.compile(
+        r"\\b(?:need|needs|seeking) help (?:with|for)\\b|\\bwho can help (?:with|me)\\b", re.I
+    )),
+    ("seeking a project team", re.compile(
+        r"\\b(?:looking|seeking) for (?:a |an )?(?:development team|software team|data team|technology team)\\b", re.I
+    )),
 )
-LEAD_NEGATIVE_SIGNALS = (
-    "looking for a job", "seeking employment", "job seeker", "open to work",
-    "submit your resume", "send your cv", "we are hiring",
+LEAD_NEGATIVE_PATTERNS = (
+    ("job seeker", re.compile(r"\\blooking for (?:a )?job\\b|\\bseeking employment\\b|\\bjob seeker\\b|\\bopen to work\\b", re.I)),
+    ("resume submission", re.compile(r"\\bsubmit (?:my|your) resume\\b|\\bsend (?:my|your) cv\\b|\\battached (?:my )?resume\\b", re.I)),
 )
-STOP_WORDS = {"and", "or", "the", "for", "with", "from", "that", "this", "need", "looking", "find", "search"}
+
+STOP_WORDS = {
+    "and", "or", "the", "for", "with", "from", "that", "this", "need",
+    "looking", "find", "search", "services", "service", "company", "companies",
+}
+
+LEAD_SOURCE_LABELS = {
+    "web": "General web",
+    "facebook": "Facebook public pages and groups",
+    "linkedin": "LinkedIn public posts and pages",
+    "reddit": "Reddit public discussions",
+    "procurement": "Public tenders and RFPs",
+}
+DEFAULT_LEAD_SOURCES = tuple(LEAD_SOURCE_LABELS)
+
+LEGAL_ENTITY_PATTERN = re.compile(
+    r"\\b([A-Z][A-Za-z0-9&'.-]*(?:\\s+[A-Z][A-Za-z0-9&'.-]*){0,4}\\s+"
+    r"(?:Inc\\.?|LLC|Ltd\\.?|Limited|Corporation|Corp\\.?|Company|Group|JSC|PLC|GmbH))\\b"
+)
+
+
+def _clean(value: str) -> str:
+    return " ".join(str(value or "").split())
+
+
+def _with_location(query: str, location: str | None) -> str:
+    return f'{query} "{_clean(location)}"' if location else query
+
+
+def build_search_queries(
+    kind: str,
+    query: str,
+    location: str | None = None,
+    sources: list[str] | tuple[str, ...] | None = None,
+) -> list[dict[str, str]]:
+    """Create separate source-targeted queries rather than one generic lead query."""
+    kind = _clean(kind).lower()
+    base = _clean(query)
+    if not base:
+        raise ValueError("Enter a search query.")
+
+    if kind == "jobs":
+        planned = _with_location(f"{base} jobs careers vacancies hiring remote", location)
+        return [{"source": "web", "label": "General web and job boards", "query": planned}]
+
+    if kind != "leads":
+        raise ValueError("kind must be 'jobs' or 'leads'.")
+
+    selected = list(DEFAULT_LEAD_SOURCES if sources is None else sources)
+    selected = list(dict.fromkeys(_clean(item).lower() for item in selected))
+    if not selected:
+        raise ValueError("Select at least one customer-discovery source.")
+    unknown = sorted(set(selected) - set(LEAD_SOURCE_LABELS))
+    if unknown:
+        raise ValueError(f"Unsupported customer-discovery source(s): {', '.join(unknown)}.")
+
+    # Site restrictions are passed through to upstream search engines. Only
+    # engines that support the site: operator will honor a restriction; source
+    # coverage in the API makes empty results visible rather than hiding them.
+    templates = {
+        "web": f'{base} ("looking for" OR "can anyone recommend" OR "need a provider" OR "need a partner")',
+        "facebook": f'site:facebook.com {base} ("looking for" OR recommend OR "need help" OR "anyone know")',
+        "linkedin": f'site:linkedin.com/posts {base} ("looking for" OR seeking OR "implementation partner" OR recommendation)',
+        "reddit": f'site:reddit.com {base} ("can anyone recommend" OR "looking for" OR "need a provider")',
+        "procurement": f'{base} (RFP OR RFQ OR tender OR procurement OR "request for proposal")',
+    }
+    return [
+        {
+            "source": source,
+            "label": LEAD_SOURCE_LABELS[source],
+            "query": _with_location(templates[source], location),
+        }
+        for source in selected
+    ]
 
 
 def build_search_query(kind: str, query: str, location: str | None = None) -> str:
-    """Add intent terms without tying the search to one job board or network."""
-    base = " ".join(str(query).split())
-    if kind == "jobs":
-        planned = f"{base} jobs careers vacancies hiring remote"
-    elif kind == "leads":
-        planned = (
-            f'{base} ("looking for a provider" OR "seeking a vendor" OR "need help" '
-            'OR "implementation partner" OR "request for proposal" OR RFP OR consultancy)'
-        )
-    else:
-        raise ValueError("kind must be 'jobs' or 'leads'.")
-    if location and location.strip():
-        planned += f' "{ " ".join(location.split()) }"'
-    return planned
+    """Backward-compatible single-query helper used by existing integrations."""
+    return build_search_queries(kind, query, location)[0]["query"]
 
 
 def _tokens(value: str) -> set[str]:
-    return {token for token in re.findall(r"[a-zA-Z0-9+#.]{2,}", value.lower()) if token not in STOP_WORDS}
+    return {
+        token for token in re.findall(r"[a-zA-Z0-9+#.]{2,}", value.lower())
+        if token not in STOP_WORDS
+    }
 
 
-def score_result(kind: str, query: str, title: str, snippet: str, url: str) -> tuple[int, list[str]]:
+def detect_platform(url: str) -> str:
+    """Identify the actual result domain, independently of the search engine."""
+    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    if host == "facebook.com" or host.endswith(".facebook.com"):
+        return "Facebook"
+    if host == "linkedin.com" or host.endswith(".linkedin.com"):
+        return "LinkedIn"
+    if host == "reddit.com" or host.endswith(".reddit.com"):
+        return "Reddit"
+    if host == "youtube.com" or host.endswith(".youtube.com") or host == "youtu.be":
+        return "YouTube"
+    if host.endswith((".gov", ".gov.uk", ".gov.vn")) or any(word in host for word in ("tender", "procurement")):
+        return "Public procurement"
+    return "Website"
+
+
+def extract_company_name(value: str) -> str | None:
+    """Extract only explicit legal-entity names; do not guess from social handles."""
+    match = LEGAL_ENTITY_PATTERN.search(value or "")
+    return _clean(match.group(1))[:120] if match else None
+
+
+def score_result(
+    kind: str,
+    query: str,
+    title: str,
+    snippet: str,
+    url: str,
+) -> tuple[int, list[str]]:
     text = f"{title} {snippet}".lower()
     host = (urlsplit(url).hostname or "").lower()
-    terms = _tokens(query)
-    matched_terms = sorted(term for term in terms if term in text)
+    matched_terms = sorted(term for term in _tokens(query) if term in text)
 
     if kind == "jobs":
         signals = [signal for signal in JOB_SIGNALS if signal in text]
@@ -66,17 +174,36 @@ def score_result(kind: str, query: str, title: str, snippet: str, url: str) -> t
             score += 8
         if not signals:
             score -= 12
-    else:
-        signals = [signal for signal in LEAD_SIGNALS if signal in text]
-        negative = [signal for signal in LEAD_NEGATIVE_SIGNALS if signal in text]
-        score = 20 + min(len(signals), 3) * 17 + min(len(matched_terms), 5) * 5
-        if negative:
-            score -= 35
-            signals.extend(f"negative: {signal}" for signal in negative)
-        if not any(signal for signal in signals if not signal.startswith("negative:")):
-            score -= 12
+        return max(0, min(100, score)), signals + [f"query match: {term}" for term in matched_terms]
 
-    return max(0, min(100, score)), signals + ([f"query match: {term}" for term in matched_terms] if matched_terms else [])
+    if kind != "leads":
+        raise ValueError("kind must be 'jobs' or 'leads'.")
+
+    positive = [label for label, pattern in LEAD_SIGNAL_PATTERNS if pattern.search(text)]
+    negative = [label for label, pattern in LEAD_NEGATIVE_PATTERNS if pattern.search(text)]
+    score = 12 + min(len(matched_terms), 5) * 7 + min(len(positive), 4) * 20
+    if not positive:
+        score -= 18
+    if not matched_terms:
+        score -= 12
+    if negative:
+        score -= 60
+    signals = [f"buyer intent: {label}" for label in positive]
+    signals.extend(f"negative: {label}" for label in negative)
+    signals.extend(f"query match: {term}" for term in matched_terms)
+    return max(0, min(100, score)), signals
+
+
+def intent_level(score: int, signals: list[str]) -> str:
+    if any(signal.startswith("negative:") for signal in signals):
+        return "not a buyer signal"
+    if not any(signal.startswith("buyer intent:") for signal in signals):
+        return "weak"
+    if score >= 70:
+        return "high"
+    if score >= 45:
+        return "medium"
+    return "early signal"
 
 
 class OpportunityService:
@@ -90,10 +217,22 @@ class OpportunityService:
         query: str,
         location: str | None = None,
         limit: int = 20,
+        sources: list[str] | None = None,
     ) -> list[dict[str, Any]]:
-        kind = str(kind or "").strip().lower()
-        query = " ".join(str(query or "").split())
-        location = " ".join(str(location or "").split()) or None
+        """Backward-compatible list-returning search method."""
+        return self.search_detailed(kind, query, location, limit, sources)["results"]
+
+    def search_detailed(
+        self,
+        kind: str,
+        query: str,
+        location: str | None = None,
+        limit: int = 20,
+        sources: list[str] | None = None,
+    ) -> dict[str, Any]:
+        kind = _clean(kind).lower()
+        query = _clean(query)
+        location = _clean(location) or None
         if kind not in {"jobs", "leads"}:
             raise ValueError("kind must be 'jobs' or 'leads'.")
         if not query:
@@ -108,38 +247,117 @@ class OpportunityService:
             raise ValueError("limit must be an integer.") from exc
         limit = max(1, min(limit, 50))
 
-        planned_query = build_search_query(kind, query, location)
-        raw_results = self.adapter.search(planned_query, limit=limit)
-        records: list[Opportunity] = []
-        seen: set[str] = set()
-        for raw in raw_results:
-            if not isinstance(raw, dict):
-                continue
-            url = canonicalize_url(raw.get("url", ""))
-            if not url or url in seen:
-                continue
-            seen.add(url)
-            title = str(raw.get("title") or url).strip()[:400]
-            snippet = str(raw.get("snippet") or "").strip()[:3000]
-            score, signals = score_result(kind, query, title, snippet, url)
-            records.append(
-                Opportunity(
+        plans = build_search_queries(kind, query, location, sources)
+        per_query_limit = min(max(limit, 10), 20)
+        query_results: dict[str, list[dict[str, Any]]] = {}
+        query_errors: dict[str, str] = {}
+
+        # Run independent source searches concurrently to keep multi-source
+        # discovery responsive. The default adapter uses a fresh HTTP request
+        # session per call; injected test adapters may be shared.
+        with ThreadPoolExecutor(max_workers=min(len(plans), 5)) as pool:
+            futures = {
+                pool.submit(self.adapter.search, plan["query"], per_query_limit): plan
+                for plan in plans
+            }
+            for future in as_completed(futures):
+                plan = futures[future]
+                try:
+                    result = future.result()
+                    query_results[plan["source"]] = result if isinstance(result, list) else []
+                except Exception as exc:
+                    query_errors[plan["source"]] = str(exc)
+                    query_results[plan["source"]] = []
+
+        if query_errors and all(source in query_errors for source in (plan["source"] for plan in plans)):
+            first_error = next(iter(query_errors.values()))
+            raise SearXNGError(f"All selected customer-discovery searches failed. {first_error}")
+
+        records: dict[str, Opportunity] = {}
+        coverage: dict[str, dict[str, Any]] = {}
+        search_details: list[dict[str, Any]] = []
+
+        for plan in plans:
+            source_key = plan["source"]
+            raw_results = query_results.get(source_key, [])
+            accepted = 0
+            for raw in raw_results:
+                if not isinstance(raw, dict):
+                    continue
+                url = canonicalize_url(raw.get("url", ""))
+                if not url:
+                    continue
+                title = _clean(raw.get("title") or url)[:400]
+                snippet = _clean(raw.get("snippet") or "")[:3000]
+                score, signals = score_result(kind, query, title, snippet, url)
+
+                # Customer mode is meant to find buyer evidence, not ordinary
+                # mentions of the service. Keep only an explicit intent signal
+                # with at least one product/service term match; job-seeker posts
+                # are always excluded.
+                if kind == "leads":
+                    has_buyer_intent = any(signal.startswith("buyer intent:") for signal in signals)
+                    has_negative = any(signal.startswith("negative:") for signal in signals)
+                    has_query_match = any(signal.startswith("query match:") for signal in signals)
+                    if has_negative or not has_buyer_intent or not has_query_match:
+                        continue
+
+                platform = detect_platform(url)
+                discovery_source = source_key if kind == "leads" else "web"
+                source = str(raw.get("source") or raw.get("search_engine") or "")[:120]
+                author = _clean(raw.get("author") or "")[:160] or None
+                company = _clean(raw.get("company") or "")[:120] or extract_company_name(f"{title} {snippet}")
+                unique_key = url
+                previous = records.get(unique_key)
+                item = Opportunity(
                     kind=kind,
                     title=title,
                     url=url,
                     snippet=snippet,
-                    source=str(raw.get("source") or urlsplit(url).hostname or "")[:120],
-                    company=str(raw.get("company") or "").strip()[:200] or None,
+                    source=source or platform,
+                    company=company,
                     location=location,
-                    published_at=str(raw.get("published_at") or "")[:80] or None,
+                    published_at=_clean(raw.get("published_at") or "")[:80] or None,
                     score=score,
                     signals=signals,
                     query=query,
+                    platform=platform,
+                    author=author,
+                    discovery_source=discovery_source,
+                    search_query=plan["query"],
+                    intent_level=intent_level(score, signals),
                 )
-            )
-        records.sort(key=lambda item: item.score, reverse=True)
-        self.repository.save_many(records)
-        return [item.to_dict() for item in records]
+                if previous is None or item.score > previous.score:
+                    records[unique_key] = item
+                accepted += 1
+
+            error = query_errors.get(source_key)
+            coverage[source_key] = {
+                "label": plan["label"],
+                "status": "error" if error else ("results found" if accepted else "no matching results"),
+                "result_count": accepted,
+                "error": error,
+            }
+            search_details.append({
+                "source": source_key,
+                "label": plan["label"],
+                "query": plan["query"],
+                "raw_result_count": len(raw_results),
+                "matched_result_count": accepted,
+                "error": error,
+            })
+
+        sorted_records = sorted(records.values(), key=lambda item: (item.score, item.published_at or ""), reverse=True)[:limit]
+        self.repository.save_many(sorted_records)
+        return {
+            "results": [item.to_dict() for item in sorted_records],
+            "source_coverage": coverage,
+            "searches": search_details,
+            "warnings": [
+                f"{LEAD_SOURCE_LABELS[source]} search failed: {error}"
+                for source, error in query_errors.items()
+            ],
+        }
 
     def list_recent(self, kind: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
         if kind not in (None, "", "jobs", "leads"):
@@ -151,12 +369,27 @@ class OpportunityService:
         return self.repository.list_recent(kind=kind or None, limit=limit)
 
     def health_check(self) -> dict[str, Any]:
-        return self.adapter.health_check()
+        result = self.adapter.health_check()
+        return {
+            **result,
+            "configured_sources": list(LEAD_SOURCE_LABELS),
+            "source_note": "Facebook and LinkedIn are searched through publicly indexed pages/posts, not private accounts or authenticated feeds.",
+        }
 
 
 def create_default_service() -> OpportunityService:
-    base_url = os.getenv("SEARXNG_BASE_URL", "http://127.0.0.1:8888").strip()
-    timeout = int(os.getenv("SEARXNG_TIMEOUT", "30"))
+    # Importing the root config loads the repository .env file, so this module
+    # uses the same SearXNG endpoint as QueryEngine instead of silently falling
+    # back to 127.0.0.1 when the operator configured a different URL.
+    try:
+        from config import SEARXNG_BASE_URL, SEARXNG_TIMEOUT
+    except Exception:
+        SEARXNG_BASE_URL = os.getenv("SEARXNG_BASE_URL", "http://127.0.0.1:8888")
+        SEARXNG_TIMEOUT = int(os.getenv("SEARXNG_TIMEOUT", "30"))
+
     db_value = os.getenv("BETTAFISH_OPPORTUNITY_DB_PATH", "").strip()
     db_path = Path(db_value) if db_value else Path(__file__).resolve().parents[1] / "data" / "opportunities.sqlite3"
-    return OpportunityService(SearXNGAdapter(base_url=base_url, timeout=timeout), OpportunityRepository(db_path))
+    return OpportunityService(
+        SearXNGAdapter(base_url=SEARXNG_BASE_URL, timeout=SEARXNG_TIMEOUT),
+        OpportunityRepository(db_path),
+    )
