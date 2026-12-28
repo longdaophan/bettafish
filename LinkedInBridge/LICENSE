@@ -1,0 +1,5 @@
+SPDX-License-Identifier: GPL-3.0-only
+
+This standalone bridge component is licensed under GNU General Public License
+version 3 only. It is separate from the GPL-2.0-only BettaFish core. See the
+upstream linkedin_scraper LICENSE for its dependency's license terms.
