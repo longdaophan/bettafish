@@ -280,7 +280,7 @@ def test_customer_search_uses_only_results_from_the_selected_social_platforms(tm
         sources=["facebook", "linkedin"],
     )
 
-    assert len(adapter.queries) == 6
+    assert len(adapter.queries) == 7
     query_by_source = {query for query, _ in adapter.queries}
     assert any("site:facebook.com" in query for query in query_by_source)
     assert any("site:linkedin.com/posts" in query for query in query_by_source)
@@ -752,8 +752,9 @@ def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reporte
         "leads", "Databricks migration consulting", "Vietnam", 20, ["linkedin"]
     )
 
-    assert len(search_adapter.queries) == 7
+    assert len(search_adapter.queries) == 8
     assert any("site:linkedin.com/posts" in value for value in search_adapter.queries)
+    assert any("site:linkedin.com/feed/update" in value for value in search_adapter.queries)
     assert any(
         "site:linkedin.com/company" in value and "site:linkedin.com/posts" not in value
         for value in search_adapter.queries
@@ -770,7 +771,7 @@ def test_linkedin_company_discovery_query_reaches_bridge_and_targets_are_reporte
     assert result["searches"][0]["scraper_targets"]["company_urls"] == [
         "https://www.linkedin.com/company/acme-data/"
     ]
-    assert len(result["searches"][0]["queries"]) == 7
+    assert len(result["searches"][0]["queries"]) == 8
 
 
 def test_classification_sampling_does_not_starve_social_sources(tmp_path):
