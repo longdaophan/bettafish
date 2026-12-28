@@ -318,3 +318,240 @@ def test_customer_intent_regexes_match_buyer_phrases():
     assert any(signal == "buyer intent: requesting recommendations" for signal in signals)
     assert any(signal == "buyer intent: asking who can help" for signal in signals)
     assert any(signal == "query match: automation" for signal in signals)
+
+
+
+def test_ai_query_planner_creates_valid_source_specific_queries():
+    from OpportunityEngine.query_planner import OpportunityQueryPlanner
+
+    class FakeLLM:
+        def invoke(self, system_prompt, user_prompt, **kwargs):
+            return json.dumps({
+                "normalized_service": "Databricks migration consulting",
+                "related_terms": ["lakehouse migration", "data platform modernization"],
+                "buyer_intent_phrases": ["seeking an implementation partner"],
+                "facebook_hashtags": ["#Databricks", "data engineering"],
+                "search_queries": {
+                    "web": "Databricks migration consulting RFP Vietnam",
+                    "facebook": "Databricks migration buyer request Vietnam",
+                    "linkedin": "site:linkedin.com/company Databricks implementation partner",
+                },
+            })
+
+    planner = OpportunityQueryPlanner(FakeLLM())
+    plan = planner.plan("leads", "Databricks migration", "Vietnam")
+    assert plan["mode"] == "AI"
+    assert plan["normalized_service"] == "Databricks migration consulting"
+    assert plan["facebook_hashtags"] == ["Databricks", "dataengineering"]
+    assert "site:facebook.com" in plan["search_queries"]["facebook"]
+    assert "site:linkedin.com" in plan["search_queries"]["linkedin"]
+    assert '"Vietnam"' in plan["search_queries"]["linkedin"]
+
+
+def test_ai_query_planner_classifies_evidence_with_original_indexes():
+    from OpportunityEngine.query_planner import OpportunityQueryPlanner
+
+    class FakeLLM:
+        def invoke(self, system_prompt, user_prompt, **kwargs):
+            return json.dumps({
+                "items": [
+                    {
+                        "index": 0,
+                        "relevant": True,
+                        "buyer_intent": True,
+                        "confidence": "high",
+                        "reason": "The organization explicitly requests a vendor proposal.",
+                    },
+                    {
+                        "index": 1,
+                        "relevant": False,
+                        "buyer_intent": False,
+                        "confidence": "high",
+                        "reason": "This is a job seeker.",
+                    },
+                ]
+            })
+
+    planner = OpportunityQueryPlanner(FakeLLM())
+    reviewed = planner.classify_results("leads", "Databricks migration", [
+        {"title": "Request for proposal", "snippet": "Seeking a provider", "url": "https://example.com/rfp"},
+        {"title": "Open to work", "snippet": "Looking for a job", "url": "https://linkedin.com/in/user"},
+    ])
+    assert reviewed[0]["relevant"] is True
+    assert reviewed[0]["buyer_intent"] is True
+    assert reviewed[0]["confidence"] == "high"
+    assert reviewed[1]["buyer_intent"] is False
+
+
+def test_build_search_queries_prefers_ai_source_plan_and_keeps_domain_guard():
+    ai_plan = {
+        "search_queries": {
+            "facebook": "Databricks migration proposal Vietnam",
+            "linkedin": "site:linkedin.com/company Databricks buyer organization",
+        }
+    }
+    plans = build_search_queries(
+        "leads", "Databricks", "Vietnam",
+        sources=["facebook", "linkedin"],
+        query_plan=ai_plan,
+    )
+    by_source = {item["source"]: item["query"] for item in plans}
+    assert by_source["facebook"].startswith("site:facebook.com")
+    assert "Databricks migration proposal" in by_source["facebook"]
+    assert '"Vietnam"' in by_source["facebook"]
+    assert by_source["linkedin"].startswith("site:linkedin.com/company")
+
+
+def test_facebook_public_scraper_adapter_uses_public_iterators_only(monkeypatch):
+    import sys
+    import types
+
+    calls = []
+    fake_module = types.ModuleType("facebook_scraper")
+    fake_module.unset_cookies = lambda: calls.append(("unset_cookies", {}))
+
+    def fake_get_posts(**kwargs):
+        calls.append(("get_posts", kwargs))
+        return iter([{
+            "post_url": "https://www.facebook.com/example-page/posts/123",
+            "text": "Our company needs a Databricks migration partner. Can anyone recommend one?",
+            "timestamp": 1790000000,
+        }])
+
+    fake_module.get_posts = fake_get_posts
+    monkeypatch.setitem(sys.modules, "facebook_scraper", fake_module)
+    monkeypatch.setenv("FACEBOOK_PUBLIC_PAGES", "")
+
+    from OpportunityEngine.adapters.facebook_scraper import FacebookPublicScraperAdapter
+
+    result = FacebookPublicScraperAdapter().expand(
+        [
+            {"url": "https://www.facebook.com/example-page/posts/123"},
+            {"url": "https://www.facebook.com/example-page/"},
+            {"url": "https://www.facebook.com/groups/private-group/posts/999"},
+        ],
+        {"facebook_hashtags": ["Databricks"]},
+        "Databricks migration",
+        5,
+    )
+    assert result["status"] == "ok"
+    assert len(result["results"]) == 1
+    assert result["results"][0]["source"] == "facebook-scraper"
+    assert result["targets"]["hashtags"] == ["Databricks"]
+    assert any(name == "unset_cookies" for name, _ in calls)
+    post_calls = [kwargs for name, kwargs in calls if name == "get_posts"]
+    assert any("hashtag" in kwargs for kwargs in post_calls)
+    assert any("post_urls" in kwargs for kwargs in post_calls)
+    assert any(kwargs.get("account") == "example-page" for kwargs in post_calls)
+    assert all("credentials" not in kwargs and "cookies" not in kwargs for kwargs in post_calls)
+
+
+def test_linkedin_bridge_adapter_only_targets_company_urls():
+    from OpportunityEngine.adapters.linkedin_bridge import LinkedInBridgeAdapter
+
+    calls = []
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "results": [{
+                    "title": "Company update",
+                    "url": "https://www.linkedin.com/feed/update/urn:li:activity:123",
+                    "snippet": "Our organization is evaluating data modernization partners.",
+                    "published_at": "2026-12-01",
+                }]
+            }
+
+    def fake_post(url, json, timeout):
+        calls.append((url, json, timeout))
+        return Response()
+
+    adapter = LinkedInBridgeAdapter("http://127.0.0.1:8765", http_post=fake_post)
+    result = adapter.expand(
+        [
+            {"url": "https://www.linkedin.com/company/example-company/"},
+            {"url": "https://www.linkedin.com/in/some-member/"},
+        ],
+        None,
+        "data modernization",
+        5,
+    )
+    assert len(calls) == 1
+    assert calls[0][1]["company_url"] == "https://www.linkedin.com/company/example-company/"
+    assert result["status"] == "ok"
+    assert result["results"][0]["source"] == "linkedin-scraper-company-feed"
+
+
+def test_linkedin_bridge_adapter_is_disabled_without_endpoint():
+    from OpportunityEngine.adapters.linkedin_bridge import LinkedInBridgeAdapter
+
+    result = LinkedInBridgeAdapter(base_url="").expand([], None, "data engineering", 5)
+    assert result["status"] == "disabled"
+    assert result["results"] == []
+
+
+def test_service_integrates_ai_review_and_facebook_scraper_results(tmp_path):
+    class FakePlanner:
+        def plan(self, kind, query, location):
+            return {
+                "mode": "AI",
+                "normalized_service": "Databricks migration consulting",
+                "related_terms": ["lakehouse migration"],
+                "buyer_intent_phrases": ["request for proposal"],
+                "facebook_hashtags": ["Databricks"],
+                "search_queries": {
+                    "facebook": "site:facebook.com Databricks migration proposal Vietnam"
+                },
+            }
+
+        def classify_results(self, kind, query, results):
+            return {
+                index: {
+                    "relevant": True,
+                    "buyer_intent": True,
+                    "confidence": "high",
+                    "reason": "The text explicitly requests a service provider.",
+                }
+                for index, _ in enumerate(results)
+            }
+
+    class FakeScraper:
+        enabled = True
+
+        def expand(self, candidates, query_plan, query, limit):
+            return {
+                "status": "ok",
+                "error": None,
+                "results": [{
+                    "title": "Need a Databricks implementation partner",
+                    "url": "https://www.facebook.com/example/posts/456",
+                    "snippet": "Our company is looking for a vendor for a Databricks migration.",
+                    "source": "facebook-scraper",
+                }],
+            }
+
+    service, adapter, _ = make_service(tmp_path, [{
+        "title": "Request for proposal: Databricks migration",
+        "url": "https://www.facebook.com/example/posts/123",
+        "snippet": "Our company is seeking an implementation partner for a Databricks migration.",
+        "source": "searxng",
+    }])
+    service.query_planner = FakePlanner()
+    service.social_adapters = {"facebook": FakeScraper()}
+
+    result = service.search_detailed(
+        "leads", "Databricks migration", location="Vietnam", sources=["facebook"]
+    )
+    assert len(adapter.queries) == 1
+    assert "site:facebook.com" in adapter.queries[0][0]
+    assert result["query_plan"]["mode"] == "AI"
+    assert result["query_plan"]["normalized_service"] == "Databricks migration consulting"
+    assert {item["url"] for item in result["results"]} == {
+        "https://www.facebook.com/example/posts/123",
+        "https://www.facebook.com/example/posts/456",
+    }
+    assert result["searches"][0]["scraper_status"] == "ok"
+    assert result["searches"][0]["scraper_result_count"] == 1
