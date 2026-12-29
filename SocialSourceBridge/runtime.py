@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import socket
 import threading
 import time
 from typing import Any
@@ -69,6 +70,14 @@ class SocialSourceBridgeRuntime:
         except (requests.RequestException, ValueError):
             return None
 
+    def _port_accepts_connections(self) -> bool:
+        """Detect an occupied port even on Windows, where SO_REUSEADDR differs."""
+        try:
+            with socket.create_connection((self.host, self.port), timeout=0.25):
+                return True
+        except OSError:
+            return False
+
     def ensure_running(self) -> dict[str, Any]:
         """Return health after reusing or starting the local bridge."""
         with self._lock:
@@ -87,6 +96,13 @@ class SocialSourceBridgeRuntime:
                     self._ownership = "external"
                     self._last_error = None
                     return self._result(True, "already_running", health=health)
+                if self._port_accepts_connections():
+                    self._ownership = "conflict"
+                    self._last_error = (
+                        "The SocialSourceBridge port is already occupied by a "
+                        "service that did not identify itself as SocialSourceBridge."
+                    )
+                    return self._result(False, "port_conflict", error=self._last_error)
 
             try:
                 self._server = make_server(
