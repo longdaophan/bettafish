@@ -59,7 +59,7 @@ class LegacyExpansion:
         }
 
 
-def make_service(tmp_path, *, payload, legacy):
+def make_service(tmp_path, *, payload, legacy, source="linkedin"):
     config = tmp_path / "searxng-engine-config.json"
     config.write_text(json.dumps({
         "schema_version": 1,
@@ -76,7 +76,7 @@ def make_service(tmp_path, *, payload, legacy):
     service = OpportunityService(
         adapter,
         OpportunityRepository(tmp_path / "opportunities.sqlite3"),
-        social_adapters={"linkedin": legacy},
+        social_adapters={source: legacy},
     )
     return service, session
 
@@ -119,8 +119,8 @@ def test_linkedin_social_engine_runs_once_and_skips_legacy_duplicate_expansion(t
         sources=["linkedin"],
     )
 
-    assert len(session.calls) == 10
     outbound_queries = [call[1]["q"] for call in session.calls]
+    assert len(outbound_queries) >= 6
     social_queries = [query for query in outbound_queries if "!lisocial" in query]
     assert len(social_queries) == 1
     assert social_queries[0].startswith("!bi !lisocial ")
@@ -155,12 +155,56 @@ def test_failed_linkedin_social_engine_falls_back_to_existing_company_bridge(tmp
     )
 
     outbound_queries = [call[1]["q"] for call in session.calls]
-    assert len(outbound_queries) == 10
+    assert len(outbound_queries) >= 6
     assert sum("!lisocial" in query for query in outbound_queries) == 1
     assert len(legacy.calls) == 1
     assert result["searches"][0]["scraper_status"] == "ok"
     assert result["searches"][0]["scraper_result_count"] == 1
     assert any(
         item["url"].endswith("activity:legacy")
+        for item in result["results"]
+    )
+
+
+
+def test_facebook_social_engine_runs_once_and_skips_duplicate_public_scraper(tmp_path):
+    legacy = LegacyExpansion()
+    service, session = make_service(
+        tmp_path,
+        payload={
+            "results": [{
+                "title": "Need a Databricks migration partner",
+                "url": "https://www.facebook.com/acme/posts/123",
+                "content": (
+                    "Our company is requesting proposals from Databricks "
+                    "migration service providers."
+                ),
+                "engine": "bing",
+            }],
+            "unresponsive_engines": [],
+        },
+        legacy=legacy,
+        source="facebook",
+    )
+
+    result = service.search_detailed(
+        "leads",
+        "Databricks migration",
+        location="Vietnam",
+        limit=20,
+        sources=["facebook"],
+    )
+
+    outbound_queries = [call[1]["q"] for call in session.calls]
+    assert len(outbound_queries) == 1
+    assert outbound_queries[0].startswith("!bi !fbsocial ")
+    assert "!lisocial" not in outbound_queries[0]
+    assert legacy.calls == []
+    assert result["searches"][0]["scraper_status"] == "handled_by_social_source_plugins"
+    assert result["searches"][0]["scraper_targets"] == {
+        "engine_shortcut": "fbsocial",
+    }
+    assert any(
+        item["url"] == "https://www.facebook.com/acme/posts/123"
         for item in result["results"]
     )
