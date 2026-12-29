@@ -97,7 +97,7 @@ def _post_payload(*, social_engine_error=False):
     }
     if social_engine_error:
         payload["unresponsive_engines"] = [[
-            "bettafish_linkedin_social",
+            "bettafish-linkedin-social",
             "HTTP 502 from local social bridge",
         ]]
     return payload
