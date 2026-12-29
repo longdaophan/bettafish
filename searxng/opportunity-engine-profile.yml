@@ -38,6 +38,7 @@ engines:
   # Install SocialSourceBridge before enabling their shortcuts in BettaFish.
   - name: bettafish-facebook-social
     engine: json_engine
+    enable_http: true  # Required for the loopback HTTP bridge URL.
     shortcut: fbsocial
     categories: [general]
     disabled: false
@@ -50,6 +51,7 @@ engines:
     content_query: snippet
   - name: bettafish-linkedin-social
     engine: json_engine
+    enable_http: true  # Required for the loopback HTTP bridge URL.
     shortcut: lisocial
     categories: [general]
     disabled: false
