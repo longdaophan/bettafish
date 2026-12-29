@@ -210,6 +210,18 @@ def check_social_integrations(
             else:
                 state = "ready"
 
+            route_error = None
+            if state == "engine_not_invoked":
+                legacy_name = config["engine"].replace("-", "_")
+                route_error = (
+                    f"SearXNG did not invoke the expected engine "
+                    f"'{config['engine']}' via '!{config['shortcut']}'. "
+                    f"The running SearXNG settings may still contain the legacy "
+                    f"underscore name '{legacy_name}' or may not have been "
+                    "reloaded after the hyphenated profile was applied. "
+                    "Reapply the BettaFish SearXNG profile and restart SearXNG."
+                )
+
             engine_results[provider] = {
                 "status": state,
                 "engine_name": config["engine"],
@@ -222,7 +234,7 @@ def check_social_integrations(
                 "result_count": len(search_payload.get("results", []))
                     if isinstance(search_payload, dict) else 0,
                 "unresponsive_engine_errors": failures,
-                "error": search_error or latest_error,
+                "error": search_error or latest_error or route_error,
             }
 
         success = all(item["status"] == "ready" for item in engine_results.values())
