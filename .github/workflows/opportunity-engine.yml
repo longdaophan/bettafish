@@ -31,7 +31,7 @@ jobs:
       - name: Run social SearXNG routing and config tests
         run: python -m pytest -q tests/test_social_searxng_routing.py tests/test_social_shortcuts_config.py tests/test_searxng_engine_config.py tests/test_searxng_engine_profile.py tests/test_apply_searxng_profile.py
       - name: Run Opportunity Engine social integration tests
-        run: python -m pytest -q tests/test_social_opportunity_integration.py
+        run: python -m pytest -q tests/test_social_opportunity_integration.py tests/test_social_source_runtime.py
       - name: Run Opportunity Engine tests
         run: python -m pytest -q tests/test_tls_bootstrap.py tests/test_linkedin_bridge_startup.py tests/test_social_access_handling.py tests/test_opportunity_engine.py tests/test_searxng_query_safety.py tests/test_windows_ca_bundle.py
       - name: Run SearXNG engine smoke-test regressions
@@ -51,4 +51,4 @@ jobs:
       - name: Install TLS bootstrap test dependencies
         run: python -m pip install pytest truststore==0.10.5 uvicorn certifi
       - name: Verify Windows TLS and LinkedIn bridge startup
-        run: python -m pytest -q tests/test_tls_bootstrap.py tests/test_linkedin_bridge_startup.py tests/test_windows_ca_bundle.py
+        run: python -m pytest -q tests/test_tls_bootstrap.py tests/test_linkedin_bridge_startup.py tests/test_windows_ca_bundle.py tests/test_social_source_runtime.py
