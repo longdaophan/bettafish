@@ -50,9 +50,9 @@ class LegacyExpansion:
         return {
             "status": "ok",
             "results": [{
-                "title": "Legacy company feed result",
+                "title": "Request for proposals: Databricks migration services",
                 "url": "https://www.linkedin.com/feed/update/urn:li:activity:legacy",
-                "snippet": "We are requesting proposals for Databricks migration.",
+                "snippet": "Our procurement team invites qualified service providers to submit a proposal for Databricks migration.",
                 "source": "legacy-bridge",
             }],
             "targets": {"bridge_requests": 1},
@@ -173,7 +173,7 @@ def test_facebook_social_engine_runs_once_and_skips_duplicate_public_scraper(tmp
         tmp_path,
         payload={
             "results": [{
-                "title": "Need a Databricks migration partner",
+                "title": "Request for proposals: Databricks migration services",
                 "url": "https://www.facebook.com/acme/posts/123",
                 "content": (
                     "Our company is requesting proposals from Databricks "
