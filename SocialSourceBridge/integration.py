@@ -201,10 +201,13 @@ def check_social_integrations(
 
             if search_error:
                 state = "searxng_error"
+            elif failures:
+                # SearXNG can register and invoke the JSON engine but reject
+                # its HTTP request before it reaches the bridge. Surface that
+                # engine-level failure instead of mislabeling it as uninvoked.
+                state = "engine_upstream_error"
             elif not request_reached_bridge:
                 state = "engine_not_invoked"
-            elif failures:
-                state = "engine_upstream_error"
             elif not plugin_ready:
                 state = "plugin_not_ready"
             else:
