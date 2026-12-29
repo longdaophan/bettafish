@@ -240,6 +240,7 @@ def test_live_route_check_reports_engine_http_failure_before_bridge_miss():
     assert facebook["bridge_request_observed"] is False
     assert facebook["unresponsive_engine_errors"]
     assert "enable_http: true" in facebook["unresponsive_engine_errors"][0]
+    assert "enable_http: true" in facebook["error"]
 
 def test_live_route_check_distinguishes_unregistered_engine():
     bridge_application = make_bridge_app()
