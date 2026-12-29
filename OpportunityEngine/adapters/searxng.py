@@ -40,10 +40,10 @@ def _targeted_social_shortcuts(query: str, configured: tuple[str, ...]) -> tuple
     """Select only the social custom engine relevant to a site-restricted query."""
     lowered = query.casefold()
     output = []
-    if re.search(r"\\bsite\\s*:\\s*(?:www\\.)?facebook\\.com(?=/|\\s|$|\\?)", lowered):
+    if re.search(r"\bsite\s*:\s*(?:www\.)?facebook\.com(?=/|\s|$|\?)", lowered):
         if "fbsocial" in configured:
             output.append("fbsocial")
-    if re.search(r"\\bsite\\s*:\\s*(?:www\\.)?linkedin\\.com(?=/|\\s|$|\\?)", lowered):
+    if re.search(r"\bsite\s*:\s*(?:www\.)?linkedin\.com(?=/|\s|$|\?)", lowered):
         if "lisocial" in configured:
             output.append("lisocial")
     return tuple(output)
@@ -82,7 +82,7 @@ class SearXNGAdapter:
         )
         self.engine_config_path = engine_config_path
 
-    def search(self, query: str, limit: int = 20) -> SearXNGResults:
+    def search(\n        self,\n        query: str,\n        limit: int = 20,\n        *,\n        include_social: bool | None = None,\n    ) -> SearXNGResults:
         query = sanitize_searxng_query(query)
         if not query:
             raise ValueError("Search query cannot be empty after removing SearXNG bang directives.")

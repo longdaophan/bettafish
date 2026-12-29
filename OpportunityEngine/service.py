@@ -358,6 +358,36 @@ def intent_level(score: int, signals: list[str]) -> str:
     return "early signal"
 
 
+_SOCIAL_SOURCE_SHORTCUTS = {
+    "facebook": "fbsocial",
+    "linkedin": "lisocial",
+}
+
+
+def _social_engine_route_is_active(source: str, diagnostics: dict[str, Any]) -> bool:
+    """Return true when the matching SearXNG JSON engine was selected and did not fail."""
+    shortcut = _SOCIAL_SOURCE_SHORTCUTS.get(source)
+    if not shortcut or not isinstance(diagnostics, dict):
+        return False
+    selected = diagnostics.get("selected_social_engine_shortcuts", [])
+    if not isinstance(selected, list) or shortcut not in selected:
+        return False
+    expected_name = f"bettafish_{source}_social"
+    failures = diagnostics.get("unresponsive_engines", [])
+    if not isinstance(failures, list):
+        return True
+    for failure in failures:
+        if isinstance(failure, dict):
+            engine = _clean(failure.get("engine") or "").casefold()
+        elif isinstance(failure, (list, tuple)):
+            engine = _clean(failure[0] if failure else "").casefold()
+        else:
+            engine = _clean(failure).casefold()
+        if shortcut in engine or expected_name in engine:
+            return False
+    return True
+
+
 class OpportunityService:
     def __init__(
         self,
@@ -370,6 +400,23 @@ class OpportunityService:
         self.repository = repository
         self.query_planner = query_planner
         self.social_adapters = social_adapters or {}
+
+    def _search_query(
+        self,
+        source: str,
+        index: int,
+        query: str,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        """Run one SearXNG query, invoking a social JSON engine only once per source."""
+        if isinstance(self.adapter, SearXNGAdapter):
+            include_social = index == 0 and source in _SOCIAL_SOURCE_SHORTCUTS
+            return self.adapter.search(
+                query,
+                limit,
+                include_social=include_social,
+            )
+        return self.adapter.search(query, limit)
 
     def search(
         self,
@@ -458,7 +505,13 @@ class OpportunityService:
         max_workers = min(len(tasks), load_search_concurrency())
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             futures = {
-                pool.submit(self.adapter.search, search_query, per_query_limit): (source, index, search_query)
+                pool.submit(
+                    self._search_query,
+                    source,
+                    index,
+                    search_query,
+                    per_query_limit,
+                ): (source, index, search_query)
                 for source, index, search_query in tasks
             }
             for future in as_completed(futures):
@@ -473,6 +526,15 @@ class OpportunityService:
                     query_failures[source].append(
                         f"{search_query[:120]}: {type(exc).__name__}: {str(exc)[:160]}"
                     )
+
+        social_engine_sources = {
+            source
+            for source, entries in query_engine_diagnostics.items()
+            if any(
+                _social_engine_route_is_active(source, entry)
+                for entry in entries.values()
+            )
+        }
 
         query_results: dict[str, list[dict[str, Any]]] = {}
         query_errors: dict[str, str] = {}
@@ -542,6 +604,20 @@ class OpportunityService:
         if kind == "leads":
             for source_key in ("facebook", "linkedin"):
                 if source_key not in query_results:
+                    continue
+                if source_key in social_engine_sources:
+                    scraper_details[source_key] = {
+                        "status": "handled_by_social_source_plugins",
+                        "result_count": 0,
+                        "error": None,
+                        "message": (
+                            "The SearXNG social JSON engine handled this source; "
+                            "legacy expansion was skipped to avoid duplicate requests."
+                        ),
+                        "targets": {
+                            "engine_shortcut": _SOCIAL_SOURCE_SHORTCUTS[source_key],
+                        },
+                    }
                     continue
                 social_adapter = self.social_adapters.get(source_key)
                 if social_adapter is None:

@@ -108,3 +108,22 @@ def test_social_engine_routing_is_case_insensitive_and_requires_exact_domain(tmp
         "!bi !lisocial SITE:LINKEDIN.COM/posts SAP",
         "!bi site:linkedin.com.evil.example/posts SAP",
     ]
+
+
+def test_targeted_social_routing_can_be_disabled_for_a_single_query(tmp_path):
+    config = tmp_path / "engines.json"
+    _write_config(config)
+    session = FakeSession()
+
+    result = SearXNGAdapter(
+        session=session,
+        engine_config_path=config,
+    ).search(
+        "site:facebook.com/posts SAP consulting",
+        include_social=False,
+    )
+
+    assert session.queries == [
+        "!bi site:facebook.com/posts SAP consulting"
+    ]
+    assert result.diagnostics["selected_social_engine_shortcuts"] == []
