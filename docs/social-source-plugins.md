@@ -18,7 +18,10 @@ BettaFish application starts (`python app.py`), it starts the bridge inside
 the main process on a managed background thread. On shutdown, BettaFish stops
 only the bridge instance it owns. If a separately started bridge is already
 healthy on the configured port, BettaFish reuses it and does not create a
-duplicate or stop that external process.
+duplicate or stop that external process. A manually launched bridge from an
+older repository revision is rejected as incompatible; stop that old process
+once with Ctrl+C before starting BettaFish so the main application can own the
+current bridge runtime.
 
 - `GET /health` — service status and per-platform HTTP search request counters.
 - `GET /plugins` — plugin readiness and per-plugin diagnostics.
