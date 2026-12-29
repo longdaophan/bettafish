@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from threading import Lock
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -19,6 +20,8 @@ _MAX_LIMIT = 50
 class SocialSourceService:
     def __init__(self, registry: PluginRegistry):
         self.registry = registry
+        self._metrics_lock = Lock()
+        self._search_request_counts = {"facebook": 0, "linkedin": 0}
 
     def health_check(self) -> dict[str, Any]:
         plugins = self.registry.diagnostics(include_health=False)
@@ -33,13 +36,21 @@ class SocialSourceService:
             "plugin_count": len(self.registry.all()),
             "ready_plugin_count": ready,
             "load_error_count": len(self.registry.load_errors),
+            "search_request_counts": self.search_request_counts(),
         }
+
+    def search_request_counts(self) -> dict[str, int]:
+        """Return aggregate, non-query-bearing counters for live route diagnostics."""
+        with self._metrics_lock:
+            return dict(self._search_request_counts)
 
     def plugin_statuses(self) -> list[dict[str, Any]]:
         return self.registry.diagnostics(include_health=True)
 
     def search(self, provider: str, query: str, limit: Any = 20) -> dict[str, Any]:
         platform = self._validate_provider(provider)
+        with self._metrics_lock:
+            self._search_request_counts[platform] += 1
         text = " ".join(str(query or "").split())
         if not text:
             raise ValueError("query must not be empty.")
