@@ -169,6 +169,23 @@ def test_runtime_does_not_take_over_a_port_owned_by_another_http_service():
     assert runtime._server is None
 
 
+def test_runtime_rejects_an_outdated_separately_started_bridge():
+    outdated = Flask("outdated-social-source-bridge")
+
+    @outdated.get("/health")
+    def health():
+        return jsonify({"provider": "social-source-bridge"})
+
+    with serve_http(outdated) as url:
+        port = int(url.rsplit(":", 1)[1])
+        runtime = SocialSourceBridgeRuntime(port=port, startup_timeout=1)
+        result = runtime.ensure_running()
+
+    assert result["ok"] is False
+    assert result["status"] == "port_conflict"
+    assert "outdated bridge" in result["error"]
+
+
 def test_live_searxng_json_route_reaches_bridge_over_real_http():
     bridge_application = make_bridge_app()
     with serve_http(bridge_application) as bridge_url:
