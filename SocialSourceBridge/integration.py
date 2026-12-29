@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import uuid
 from typing import Any
 
 import requests
@@ -136,7 +137,11 @@ def check_social_integrations(
             plugin_ready = plugin_status in {"ready", "available", "degraded"}
             before = int(baseline_counts.get(provider, 0) or 0)
 
-            query = f"!{config['shortcut']} bettafish-social-bridge-health-check"
+            probe_id = uuid.uuid4().hex
+            query = (
+                f"!{config['shortcut']} "
+                f"bettafish-social-bridge-health-check-{probe_id}"
+            )
             search_payload: dict[str, Any] | None = None
             search_error: str | None = None
             # Keep the query as a real SearXNG search parameter. This exercises
@@ -173,7 +178,17 @@ def check_social_integrations(
                 if isinstance(latest_health, dict) else {}
             )
             after = int(latest_counts.get(provider, 0) or 0) if isinstance(latest_counts, dict) else before
-            request_reached_bridge = after > before
+            latest_probes = (
+                latest_health.get("search_probe_ids", {})
+                if isinstance(latest_health, dict) else {}
+            )
+            provider_probes = (
+                latest_probes.get(provider, [])
+                if isinstance(latest_probes, dict) else []
+            )
+            request_reached_bridge = (
+                isinstance(provider_probes, list) and probe_id in provider_probes
+            )
             failures = (
                 _engine_failures(search_payload, config["engine"])
                 if isinstance(search_payload, dict) else []
@@ -198,6 +213,7 @@ def check_social_integrations(
                 "plugin_status": plugin_status,
                 "plugin_ready": plugin_ready,
                 "bridge_request_observed": request_reached_bridge,
+                "bridge_request_count_delta": max(0, after - before),
                 "result_count": len(search_payload.get("results", []))
                     if isinstance(search_payload, dict) else 0,
                 "unresponsive_engine_errors": failures,
