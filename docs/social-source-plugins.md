@@ -41,6 +41,11 @@ The file `searxng/opportunity-engine-profile.yml` defines two custom
 | `!fbsocial` | Facebook posts, Page discovery, optional public scraper | `/search?provider=facebook` |
 | `!lisocial` | LinkedIn public posts, company Page discovery, optional company-feed expander | `/search?provider=linkedin` |
 
+The registered SearXNG engine names are `bettafish-facebook-social` and
+`bettafish-linkedin-social`. They deliberately use hyphens: SearXNG's engine
+loader rejects engine names containing underscores. The profile installer
+also removes the old underscore-named entries during migration.
+
 SearXNG's JSON engine maps `results`, `url`, `title`, and `snippet` using
 its documented JSON query settings. The profile uses the generic
 `json_engine` shipped by SearXNG; no custom SearXNG Python code is required.
