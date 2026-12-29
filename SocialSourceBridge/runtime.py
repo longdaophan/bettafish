@@ -104,7 +104,7 @@ class SocialSourceBridgeRuntime:
                     daemon=True,
                 )
                 self._thread.start()
-            except OSError as exc:
+            except (OSError, SystemExit):
                 self._server = None
                 self._thread = None
                 self._ownership = "conflict"
