@@ -85,6 +85,24 @@ class SocialSourceService:
             raise ValueError("limit must be an integer.") from exc
         max_results = max(1, min(max_results, _MAX_LIMIT))
 
+        # Startup integration checks use a random probe token to verify that
+        # SearXNG dispatches the custom engine to this bridge. That check must
+        # not fan back out into SearXNG's general engines: doing so creates a
+        # nested search while SearXNG is waiting for this HTTP response, and
+        # can exceed the parent engine's request timeout (especially for
+        # LinkedIn, which normally searches more than one URL pattern).
+        if probe_match:
+            return {
+                "provider": platform,
+                "query": text,
+                "status": "ok",
+                "count": 0,
+                "results": [],
+                "plugins": [],
+                "probe": True,
+                "message": "Bridge health probe recorded; upstream search skipped.",
+            }
+
         results: list[dict[str, Any]] = []
         seen: set[str] = set()
         diagnostics: list[dict[str, Any]] = []
