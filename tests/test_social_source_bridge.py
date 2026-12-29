@@ -133,6 +133,63 @@ def test_startup_health_probe_is_recorded_without_running_upstream_search(provid
     assert service.search_probe_ids()[provider] == [token]
 
 
+def test_linkedin_post_search_has_priority_over_company_feed_results():
+    class LinkedInResultPlugin(SocialSourcePlugin):
+        platform = "linkedin"
+        capabilities = frozenset({"search"})
+
+        def __init__(self, plugin_id, priority, url):
+            self.plugin_id = plugin_id
+            self.search_priority = priority
+            self.url = url
+            self.called = False
+
+        def is_installed(self):
+            return True
+
+        def is_configured(self):
+            return True
+
+        def search(self, query, limit=20):
+            self.called = True
+            return {
+                "status": "ok",
+                "results": [{
+                    "title": self.plugin_id,
+                    "url": self.url,
+                    "snippet": "A public LinkedIn post relevant to the search.",
+                }],
+            }
+
+        def extract(self, url):
+            return {"status": "empty"}
+
+    company_feed = LinkedInResultPlugin(
+        "linkedin_company_bridge",
+        80,
+        "https://www.linkedin.com/posts/company_update-123",
+    )
+    public_post_index = LinkedInResultPlugin(
+        "linkedin_search_index",
+        10,
+        "https://www.linkedin.com/posts/member_update-456",
+    )
+    registry = PluginRegistry()
+    # Deliberately register company enrichment first to prove ordering is
+    # determined by search_priority, not import/registration order.
+    registry.register(company_feed)
+    registry.register(public_post_index)
+
+    result = SocialSourceService(registry).search(
+        "linkedin", "SAP implementation partner", limit=1
+    )
+
+    assert result["count"] == 1
+    assert result["results"][0]["url"].endswith("member_update-456")
+    assert public_post_index.called is True
+    assert company_feed.called is False
+
+
 def test_unconfigured_plugin_is_skipped_without_raising():
     registry = PluginRegistry()
     registry.register(FakePlugin(configured=False))
