@@ -55,8 +55,8 @@ def test_profile_merge_adds_social_engines_and_preserves_local_settings(tmp_path
     changed = apply_profile(settings_path, PROFILE)
 
     assert set(changed) == {
-        "bettafish_facebook_social",
-        "bettafish_linkedin_social",
+        "bettafish-facebook-social",
+        "bettafish-linkedin-social",
     }
     actual = _read_settings(settings_path)
     assert actual["server"] == _base_settings()["server"]
@@ -66,18 +66,18 @@ def test_profile_merge_adds_social_engines_and_preserves_local_settings(tmp_path
     social = {
         entry["name"]: entry
         for entry in actual["engines"]
-        if entry["name"].startswith("bettafish_")
+        if entry["name"].startswith("bettafish-")
     }
     assert set(social) == {
-        "bettafish_facebook_social",
-        "bettafish_linkedin_social",
+        "bettafish-facebook-social",
+        "bettafish-linkedin-social",
     }
-    assert social["bettafish_facebook_social"]["shortcut"] == "fbsocial"
-    assert social["bettafish_linkedin_social"]["shortcut"] == "lisocial"
-    assert social["bettafish_facebook_social"]["search_url"] == (
+    assert social["bettafish-facebook-social"]["shortcut"] == "fbsocial"
+    assert social["bettafish-linkedin-social"]["shortcut"] == "lisocial"
+    assert social["bettafish-facebook-social"]["search_url"] == (
         "http://127.0.0.1:8766/search?provider=facebook&query={query}"
     )
-    assert social["bettafish_linkedin_social"]["search_url"] == (
+    assert social["bettafish-linkedin-social"]["search_url"] == (
         "http://127.0.0.1:8766/search?provider=linkedin&query={query}"
     )
     assert actual["search"]["formats"] == ["html", "json"]
@@ -113,10 +113,10 @@ def test_profile_merge_retargets_bridge_port_and_keeps_query_template(tmp_path):
         entry["name"]: entry
         for entry in _read_settings(settings_path)["engines"]
     }
-    assert engines["bettafish_facebook_social"]["search_url"] == (
+    assert engines["bettafish-facebook-social"]["search_url"] == (
         "http://127.0.0.1:9876/search?provider=facebook&query={query}"
     )
-    assert engines["bettafish_linkedin_social"]["search_url"] == (
+    assert engines["bettafish-linkedin-social"]["search_url"] == (
         "http://127.0.0.1:9876/search?provider=linkedin&query={query}"
     )
 
@@ -125,7 +125,7 @@ def test_profile_merge_updates_existing_social_engine_and_preserves_extra_keys(t
     settings_path = tmp_path / "settings.yml"
     payload = _base_settings()
     payload["engines"].append({
-        "name": "bettafish_facebook_social",
+        "name": "bettafish-facebook-social",
         "engine": "old_engine",
         "shortcut": "old",
         "local_extra_setting": "preserve",
@@ -137,7 +137,7 @@ def test_profile_merge_updates_existing_social_engine_and_preserves_extra_keys(t
     actual = _read_settings(settings_path)
     facebook = [
         item for item in actual["engines"]
-        if item["name"] == "bettafish_facebook_social"
+        if item["name"] == "bettafish-facebook-social"
     ]
     assert len(facebook) == 1
     assert facebook[0]["engine"] == "json_engine"
