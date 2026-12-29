@@ -211,6 +211,36 @@ def test_live_searxng_json_route_reaches_bridge_over_real_http():
             }
 
 
+
+
+def test_live_route_check_reports_engine_http_failure_before_bridge_miss():
+    bridge_application = make_bridge_app()
+    with serve_http(bridge_application) as bridge_url:
+        failing_searxng = Flask("searxng-http-rejected")
+
+        @failing_searxng.get("/search")
+        def search():
+            return jsonify({
+                "results": [],
+                "unresponsive_engines": [[
+                    "bettafish-facebook-social",
+                    "HTTP scheme is disabled for this engine; set enable_http: true",
+                ]],
+            })
+
+        with serve_http(failing_searxng) as searxng_url:
+            result = check_social_integrations(
+                searxng_base_url=searxng_url,
+                bridge_base_url=bridge_url,
+                timeout=3,
+            )
+
+    facebook = result["engines"]["facebook"]
+    assert facebook["status"] == "engine_upstream_error"
+    assert facebook["bridge_request_observed"] is False
+    assert facebook["unresponsive_engine_errors"]
+    assert "enable_http: true" in facebook["unresponsive_engine_errors"][0]
+
 def test_live_route_check_distinguishes_unregistered_engine():
     bridge_application = make_bridge_app()
     with serve_http(bridge_application) as bridge_url:
