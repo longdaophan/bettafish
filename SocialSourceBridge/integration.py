@@ -212,14 +212,14 @@ def check_social_integrations(
 
             route_error = None
             if state == "engine_not_invoked":
-                legacy_name = config["engine"].replace("-", "_")
                 route_error = (
-                    f"SearXNG did not invoke the expected engine "
-                    f"'{config['engine']}' via '!{config['shortcut']}'. "
-                    f"The running SearXNG settings may still contain the legacy "
-                    f"underscore name '{legacy_name}' or may not have been "
-                    "reloaded after the hyphenated profile was applied. "
-                    "Reapply the BettaFish SearXNG profile and restart SearXNG."
+                    f"SearXNG did not dispatch '!{config['shortcut']}' to the "
+                    f"'{config['engine']}' JSON engine. Its search_url targets "
+                    "the local HTTP bridge (http://127.0.0.1), so the engine "
+                    "must explicitly set enable_http: true. Also verify that "
+                    "the engine is enabled, its shortcut is unique, and the "
+                    "running SearXNG process has reloaded settings.yml. "
+                    "Reapply the BettaFish profile and restart SearXNG."
                 )
 
             engine_results[provider] = {
