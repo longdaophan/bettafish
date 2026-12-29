@@ -49,6 +49,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install TLS bootstrap test dependencies
-        run: python -m pip install pytest truststore==0.10.5 uvicorn certifi
+        run: python -m pip install pytest Flask requests PyYAML truststore==0.10.5 uvicorn certifi
       - name: Verify Windows TLS and LinkedIn bridge startup
         run: python -m pytest -q tests/test_tls_bootstrap.py tests/test_linkedin_bridge_startup.py tests/test_windows_ca_bundle.py tests/test_social_source_runtime.py
