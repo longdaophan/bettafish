@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from threading import Lock
 from typing import Any
 from urllib.parse import urlsplit
@@ -22,6 +23,11 @@ class SocialSourceService:
         self.registry = registry
         self._metrics_lock = Lock()
         self._search_request_counts = {"facebook": 0, "linkedin": 0}
+        self._search_probe_ids = {"facebook": [], "linkedin": []}
+        self._probe_pattern = re.compile(
+            r"\\bbettafish-social-bridge-health-check-([a-f0-9]{32})\\b",
+            re.IGNORECASE,
+        )
 
     def health_check(self) -> dict[str, Any]:
         plugins = self.registry.diagnostics(include_health=False)
@@ -37,6 +43,7 @@ class SocialSourceService:
             "ready_plugin_count": ready,
             "load_error_count": len(self.registry.load_errors),
             "search_request_counts": self.search_request_counts(),
+            "search_probe_ids": self.search_probe_ids(),
         }
 
     def search_request_counts(self) -> dict[str, int]:
@@ -44,16 +51,29 @@ class SocialSourceService:
         with self._metrics_lock:
             return dict(self._search_request_counts)
 
+    def search_probe_ids(self) -> dict[str, list[str]]:
+        """Expose only random health-check tokens, never user search text."""
+        with self._metrics_lock:
+            return {
+                provider: list(tokens)
+                for provider, tokens in self._search_probe_ids.items()
+            }
+
     def plugin_statuses(self) -> list[dict[str, Any]]:
         return self.registry.diagnostics(include_health=True)
 
     def search(self, provider: str, query: str, limit: Any = 20) -> dict[str, Any]:
         platform = self._validate_provider(provider)
-        with self._metrics_lock:
-            self._search_request_counts[platform] += 1
         text = " ".join(str(query or "").split())
         if not text:
             raise ValueError("query must not be empty.")
+        probe_match = self._probe_pattern.search(text)
+        with self._metrics_lock:
+            self._search_request_counts[platform] += 1
+            if probe_match:
+                tokens = self._search_probe_ids[platform]
+                tokens.append(probe_match.group(1).lower())
+                del tokens[:-20]
         if len(text) > 700:
             raise ValueError("query must be 700 characters or fewer.")
         if isinstance(limit, bool):
