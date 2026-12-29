@@ -50,6 +50,12 @@ def _validate_and_retarget_engine(
         raise ValueError(f"Unexpected social engine name for {expected_name}.")
     if engine.get("engine") != "json_engine":
         raise ValueError(f"{expected_name} must use SearXNG's json_engine.")
+    # The local bridge endpoint is HTTP on loopback. SearXNG disables HTTP
+    # for engines by default, so this must be explicitly enabled per engine.
+    if engine.get("enable_http") is not True:
+        raise ValueError(
+            f"{expected_name} must set enable_http: true for the local HTTP bridge."
+        )
     if engine.get("shortcut") != expected_shortcut:
         raise ValueError(f"{expected_name} has an unexpected shortcut.")
     if engine.get("disabled") is not False:
