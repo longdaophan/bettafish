@@ -98,6 +98,7 @@ class LinkedInRSSPlugin(SocialSourcePlugin):
     description = "Search user-configured external RSS feeds containing public LinkedIn post links."
     capabilities = frozenset({"search"})
     allowed_domains = ("linkedin.com",)
+    search_priority = 20
     timeout = 10
     max_feed_bytes = 1_000_000
 
