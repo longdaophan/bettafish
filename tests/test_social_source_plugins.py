@@ -62,25 +62,25 @@ def test_facebook_page_discovery_search_is_separate_from_post_search():
     assert "company OR official OR business OR page" in index.queries[0][0]
 
 
-def test_linkedin_index_queries_both_public_posts_and_feed_updates():
-    index = FakeIndex([
-        [{
+def test_linkedin_index_queries_public_posts_and_feed_updates_in_one_request():
+    index = FakeIndex([[
+        {
             "title": "LinkedIn post",
             "url": "https://www.linkedin.com/posts/acme_sap-123",
             "snippet": "Our team requests an SAP partner.",
-        }],
-        [{
+        },
+        {
             "title": "LinkedIn feed update",
             "url": "https://www.linkedin.com/feed/update/urn:li:activity:99",
             "snippet": "We need SAP migration services.",
-        }],
-    ])
+        },
+    ]])
     plugin = LinkedInSearchIndexPlugin(index)
     result = plugin.search("SAP partner", 10)
 
-    assert len(index.queries) == 2
-    assert "site:linkedin.com/posts" in index.queries[0][0]
-    assert "site:linkedin.com/feed/update" in index.queries[1][0]
+    assert len(index.queries) == 1
+    assert "(site:linkedin.com/posts OR site:linkedin.com/feed/update)" in index.queries[0][0]
+    assert "SAP partner" in index.queries[0][0]
     assert result["status"] == "ok"
     assert len(result["results"]) == 2
 
