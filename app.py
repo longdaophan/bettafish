@@ -810,8 +810,12 @@ if __name__ == '__main__':
         for provider, details in social_integration.get("engines", {}).items():
             print(
                 f"  {provider}: {details.get('status')} "
-                f"(bridge request observed: {details.get('bridge_request_observed')})"
+                f"(SearXNG engine: {details.get('engine_name')}; "
+                f"shortcut: {details.get('shortcut')}; "
+                f"bridge request observed: {details.get('bridge_request_observed')})"
             )
+            if details.get("error"):
+                print(f"    detail: {details['error']}")
 
     print("Starting Streamlit applications...")
     
