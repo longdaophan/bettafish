@@ -66,6 +66,8 @@ class SocialSourceBridgeRuntime:
                 return None
             if payload.get("provider") != "social-source-bridge":
                 return None
+            if payload.get("api_version") != 2 or not isinstance(payload.get("search_probe_ids"), dict):
+                return None
             return payload
         except (requests.RequestException, ValueError):
             return None
@@ -99,8 +101,8 @@ class SocialSourceBridgeRuntime:
                 if self._port_accepts_connections():
                     self._ownership = "conflict"
                     self._last_error = (
-                        "The SocialSourceBridge port is already occupied by a "
-                        "service that did not identify itself as SocialSourceBridge."
+                        "The SocialSourceBridge port is occupied by another service "
+                        "or an outdated bridge. Stop that process and restart BettaFish."
                     )
                     return self._result(False, "port_conflict", error=self._last_error)
 
