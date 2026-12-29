@@ -237,7 +237,7 @@ def check_social_integrations(
                 "result_count": len(search_payload.get("results", []))
                     if isinstance(search_payload, dict) else 0,
                 "unresponsive_engine_errors": failures,
-                "error": search_error or latest_error or route_error,
+                "error": search_error or latest_error or route_error or ("; ".join(failures[:3]) if failures else None),
             }
 
         success = all(item["status"] == "ready" for item in engine_results.values())
