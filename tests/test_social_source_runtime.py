@@ -198,8 +198,16 @@ def test_live_route_check_distinguishes_unregistered_engine():
     bridge_application = make_bridge_app()
     with serve_http(bridge_application) as bridge_url:
         unrelated = Flask("no-social-engine")
+
         @unrelated.get("/search")
         def search():
+            # Simulate unrelated concurrent bridge use. The health check must
+            # not mistake a counter increment for successful !bang routing.
+            requests.get(
+                f"{bridge_url}/search",
+                params={"provider": "facebook", "query": "ordinary concurrent search"},
+                timeout=3,
+            ).raise_for_status()
             return jsonify({"results": [], "unresponsive_engines": []})
 
         with serve_http(unrelated) as searxng_url:
@@ -210,4 +218,6 @@ def test_live_route_check_distinguishes_unregistered_engine():
             )
             assert result["ok"] is False
             assert result["engines"]["facebook"]["status"] == "engine_not_invoked"
+            assert result["engines"]["facebook"]["bridge_request_count_delta"] == 1
+            assert result["engines"]["facebook"]["bridge_request_observed"] is False
             assert result["engines"]["linkedin"]["status"] == "engine_not_invoked"
