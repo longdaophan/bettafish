@@ -13,6 +13,8 @@ class SocialSourcePlugin:
     description = ""
     capabilities: frozenset[str] = frozenset()
     allowed_domains: tuple[str, ...] = ()
+    # Lower values run first when the bridge aggregates multiple search sources.
+    search_priority = 100
 
     def is_installed(self) -> bool:
         return True
