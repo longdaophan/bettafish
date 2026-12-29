@@ -176,5 +176,6 @@ def test_plugin_factory_discovery_includes_bundled_plugins():
         "linkedin_search_index",
         "linkedin_company_discovery",
         "linkedin_company_bridge",
+        "linkedin_rss",
     }.issubset(ids)
     assert not registry.load_errors

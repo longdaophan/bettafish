@@ -13,6 +13,7 @@ from SocialSourceBridge.plugins.linkedin_company_discovery import (
     LinkedInCompanyDiscoveryPlugin,
 )
 from SocialSourceBridge.plugins.linkedin_search_index import LinkedInSearchIndexPlugin
+from SocialSourceBridge.plugins.linkedin_rss import LinkedInRSSPlugin
 from SocialSourceBridge.plugins.facebook_guest_reader import FacebookGuestReaderPlugin
 from SocialSourceBridge.plugins.linkedin_guest_reader import LinkedInGuestReaderPlugin
 from SocialSourceBridge.registry import PluginRegistry
@@ -307,3 +308,126 @@ def test_guest_reader_returns_empty_when_html_contains_no_public_text(monkeypatc
         "https://www.facebook.com/acme/posts/123"
     )
     assert result["status"] == "empty"
+
+
+
+def test_linkedin_rss_plugin_is_skipped_when_no_feed_urls_are_configured(monkeypatch):
+    monkeypatch.delenv("BETTAFISH_LINKEDIN_RSS_FEEDS", raising=False)
+    plugin = LinkedInRSSPlugin()
+
+    assert plugin.is_configured() is False
+    assert plugin.health_check()["status"] == "not_configured"
+    assert plugin.search("Databricks migration")["status"] == "not_configured"
+
+
+def test_linkedin_rss_plugin_parses_rss_and_atom_and_filters_non_linkedin_items(monkeypatch):
+    monkeypatch.setenv(
+        "BETTAFISH_LINKEDIN_RSS_FEEDS",
+        "https://feeds.example/rss.xml;https://feeds.example/atom.xml",
+    )
+    rss = (
+        "<rss version='2.0'><channel><title>Public posts</title>"
+        "<item><title>Databricks migration RFP</title>"
+        "<link>https://www.linkedin.com/posts/acme_rfp-123</link>"
+        "<description><![CDATA[Our procurement team requests a migration proposal.]]></description>"
+        "<pubDate>Tue, 20 Dec 2026 10:00:00 GMT</pubDate></item>"
+        "<item><title>Wrong platform</title>"
+        "<link>https://example.com/posts/other</link>"
+        "<description>Databricks migration</description></item>"
+        "</channel></rss>"
+    )
+    atom = (
+        "<feed xmlns='http://www.w3.org/2005/Atom'>"
+        "<entry><title>Databricks migration project</title>"
+        "<link rel='alternate' href='https://www.linkedin.com/feed/update/urn:li:activity:456'/>"
+        "<summary>Our company is seeking a Databricks migration partner.</summary>"
+        "<published>2026-12-21T00:00:00Z</published></entry>"
+        "</feed>"
+    )
+    requested = []
+
+    class Response:
+        status_code = 200
+
+        def __init__(self, body):
+            self.text = body
+
+    def fake_get(url, **kwargs):
+        requested.append((url, kwargs))
+        return Response(rss if url.endswith("rss.xml") else atom)
+
+    monkeypatch.setattr(
+        "SocialSourceBridge.plugins.linkedin_rss.requests.get",
+        fake_get,
+    )
+    plugin = LinkedInRSSPlugin()
+    result = plugin.search("Databricks migration", limit=10)
+
+    assert plugin.is_configured() is True
+    assert plugin.health_check()["feed_count"] == 2
+    assert result["status"] == "ok"
+    assert len(result["results"]) == 2
+    assert {item["url"] for item in result["results"]} == {
+        "https://www.linkedin.com/posts/acme_rfp-123",
+        "https://www.linkedin.com/feed/update/urn:li:activity:456",
+    }
+    assert all(
+        kwargs["allow_redirects"] is False and kwargs["timeout"] == 10
+        for _url, kwargs in requested
+    )
+
+
+@pytest.mark.parametrize(
+    ("status_code", "expected"),
+    [(403, "blocked"), (401, "blocked"), (429, "rate_limited")],
+)
+def test_linkedin_rss_plugin_reports_upstream_access_statuses(
+    monkeypatch, status_code, expected
+):
+    monkeypatch.setenv(
+        "BETTAFISH_LINKEDIN_RSS_FEEDS",
+        "https://feeds.example/rss.xml",
+    )
+
+    class Response:
+        status_code = status_code
+        text = ""
+
+    monkeypatch.setattr(
+        "SocialSourceBridge.plugins.linkedin_rss.requests.get",
+        lambda url, **kwargs: Response(),
+    )
+    result = LinkedInRSSPlugin().search("Databricks migration")
+    assert result["status"] == expected
+
+
+def test_linkedin_rss_plugin_skips_private_and_malformed_feed_urls(monkeypatch):
+    monkeypatch.setenv(
+        "BETTAFISH_LINKEDIN_RSS_FEEDS",
+        "http://127.0.0.1/private.xml;https://localhost/feed.xml;"
+        "file:///tmp/feed.xml;https://feeds.example/public.xml",
+    )
+    requested = []
+
+    class Response:
+        status_code = 200
+        text = "<rss><channel></channel></rss>"
+
+    monkeypatch.setattr(
+        "SocialSourceBridge.plugins.linkedin_rss.requests.get",
+        lambda url, **kwargs: requested.append(url) or Response(),
+    )
+    result = LinkedInRSSPlugin().search("Databricks migration")
+    assert requested == ["https://feeds.example/public.xml"]
+    assert result["status"] == "empty"
+
+
+def test_searxng_index_plugin_health_check_does_not_issue_search_requests():
+    index = FakeIndex()
+    plugin = FacebookSearchIndexPlugin(index)
+
+    health = plugin.health_check()
+
+    assert health["ok"] is True
+    assert health["status"] == "ready"
+    assert index.queries == []

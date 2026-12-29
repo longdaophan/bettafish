@@ -104,12 +104,19 @@ when the index engines find them.
 - `linkedin_company_discovery` — discovers public company Page URLs.
 - `linkedin_guest_reader` — reads guest-accessible public Page/post HTML.
 - `linkedin_company_bridge` — optional expansion through the existing separate
-  LinkedIn company-post bridge. This last plugin is skipped unless
+  LinkedIn company-post bridge. This plugin is skipped unless
   `BETTAFISH_LINKEDIN_BRIDGE_URL` is configured and the sidecar is available.
+- `linkedin_rss` — optional search over externally generated RSS/Atom feeds
+  that contain public LinkedIn post URLs. It is dormant unless feeds are
+  configured. Set `BETTAFISH_LINKEDIN_RSS_FEEDS` to semicolon-separated
+  feed URLs; no feed-parser dependency or hosted service is required.
 
 The default public-index path needs no LinkedIn login. The optional company
 bridge retains its existing manual-session requirement; it is not mandatory.
-LinkedIn login walls and access blocks are reported as blocked rather than
+RSS feeds must be supplied by the operator (for example, from an RSS service
+the operator already uses); this connector does not generate a global LinkedIn
+feed or bypass LinkedIn access controls. Only RSS items linking to LinkedIn
+URLs are accepted. Login walls and access blocks are reported rather than
 automatically logging in or attempting to bypass them.
 
 ## Plugin status and troubleshooting
@@ -142,3 +149,8 @@ point under `bettafish.social_sources`. Export either `PLUGIN` or a
 `extract()` methods. Use a unique lowercase `plugin_id`, set
 `platform = "facebook"` or `"linkedin"`, and declare capabilities with
 `frozenset({"search"})` and/or `frozenset({"extract"})`.
+
+ 
+Custom plugin Python files and entry points execute with the same operating
+system permissions as BettaFish. Load plugins only from directories and
+packages you trust.

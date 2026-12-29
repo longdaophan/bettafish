@@ -54,17 +54,18 @@ class SearXNGIndexPlugin(SocialSourcePlugin):
         return bool(getattr(self.adapter, "base_url", ""))
 
     def health_check(self) -> dict[str, Any]:
-        try:
-            result = self.adapter.health_check()
-            if not isinstance(result, dict):
-                raise ValueError("SearXNG health check returned an invalid response.")
-            return result
-        except Exception as exc:
-            return {
-                "ok": False,
-                "status": "unavailable",
-                "message": f"SearXNG index unavailable ({type(exc).__name__}).",
-            }
+        # Avoid running one external SearXNG query per plugin when the local
+        # /plugins endpoint is opened. Real upstream reachability is checked
+        # when search() is called and reported in that plugin's diagnostics.
+        configured = self.is_configured()
+        return {
+            "ok": configured,
+            "status": "ready" if configured else "not_configured",
+            "message": (
+                "SearXNG endpoint configured; upstream reachability is checked on search."
+                if configured else "SearXNG endpoint is not configured."
+            ),
+        }
 
     def queries(self, query: str) -> list[str]:
         raise NotImplementedError

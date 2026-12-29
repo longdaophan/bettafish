@@ -9,6 +9,7 @@ import os
 import pkgutil
 import re
 import sys
+from collections.abc import Iterable
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -130,10 +131,25 @@ class PluginRegistry:
 def _plugin_instances(module: Any) -> list[Any]:
     factory = getattr(module, "create_plugins", None)
     if callable(factory):
-        values = factory()
-        return list(values) if isinstance(values, (list, tuple, set)) else [values]
+        return _as_plugin_instances(factory())
     single = getattr(module, "PLUGIN", None)
-    return [single] if single is not None else []
+    return _as_plugin_instances(single) if single is not None else []
+
+
+def _as_plugin_instances(value: Any) -> list[Any]:
+    """Accept one instance, a plugin class, a factory, or an iterable export."""
+    if isinstance(value, type):
+        value = value()
+    elif callable(value) and not hasattr(value, "plugin_id"):
+        value = value()
+    if (
+        isinstance(value, Iterable)
+        and not isinstance(value, (str, bytes, dict))
+        and not hasattr(value, "plugin_id")
+    ):
+        return list(value)
+    return [value]
+
 
 
 def discover_plugins() -> PluginRegistry:
@@ -163,10 +179,7 @@ def discover_plugins() -> PluginRegistry:
         for point in points:
             try:
                 loaded = point.load()
-                values = loaded() if callable(loaded) and not hasattr(loaded, "plugin_id") else loaded
-                if not isinstance(values, (list, tuple, set)):
-                    values = [values]
-                for plugin in values:
+                for plugin in _as_plugin_instances(loaded):
                     registry.register(plugin)
             except Exception as exc:
                 registry.record_error(f"entry point {point.name}", exc)
