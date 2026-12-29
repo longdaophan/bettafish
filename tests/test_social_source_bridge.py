@@ -136,7 +136,7 @@ def test_flask_api_validation_and_routes():
     client = create_app(SocialSourceService(registry)).test_client()
 
     assert client.get("/health").status_code == 200
-    assert client.get("/plugins").json["plugins"][0]["status"] == "available"
+    assert client.get("/plugins").json["plugins"][0]["status"] == "ready"
     assert client.get("/search?provider=facebook&query=SAP").json["count"] == 1
     assert client.get("/search?provider=not-real&query=SAP").status_code == 400
     assert client.get("/search?provider=facebook&query=").status_code == 400
@@ -157,13 +157,24 @@ def test_loopback_guard_rejects_remote_client():
     assert response.status_code == 403
 
 
-def test_custom_plugin_path_missing_directory_is_diagnostic(monkeypatch):
-    monkeypatch.setenv(
-        "BETTAFISH_SOCIAL_PLUGIN_PATH",
-        "Z:/this-path-should-not-exist",
-    )
+def test_custom_plugin_path_missing_directory_is_diagnostic(monkeypatch, tmp_path):
+    missing = tmp_path / "plugins-that-do-not-exist"
+    monkeypatch.setenv("BETTAFISH_SOCIAL_PLUGIN_PATH", str(missing))
     registry = discover_plugins()
-    assert any(
-        item["source"].startswith("Z:")
-        for item in registry.load_errors
-    )
+    assert any(item["source"] == str(missing) for item in registry.load_errors)
+
+
+def test_plugin_factory_discovery_includes_bundled_plugins():
+    registry = discover_plugins()
+    ids = {plugin.plugin_id for plugin in registry.all()}
+    assert {
+        "facebook_search_index",
+        "facebook_page_discovery",
+        "facebook_public_scraper",
+        "facebook_guest_reader",
+        "linkedin_guest_reader",
+        "linkedin_search_index",
+        "linkedin_company_discovery",
+        "linkedin_company_bridge",
+    }.issubset(ids)
+    assert not registry.load_errors
