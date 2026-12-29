@@ -372,7 +372,7 @@ def _social_engine_route_is_active(source: str, diagnostics: dict[str, Any]) -> 
     selected = diagnostics.get("selected_social_engine_shortcuts", [])
     if not isinstance(selected, list) or shortcut not in selected:
         return False
-    expected_name = f"bettafish_{source}_social"
+    expected_name = f"bettafish-{source}-social"
     failures = diagnostics.get("unresponsive_engines", [])
     if not isinstance(failures, list):
         return True
