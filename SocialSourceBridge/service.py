@@ -106,7 +106,15 @@ class SocialSourceService:
         results: list[dict[str, Any]] = []
         seen: set[str] = set()
         diagnostics: list[dict[str, Any]] = []
-        plugins = self.registry.for_platform(platform)
+        plugins = tuple(sorted(
+            self.registry.for_platform(platform),
+            key=lambda plugin: (
+                getattr(plugin, "search_priority", 100)
+                if isinstance(getattr(plugin, "search_priority", 100), (int, float))
+                and not isinstance(getattr(plugin, "search_priority", 100), bool)
+                else 100
+            ),
+        ))
         for plugin in plugins:
             if "search" not in set(getattr(plugin, "capabilities", ())):
                 continue
