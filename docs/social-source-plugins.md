@@ -13,23 +13,27 @@ entry points in the `bettafish.social_sources` group, and Python files in
 `BETTAFISH_SOCIAL_PLUGIN_PATH`. A plugin can be installed but unconfigured;
 the bridge reports that state and skips it without affecting other plugins.
 
-The local HTTP service binds only to `127.0.0.1` by default:
+The local HTTP service binds only to `127.0.0.1` by default. When the main
+BettaFish application starts (`python app.py`), it starts the bridge inside
+the main process on a managed background thread. On shutdown, BettaFish stops
+only the bridge instance it owns. If a separately started bridge is already
+healthy on the configured port, BettaFish reuses it and does not create a
+duplicate or stop that external process.
 
-- `GET /health` — service status.
+- `GET /health` — service status and per-platform HTTP search request counters.
 - `GET /plugins` — plugin readiness and per-plugin diagnostics.
 - `GET or POST /search` — search one platform. Parameters: `provider`
   (`facebook` or `linkedin`), `query`, and optional `limit`.
 - `GET or POST /extract` — extract a URL from the matching public platform.
 
-Run it from the repository root:
+The default port is 8766. Set `BETTAFISH_SOCIAL_BRIDGE_PORT` before starting
+BettaFish to change it. `BETTAFISH_SOCIAL_BRIDGE_AUTOSTART=false` disables
+automatic startup. Do not expose this local bridge to the public internet.
 
-```powershell
-py -3.11 -m SocialSourceBridge
-```
-
-Or run `scripts\start_social_source_bridge.bat` on Windows. The default port
-is 8766; set `BETTAFISH_SOCIAL_BRIDGE_PORT` before starting to change it.
-Do not expose this local bridge to the public internet.
+The standalone `py -3.11 -m SocialSourceBridge` command and
+`scripts\start_social_source_bridge.bat` remain available when you need to run
+the bridge independently of the main BettaFish application. They are not
+required during normal BettaFish use.
 
 ## SearXNG integration
 
@@ -121,16 +125,14 @@ The profile's two engine URLs target `127.0.0.1` and the bridge port. If you
 change `BETTAFISH_SOCIAL_BRIDGE_PORT`, use the same environment value when
 starting the bridge. The default is `8766`.
 
-### Start the social bridge and enable targeted shortcuts
+### Start BettaFish and enable targeted shortcuts
 
-After the SearXNG launcher succeeds, start the separate local bridge from the
-BettaFish repository root:
+After the SearXNG launcher succeeds, start the main BettaFish application.
+It starts and supervises SocialSourceBridge automatically, reuses a healthy
+already-running bridge, and stops only the instance it created when BettaFish
+shuts down. You no longer need a separate bridge terminal for normal use.
 
-```powershell
-scripts\start_social_source_bridge.bat
-```
-
-In another terminal, run:
+In another terminal, enable the two targeted shortcuts once:
 
 ```powershell
 py -3.11 scripts/configure_social_source_shortcuts.py
@@ -198,7 +200,18 @@ automatically logging in or attempting to bypass them.
 
 ## Plugin status and troubleshooting
 
-Check the bridge before opening BettaFish:
+After starting BettaFish, inspect the full integration diagnostic endpoint:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:5000/api/integrations/social-sources
+```
+
+The endpoint sends real `!fbsocial` and `!lisocial` searches to SearXNG and
+verifies that each request increments the corresponding bridge HTTP counter.
+It distinguishes a running bridge from a social engine that SearXNG has not
+registered or is not invoking.
+
+You can also inspect the bridge directly:
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8766/health
