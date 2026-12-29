@@ -13,7 +13,9 @@ class LinkedInCompanyDiscoveryPlugin(SocialSourcePlugin):
     plugin_id = "linkedin_company_discovery"
     platform = "linkedin"
     description = "Discover public LinkedIn company Pages with SearXNG."
-    capabilities = frozenset({"search"})
+    # This discovers company profile URLs, not posts. It is intentionally
+    # excluded from the default LinkedIn post-search aggregation.
+    capabilities = frozenset({"company_discovery"})
     allowed_domains = ("linkedin.com",)
 
     def __init__(self, adapter: Any | None = None):
@@ -42,6 +44,7 @@ class LinkedInCompanyBridgePlugin(SocialSourcePlugin):
     platform = "linkedin"
     description = "Optional company-feed expansion through the separate local LinkedIn bridge."
     capabilities = frozenset({"search"})
+    search_priority = 80
     allowed_domains = ("linkedin.com",)
 
     def __init__(self, bridge: Any | None = None, index_adapter: Any | None = None):
