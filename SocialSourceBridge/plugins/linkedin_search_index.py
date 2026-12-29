@@ -12,9 +12,11 @@ class LinkedInSearchIndexPlugin(SearXNGIndexPlugin):
     allowed_domains = ("linkedin.com",)
 
     def queries(self, query: str) -> list[str]:
+        # Fetch both public post URL families in one SearXNG request. Separate
+        # sequential requests can exceed the parent SearXNG JSON-engine timeout
+        # while this bridge is itself being called by SearXNG.
         return [
-            "site:linkedin.com/posts " + query,
-            "site:linkedin.com/feed/update " + query,
+            "(site:linkedin.com/posts OR site:linkedin.com/feed/update) " + query,
         ]
 
 
