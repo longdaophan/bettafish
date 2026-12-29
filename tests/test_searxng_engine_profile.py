@@ -21,8 +21,8 @@ EXPECTED_SHORTCUTS = {
     "naver": "nvr",
 }
 EXPECTED_SOCIAL = {
-    "bettafish_facebook_social": "fbsocial",
-    "bettafish_linkedin_social": "lisocial",
+    "bettafish-facebook-social": "fbsocial",
+    "bettafish-linkedin-social": "lisocial",
 }
 
 
@@ -55,6 +55,8 @@ def test_profile_enables_general_and_custom_social_engines():
         assert engines[name].get("inactive") is not True
         assert engines[name].get("timeout") == 8.0
     for name in EXPECTED_SOCIAL:
+        assert "_" not in name
+        assert name == name.lower()
         assert engines[name].get("engine") == "json_engine"
         assert engines[name].get("disabled") is False
         assert engines[name].get("timeout") == 15.0
