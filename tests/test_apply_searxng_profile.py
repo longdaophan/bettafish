@@ -145,6 +145,37 @@ def test_profile_merge_updates_existing_social_engine_and_preserves_extra_keys(t
     assert facebook[0]["local_extra_setting"] == "preserve"
 
 
+def test_profile_merge_migrates_legacy_underscore_engine_names(tmp_path):
+    settings_path = tmp_path / "settings.yml"
+    payload = _base_settings()
+    payload["engines"].extend([
+        {
+            "name": "bettafish_facebook_social",
+            "engine": "json_engine",
+            "shortcut": "fbsocial",
+            "disabled": False,
+        },
+        {
+            "name": "bettafish_linkedin_social",
+            "engine": "json_engine",
+            "shortcut": "lisocial",
+            "disabled": False,
+        },
+    ])
+    _write_settings(settings_path, payload)
+
+    changed = apply_profile(settings_path, PROFILE)
+
+    actual = _read_settings(settings_path)
+    names = [item["name"] for item in actual["engines"]]
+    assert "bettafish_facebook_social" not in names
+    assert "bettafish_linkedin_social" not in names
+    assert "bettafish-facebook-social" in names
+    assert "bettafish-linkedin-social" in names
+    assert any("removed legacy engine bettafish_facebook_social" == item for item in changed)
+    assert any("removed legacy engine bettafish_linkedin_social" == item for item in changed)
+
+
 def test_profile_merge_adds_json_format_and_default_merge_flag_when_missing(tmp_path):
     settings_path = tmp_path / "settings.yml"
     payload = _base_settings()
