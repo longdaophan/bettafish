@@ -1,0 +1,11 @@
+# Optional dependency for public Facebook hashtag/Page/post expansion.
+# Install in the BettaFish Python environment only when Facebook scraping is enabled.
+facebook-scraper==0.2.59
+
+# requests-html (used by facebook-scraper) imports lxml.html.clean, which
+# is distributed separately from lxml in current releases.
+lxml_html_clean>=0.4.7
+
+# On Python 3.10+, this lets the app use the Windows/macOS/Linux OS CA store.
+# app.py initializes it before importing Flask/Requests or other HTTP clients.
+truststore==0.10.5
