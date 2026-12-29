@@ -13,7 +13,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, urlsplit
 from typing import Any
 
 import yaml
@@ -80,13 +80,12 @@ def _validate_and_retarget_engine(
             f"provider={expected_provider} endpoint."
         )
 
-    engine["search_url"] = urlunsplit((
-        parsed.scheme,
-        f"127.0.0.1:{bridge_port}",
-        parsed.path,
-        urlencode({"provider": expected_provider, "query": "{query}"}),
-        "",
-    ))
+    # Keep SearXNG's {query} template token literal; URL-encoding braces
+    # here would prevent the engine from substituting the search term.
+    engine["search_url"] = (
+        f"http://127.0.0.1:{bridge_port}/search"
+        f"?provider={expected_provider}&query={{query}}"
+    )
     return engine
 
 
