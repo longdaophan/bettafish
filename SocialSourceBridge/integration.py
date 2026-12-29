@@ -137,11 +137,8 @@ def check_social_integrations(
             before = int(baseline_counts.get(provider, 0) or 0)
 
             query = f"!{config['shortcut']} bettafish-social-bridge-health-check"
-            search_payload, search_error = _get_json(
-                client,
-                f"{selected_searxng}/search",
-                timeout=request_timeout,
-            ) if False else (None, None)
+            search_payload: dict[str, Any] | None = None
+            search_error: str | None = None
             # Keep the query as a real SearXNG search parameter. This exercises
             # the same custom JSON engine route used by Opportunity Engine.
             try:
