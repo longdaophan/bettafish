@@ -390,8 +390,9 @@ def test_linkedin_rss_plugin_reports_upstream_access_statuses(
     )
 
     class Response:
-        status_code = status_code
-        text = ""
+        def __init__(self):
+            self.status_code = status_code
+            self.text = ""
 
     monkeypatch.setattr(
         "SocialSourceBridge.plugins.linkedin_rss.requests.get",
