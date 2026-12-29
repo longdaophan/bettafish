@@ -142,6 +142,10 @@ def test_flask_api_validation_and_routes():
         "facebook": 1,
         "linkedin": 0,
     }
+    assert client.get("/health").json["search_probe_ids"] == {
+        "facebook": [],
+        "linkedin": [],
+    }
     assert client.get("/search?provider=not-real&query=SAP").status_code == 400
     assert client.get("/search?provider=facebook&query=").status_code == 400
 
