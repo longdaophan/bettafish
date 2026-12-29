@@ -82,7 +82,13 @@ class SearXNGAdapter:
         )
         self.engine_config_path = engine_config_path
 
-    def search(\n        self,\n        query: str,\n        limit: int = 20,\n        *,\n        include_social: bool | None = None,\n    ) -> SearXNGResults:
+    def search(
+        self,
+        query: str,
+        limit: int = 20,
+        *,
+        include_social: bool | None = None,
+    ) -> SearXNGResults:
         query = sanitize_searxng_query(query)
         if not query:
             raise ValueError("Search query cannot be empty after removing SearXNG bang directives.")
@@ -95,7 +101,7 @@ class SearXNGAdapter:
             else load_engine_shortcuts(self.engine_config_path)
         )
         social_shortcuts: tuple[str, ...] = ()
-        if self._engine_shortcuts_override is None:
+        if self._engine_shortcuts_override is None and include_social is not False:
             configured_social = load_social_engine_shortcuts(self.engine_config_path)
             social_shortcuts = _targeted_social_shortcuts(query, configured_social)
         selected_shortcuts = tuple(dict.fromkeys(
