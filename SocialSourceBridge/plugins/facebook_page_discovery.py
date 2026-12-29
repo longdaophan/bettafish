@@ -13,5 +13,10 @@ class FacebookPageDiscoveryPlugin(SearXNGIndexPlugin):
 
     def queries(self, query: str) -> list[str]:
         return [
-            "site:facebook.com " + query + " (company OR official OR business OR page)"
+            "site:facebook.com "
+            + query
+            + " (company OR official OR business OR page)"
         ]
+
+
+PLUGIN = FacebookPageDiscoveryPlugin()

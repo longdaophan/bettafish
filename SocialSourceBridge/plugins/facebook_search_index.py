@@ -13,4 +13,6 @@ class FacebookSearchIndexPlugin(SearXNGIndexPlugin):
 
     def queries(self, query: str) -> list[str]:
         return ["site:facebook.com/posts " + query]
-    
+
+
+PLUGIN = FacebookSearchIndexPlugin()
