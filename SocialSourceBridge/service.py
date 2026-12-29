@@ -25,7 +25,7 @@ class SocialSourceService:
         self._search_request_counts = {"facebook": 0, "linkedin": 0}
         self._search_probe_ids = {"facebook": [], "linkedin": []}
         self._probe_pattern = re.compile(
-            r"\\bbettafish-social-bridge-health-check-([a-f0-9]{32})\\b",
+            r"\bbettafish-social-bridge-health-check-([a-f0-9]{32})\b",
             re.IGNORECASE,
         )
 
