@@ -58,6 +58,7 @@ def test_profile_enables_general_and_custom_social_engines():
         assert "_" not in name
         assert name == name.lower()
         assert engines[name].get("engine") == "json_engine"
+        assert engines[name].get("enable_http") is True
         assert engines[name].get("disabled") is False
         assert engines[name].get("timeout") == 15.0
 
