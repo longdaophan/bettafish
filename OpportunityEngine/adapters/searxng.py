@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from OpportunityEngine.engine_config import load_engine_shortcuts
+from OpportunityEngine.engine_config import load_engine_shortcuts, load_social_engine_shortcuts
 from OpportunityEngine.models import canonicalize_url
 from OpportunityEngine.query_safety import sanitize_searxng_query
 
@@ -34,6 +34,19 @@ def _normalize_engine_shortcuts(value: str | tuple[str, ...] | list[str]) -> tup
     if not shortcuts:
         raise ValueError("At least one SearXNG engine shortcut must be supplied.")
     return tuple(shortcuts)
+
+
+def _targeted_social_shortcuts(query: str, configured: tuple[str, ...]) -> tuple[str, ...]:
+    """Select only the social custom engine relevant to a site-restricted query."""
+    lowered = query.casefold()
+    output = []
+    if re.search(r"\\bsite\\s*:\\s*(?:www\\.)?facebook\\.com(?=/|\\s|$|\\?)", lowered):
+        if "fbsocial" in configured:
+            output.append("fbsocial")
+    if re.search(r"\\bsite\\s*:\\s*(?:www\\.)?linkedin\\.com(?=/|\\s|$|\\?)", lowered):
+        if "lisocial" in configured:
+            output.append("lisocial")
+    return tuple(output)
 
 
 class SearXNGError(RuntimeError):
@@ -73,16 +86,23 @@ class SearXNGAdapter:
         query = sanitize_searxng_query(query)
         if not query:
             raise ValueError("Search query cannot be empty after removing SearXNG bang directives.")
-        # SearXNG's Search API has no engines= parameter. When the launcher
-        # supplied an enabled-provider list, use only those trusted shortcuts.
-        # Without a launcher file, leave normal selection to SearXNG preferences.
+        # The general engine list remains controlled by the existing launcher.
+        # Explicit overrides are used by nested plugin adapters and suppress
+        # social shortcuts to prevent a custom JSON engine from calling itself.
         engine_shortcuts = (
             self._engine_shortcuts_override
             if self._engine_shortcuts_override is not None
             else load_engine_shortcuts(self.engine_config_path)
         )
-        if engine_shortcuts:
-            query = " ".join([*(f"!{shortcut}" for shortcut in engine_shortcuts), query])
+        social_shortcuts: tuple[str, ...] = ()
+        if self._engine_shortcuts_override is None:
+            configured_social = load_social_engine_shortcuts(self.engine_config_path)
+            social_shortcuts = _targeted_social_shortcuts(query, configured_social)
+        selected_shortcuts = tuple(dict.fromkeys(
+            tuple(engine_shortcuts or ()) + social_shortcuts
+        ))
+        if selected_shortcuts:
+            query = " ".join([*(f"!{shortcut}" for shortcut in selected_shortcuts), query])
         limit = max(1, min(int(limit), 50))
         # OpportunityService fans source-targeted queries out concurrently.
         # Use one Session per call unless a test explicitly injects one, so
@@ -173,7 +193,8 @@ class SearXNGAdapter:
 
         diagnostics = {
             "query": str(payload.get("query") or query)[:300],
-            "selected_engine_shortcuts": list(engine_shortcuts),
+            "selected_engine_shortcuts": list(selected_shortcuts),
+            "selected_social_engine_shortcuts": list(social_shortcuts),
             "result_count": len(normalized),
             "upstream_result_count": len(raw_results),
             "number_of_results": payload.get("number_of_results"),

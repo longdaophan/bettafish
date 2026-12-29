@@ -114,3 +114,32 @@ verification or attempt to bypass a CAPTCHA. SearXNG can still return partial
 results from the other selected providers. Inspect the per-engine smoke-test
 output and SearXNG error log before deciding whether to exclude a persistently
 failing engine.
+
+## Optional Facebook and LinkedIn engines
+
+The social-source plugin system adds two local SearXNG JSON engines,
+`!fbsocial` and `!lisocial`. They are separate from the nine general web
+engines above and are invoked only for Opportunity Engine queries that contain
+a matching `site:facebook.com` or `site:linkedin.com` restriction. General
+queries continue to use only the general engine list.
+
+Merge the corresponding entries from
+`searxng/opportunity-engine-profile.yml` into the active SearXNG
+`settings.yml`, start the local `SocialSourceBridge`, and then run:
+
+```powershell
+py -3.11 scripts/configure_social_source_shortcuts.py
+```
+
+The configurator writes a separate optional `social_engine_shortcuts` field
+to the shared launcher JSON. It does not add either social engine to
+`enabled_engines` and does not change the general providers or concurrency.
+Run it again after the existing launcher regenerates the shared JSON file.
+The complete setup, plugin inventory, status meanings, and troubleshooting
+steps are documented in [social-source-plugins.md](social-source-plugins.md).
+
+The bridge's nested SearXNG adapters intentionally use only general-engine
+shortcuts, not the social bangs, so a social JSON engine cannot recursively
+invoke itself. Public content is best-effort and limited to material indexed
+by search engines or returned to unauthenticated guest requests; it is not a
+complete global archive of every Facebook or LinkedIn post.

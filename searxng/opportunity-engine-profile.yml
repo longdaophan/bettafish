@@ -34,6 +34,33 @@ engines:
     disabled: false
     timeout: 8.0
 
+  # These two local JSON engines call the loopback SocialSourceBridge.
+  # Install SocialSourceBridge before enabling their shortcuts in BettaFish.
+  - name: bettafish_facebook_social
+    engine: json_engine
+    shortcut: fbsocial
+    categories: [general]
+    disabled: false
+    timeout: 15.0
+    soft_max_redirects: 0
+    search_url: "http://127.0.0.1:8766/search?provider=facebook&query={query}"
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: snippet
+  - name: bettafish_linkedin_social
+    engine: json_engine
+    shortcut: lisocial
+    categories: [general]
+    disabled: false
+    timeout: 15.0
+    soft_max_redirects: 0
+    search_url: "http://127.0.0.1:8766/search?provider=linkedin&query={query}"
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: snippet
+
 # The Windows launcher also sets outgoing.verify to its generated Windows CA bundle.
 outgoing:
   request_timeout: 8.0

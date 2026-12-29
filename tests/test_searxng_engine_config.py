@@ -8,18 +8,21 @@ from OpportunityEngine.engine_config import (
     load_enabled_engines,
     load_engine_shortcuts,
     load_search_concurrency,
+    load_social_engine_shortcuts,
 )
 
 
-def write_config(path, engines):
-    path.write_text(
-        json.dumps({"schema_version": 1, "enabled_engines": engines}),
-        encoding="utf-8",
-    )
+def write_config(path, engines, social=None):
+    payload = {"schema_version": 1, "enabled_engines": engines}
+    if social is not None:
+        payload["social_engine_shortcuts"] = social
+    path.write_text(json.dumps(payload), encoding="utf-8")
 
 
 def test_missing_launcher_config_delegates_to_searxng_preferences(tmp_path):
-    assert load_engine_shortcuts(tmp_path / "not-created.json") == ()
+    missing = tmp_path / "not-created.json"
+    assert load_engine_shortcuts(missing) == ()
+    assert load_social_engine_shortcuts(missing) == ()
 
 
 def test_launcher_config_is_read_again_after_batch_file_changes(tmp_path):
@@ -52,10 +55,39 @@ def test_launcher_config_rejects_invalid_shortcuts_and_duplicate_names(tmp_path)
 
 def test_launcher_config_requires_supported_schema(tmp_path):
     config = tmp_path / "searxng-engine-config.json"
-    config.write_text(json.dumps({"schema_version": 2, "enabled_engines": []}), encoding="utf-8")
+    config.write_text(
+        json.dumps({"schema_version": 2, "enabled_engines": []}),
+        encoding="utf-8",
+    )
     with pytest.raises(ValueError, match="schema_version 1"):
         load_engine_shortcuts(config)
 
+
+def test_social_shortcuts_are_optional_and_loaded_from_config(tmp_path):
+    config = tmp_path / "searxng-engine-config.json"
+    write_config(config, [{"name": "bing", "shortcut": "bi"}], ["fbsocial", "lisocial"])
+    assert load_social_engine_shortcuts(config) == ("fbsocial", "lisocial")
+
+
+def test_environment_social_shortcuts_override_file(monkeypatch, tmp_path):
+    config = tmp_path / "searxng-engine-config.json"
+    write_config(config, [], ["fbsocial", "lisocial"])
+    monkeypatch.setenv("BETTAFISH_SOCIAL_ENGINE_SHORTCUTS", "lisocial")
+    assert load_social_engine_shortcuts(config) == ("lisocial",)
+
+    monkeypatch.setenv("BETTAFISH_SOCIAL_ENGINE_SHORTCUTS", "")
+    assert load_social_engine_shortcuts(config) == ()
+
+
+@pytest.mark.parametrize(
+    "social",
+    [["bad shortcut"], ["fbsocial", "fbsocial"], "fbsocial", [None]],
+)
+def test_social_shortcuts_reject_invalid_or_duplicate_values(tmp_path, social):
+    config = tmp_path / "searxng-engine-config.json"
+    write_config(config, [], social)
+    with pytest.raises(ValueError):
+        load_social_engine_shortcuts(config)
 
 
 def test_search_concurrency_defaults_to_one_without_launcher_config(tmp_path):

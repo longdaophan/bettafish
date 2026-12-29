@@ -18,9 +18,12 @@ EXPECTED_SHORTCUTS = {
     "qwant": "qw",
     "yahoo": "yh",
     "seznam": "szn",
-    "naver": "nvr"
+    "naver": "nvr",
 }
-EXPECTED_ENABLED = set(EXPECTED_SHORTCUTS)
+EXPECTED_SOCIAL = {
+    "bettafish_facebook_social": "fbsocial",
+    "bettafish_linkedin_social": "lisocial",
+}
 
 
 def _load_profile():
@@ -44,21 +47,37 @@ def test_profile_is_valid_yaml_and_uses_default_engine_merge():
     assert set(profile) == {"use_default_settings", "engines", "outgoing"}
 
 
-def test_profile_enables_all_current_general_web_engines():
+def test_profile_enables_general_and_custom_social_engines():
     engines = _engines_by_name(_load_profile())
-    assert EXPECTED_ENABLED == engines.keys()
-    for name in EXPECTED_ENABLED:
+    assert set(engines) == set(EXPECTED_SHORTCUTS) | set(EXPECTED_SOCIAL)
+    for name in EXPECTED_SHORTCUTS:
         assert engines[name].get("disabled") is False
         assert engines[name].get("inactive") is not True
         assert engines[name].get("timeout") == 8.0
+    for name in EXPECTED_SOCIAL:
+        assert engines[name].get("engine") == "json_engine"
+        assert engines[name].get("disabled") is False
+        assert engines[name].get("timeout") == 15.0
+
+
+def test_profile_social_json_engines_map_the_bridge_response():
+    engines = _engines_by_name(_load_profile())
+    for name, shortcut in EXPECTED_SOCIAL.items():
+        engine = engines[name]
+        assert engine["shortcut"] == shortcut
+        assert engine["results_query"] == "results"
+        assert engine["url_query"] == "url"
+        assert engine["title_query"] == "title"
+        assert engine["content_query"] == "snippet"
+        assert "127.0.0.1:8766/search?provider=" in engine["search_url"]
 
 
 def test_engine_timeouts_are_bounded_and_positive():
     engines = _engines_by_name(_load_profile())
-    for name in EXPECTED_ENABLED:
-        timeout = engines[name]["timeout"]
+    for name, engine in engines.items():
+        timeout = engine["timeout"]
         assert isinstance(timeout, (int, float))
-        assert 1.0 <= timeout <= 10.0
+        assert 1.0 <= timeout <= 15.0
 
 
 def test_profile_contains_no_credentials_or_local_server_secrets():
