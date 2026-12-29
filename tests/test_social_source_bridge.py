@@ -1,0 +1,169 @@
+"""Unit and HTTP API tests for the optional social-source plugin runtime."""
+
+from __future__ import annotations
+
+import pytest
+
+from SocialSourceBridge.app import create_app
+from SocialSourceBridge.base import SocialSourcePlugin
+from SocialSourceBridge.registry import PluginRegistry, discover_plugins
+from SocialSourceBridge.service import SocialSourceService
+
+
+class FakePlugin(SocialSourcePlugin):
+    plugin_id = "fake_search"
+    platform = "facebook"
+    description = "Test provider."
+    capabilities = frozenset({"search", "extract"})
+    allowed_domains = ("facebook.com",)
+
+    def __init__(self, *, configured=True, installed=True, items=None, error=None):
+        self.configured = configured
+        self.installed = installed
+        self.items = items or []
+        self.error = error
+
+    def is_installed(self):
+        return self.installed
+
+    def is_configured(self):
+        return self.configured
+
+    def search(self, query, limit=20):
+        if self.error:
+            raise self.error
+        return {
+            "results": self.items[:limit],
+            "status": "ok" if self.items else "empty",
+        }
+
+    def extract(self, url):
+        return {"status": "ok", "title": "Public post", "content": "public text"}
+
+
+def test_registry_rejects_duplicate_ids_and_invalid_contracts():
+    registry = PluginRegistry()
+    registry.register(FakePlugin())
+    with pytest.raises(ValueError, match="Duplicate"):
+        registry.register(FakePlugin())
+    bad_id = type("BadId", (FakePlugin,), {"plugin_id": "Bad ID"})()
+    with pytest.raises(ValueError, match="plugin_id"):
+        registry.register(bad_id)
+
+
+def test_plugin_status_distinguishes_missing_dependency_and_configuration():
+    registry = PluginRegistry()
+    registry.register(FakePlugin(installed=False))
+    registry.register(type("NotConfigured", (FakePlugin,), {
+        "plugin_id": "not_configured",
+    })(configured=False))
+    statuses = {
+        item["status"] for item in registry.diagnostics(include_health=False)
+    }
+    assert statuses == {"not_installed", "not_configured"}
+
+
+def test_search_isolates_errors_and_normalizes_only_matching_public_urls():
+    registry = PluginRegistry()
+    registry.register(FakePlugin(error=RuntimeError("blocked upstream")))
+    good = type("GoodPlugin", (FakePlugin,), {
+        "plugin_id": "good_plugin",
+        "search": lambda self, query, limit=20: {
+            "results": [
+                {
+                    "title": "Acme post",
+                    "url": "https://www.facebook.com/acme/posts/123",
+                    "snippet": "Acme requests SAP services.",
+                },
+                {
+                    "title": "Wrong host",
+                    "url": "https://example.com/post",
+                    "snippet": "must be dropped",
+                },
+                {
+                    "title": "Duplicate",
+                    "url": "https://www.facebook.com/acme/posts/123",
+                    "snippet": "duplicate",
+                },
+            ],
+            "status": "ok",
+        },
+    })()
+    registry.register(good)
+
+    result = SocialSourceService(registry).search(
+        "facebook", "SAP services", limit=5
+    )
+    assert result["status"] == "partial"
+    assert result["count"] == 1
+    assert result["results"][0]["url"] == "https://www.facebook.com/acme/posts/123"
+    assert [item["status"] for item in result["plugins"]] == ["error", "ok"]
+
+
+def test_unconfigured_plugin_is_skipped_without_raising():
+    registry = PluginRegistry()
+    registry.register(FakePlugin(configured=False))
+
+    result = SocialSourceService(registry).search("facebook", "keyword")
+    assert result["status"] == "not_configured"
+    assert result["plugins"][0]["status"] == "not_configured"
+
+
+def test_extract_rejects_unsupported_domains_and_credentials():
+    registry = PluginRegistry()
+    registry.register(FakePlugin())
+    service = SocialSourceService(registry)
+
+    with pytest.raises(ValueError, match="public facebook URL"):
+        service.extract("facebook", "https://example.com/anything")
+    with pytest.raises(ValueError):
+        service.extract("facebook", "https://user:pass@facebook.com/post")
+
+    result = service.extract(
+        "facebook", "https://www.facebook.com/acme/posts/123"
+    )
+    assert result["status"] == "ok"
+    assert result["content"] == "public text"
+
+
+def test_flask_api_validation_and_routes():
+    registry = PluginRegistry()
+    registry.register(FakePlugin(items=[{
+        "title": "Public post",
+        "url": "https://www.facebook.com/acme/posts/123",
+        "snippet": "A public Facebook post.",
+    }]))
+    client = create_app(SocialSourceService(registry)).test_client()
+
+    assert client.get("/health").status_code == 200
+    assert client.get("/plugins").json["plugins"][0]["status"] == "available"
+    assert client.get("/search?provider=facebook&query=SAP").json["count"] == 1
+    assert client.get("/search?provider=not-real&query=SAP").status_code == 400
+    assert client.get("/search?provider=facebook&query=").status_code == 400
+
+    extracted = client.post("/extract", json={
+        "provider": "facebook",
+        "url": "https://www.facebook.com/acme/posts/123",
+    })
+    assert extracted.status_code == 200
+    assert extracted.json["status"] == "ok"
+
+
+def test_loopback_guard_rejects_remote_client():
+    client = create_app(SocialSourceService(PluginRegistry())).test_client()
+    response = client.get(
+        "/health", environ_overrides={"REMOTE_ADDR": "192.0.2.10"}
+    )
+    assert response.status_code == 403
+
+
+def test_custom_plugin_path_missing_directory_is_diagnostic(monkeypatch):
+    monkeypatch.setenv(
+        "BETTAFISH_SOCIAL_PLUGIN_PATH",
+        "Z:/this-path-should-not-exist",
+    )
+    registry = discover_plugins()
+    assert any(
+        item["source"].startswith("Z:")
+        for item in registry.load_errors
+    )
