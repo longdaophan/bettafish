@@ -33,8 +33,8 @@ Do not expose this local bridge to the public internet.
 
 ## SearXNG integration
 
-The file `searxng/opportunity-engine-profile.yml` now includes two
-`json_engine` definitions:
+The file `searxng/opportunity-engine-profile.yml` defines two custom
+`json_engine` entries:
 
 | Shortcut | Purpose | Local route |
 |---|---|---|
@@ -42,28 +42,100 @@ The file `searxng/opportunity-engine-profile.yml` now includes two
 | `!lisocial` | LinkedIn public posts, company Page discovery, optional company-feed expander | `/search?provider=linkedin` |
 
 SearXNG's JSON engine maps `results`, `url`, `title`, and `snippet` using
-its documented JSON query settings. The engine profile uses the generic
+its documented JSON query settings. The profile uses the generic
 `json_engine` shipped by SearXNG; no custom SearXNG Python code is required.
 See the [SearXNG JSON engine documentation](https://docs.searxng.org/dev/engines/json_engine).
 
-Merge the profile entries into the active SearXNG `settings.yml` and restart
-SearXNG. Keep your own `server.secret_key`, bind address, and other local
-settings. If SearXNG runs inside a container or a separate WSL instance,
-replace `127.0.0.1` in the two `search_url` values with an address that
-actually reaches the Windows host running this bridge.
+### Make the Windows SearXNG launcher install the profile
 
-After running the existing Windows SearXNG launcher, enable the two targeted
-shortcuts in BettaFish's launcher-generated engine config:
+The supplied standalone Local Prospect Radar launcher can install the profile
+as part of its normal startup. It should do this **after** its existing Python
+configuration block has written `settings.yml` and **before** it restarts
+SearXNG. The new helper, `scripts/apply_searxng_profile.py`, merges only the
+two BettaFish social engines into the existing YAML. It does not replace the
+file. It preserves the local `server.secret_key`, bind address, port, general
+provider selections, and `outgoing.verify` CA-bundle path. It creates a
+one-time `settings.yml.pre-bettafish-social.bak` backup and is safe to run
+repeatedly.
+
+Add these variables after the launcher has set `SEARXNG_DIR` and `CFG`:
+
+```bat
+if not defined BETTAFISH_SOCIAL_BRIDGE_PORT set "BETTAFISH_SOCIAL_BRIDGE_PORT=8766"
+set "SOCIAL_PROFILE=%SEARXNG_DIR%\opportunity-engine-profile.yml"
+set "SOCIAL_PROFILE_HELPER=%SEARXNG_DIR%\apply_searxng_profile.py"
+set "SOCIAL_PROFILE_URL=https://raw.githubusercontent.com/longdaophan/bettafish/feature/social-source-plugins/searxng/opportunity-engine-profile.yml"
+set "SOCIAL_PROFILE_HELPER_URL=https://raw.githubusercontent.com/longdaophan/bettafish/feature/social-source-plugins/scripts/apply_searxng_profile.py"
+```
+
+Then insert this block immediately after the launcher's existing embedded
+Python command that updates `settings.yml` and the BettaFish JSON config:
+
+```bat
+echo.
+echo Installing the BettaFish SearXNG social-engine profile...
+
+curl.exe -fL --retry 3 --retry-delay 2 --connect-timeout 30 -o "%SOCIAL_PROFILE%.tmp" "%SOCIAL_PROFILE_URL%"
+if errorlevel 1 (
+    if not exist "%SOCIAL_PROFILE%" (
+        echo [ERROR] Could not download the SearXNG profile.
+        goto :fail
+    )
+    echo [WARN] Could not refresh the profile; using the cached copy.
+) else (
+    move /Y "%SOCIAL_PROFILE%.tmp" "%SOCIAL_PROFILE%" >nul
+    if errorlevel 1 goto :fail
+)
+
+curl.exe -fL --retry 3 --retry-delay 2 --connect-timeout 30 -o "%SOCIAL_PROFILE_HELPER%.tmp" "%SOCIAL_PROFILE_HELPER_URL%"
+if errorlevel 1 (
+    if not exist "%SOCIAL_PROFILE_HELPER%" (
+        echo [ERROR] Could not download the SearXNG profile helper.
+        goto :fail
+    )
+    echo [WARN] Could not refresh the profile helper; using the cached copy.
+) else (
+    move /Y "%SOCIAL_PROFILE_HELPER%.tmp" "%SOCIAL_PROFILE_HELPER%" >nul
+    if errorlevel 1 goto :fail
+)
+
+"%VENV_PY%" "%SOCIAL_PROFILE_HELPER%" --settings "%CFG%" --profile "%SOCIAL_PROFILE%" --bridge-port "%BETTAFISH_SOCIAL_BRIDGE_PORT%"
+if errorlevel 1 goto :fail
+
+echo BettaFish SearXNG social engines are configured.
+```
+
+This is a profile merge, not a replacement of `settings.yml`. It leaves the
+nine ordinary web-provider choices under the launcher's existing
+`OPPORTUNITY_ENABLED_ENGINES` and `OPPORTUNITY_INACTIVE_ENGINES` settings.
+The profile and helper are cached under `SEARXNG_DIR`; the launcher refreshes
+them on later starts and uses the previous cached copy if GitHub is temporarily
+unreachable.
+
+The profile's two engine URLs target `127.0.0.1` and the bridge port. If you
+change `BETTAFISH_SOCIAL_BRIDGE_PORT`, use the same environment value when
+starting the bridge. The default is `8766`.
+
+### Start the social bridge and enable targeted shortcuts
+
+After the SearXNG launcher succeeds, start the separate local bridge from the
+BettaFish repository root:
+
+```powershell
+scripts\start_social_source_bridge.bat
+```
+
+In another terminal, run:
 
 ```powershell
 py -3.11 scripts/configure_social_source_shortcuts.py
 ```
 
-The script only updates `social_engine_shortcuts` in
+The shortcut script only updates `social_engine_shortcuts` in
 `%USERPROFILE%\.bettafish\searxng-engine-config.json`; it preserves the
 existing general engine list and concurrency setting and creates a one-time
-`.bak` backup. Run it again after the existing launcher regenerates that
-JSON file. To turn social routing off without changing general providers:
+`.bak` backup. Run it again after the SearXNG launcher regenerates that JSON
+file. To turn social routing off without changing general providers:
 
 ```powershell
 py -3.11 scripts/configure_social_source_shortcuts.py --disable
