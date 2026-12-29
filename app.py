@@ -54,6 +54,88 @@ LOG_DIR = Path('logs')
 LOG_DIR.mkdir(exist_ok=True)
 
 
+# SocialSourceBridge is hosted by the main BettaFish process. A bridge that was
+# started separately is reused, but is never stopped by this application.
+_social_bridge_runtime = None
+_social_bridge_runtime_lock = threading.Lock()
+
+
+def ensure_social_source_bridge():
+    """Ensure the loopback SocialSourceBridge HTTP service is available."""
+    global _social_bridge_runtime
+    if os.getenv("BETTAFISH_SOCIAL_BRIDGE_AUTOSTART", "true").strip().lower() in {
+        "0", "false", "no", "off"
+    }:
+        return {
+            "ok": False,
+            "status": "disabled",
+            "error": "Automatic SocialSourceBridge startup is disabled by configuration.",
+        }
+
+    try:
+        with _social_bridge_runtime_lock:
+            if _social_bridge_runtime is None:
+                from SocialSourceBridge.runtime import SocialSourceBridgeRuntime
+                _social_bridge_runtime = SocialSourceBridgeRuntime()
+        return _social_bridge_runtime.ensure_running()
+    except Exception as exc:
+        logging.getLogger(__name__).exception("SocialSourceBridge startup failed.")
+        return {
+            "ok": False,
+            "status": "startup_error",
+            "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+        }
+
+
+def stop_social_source_bridge():
+    """Stop the bridge only when this BettaFish process started it."""
+    if _social_bridge_runtime is None:
+        return {"ok": True, "status": "not_started"}
+    try:
+        return _social_bridge_runtime.stop()
+    except Exception as exc:
+        logging.getLogger(__name__).exception("SocialSourceBridge shutdown failed.")
+        return {
+            "ok": False,
+            "status": "shutdown_error",
+            "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+        }
+
+
+def get_social_source_integration_status():
+    """Check actual SearXNG !bang execution through the live bridge HTTP API."""
+    bridge = ensure_social_source_bridge()
+    if not bridge.get("ok"):
+        return {
+            "ok": False,
+            "status": "bridge_unavailable",
+            "bridge": bridge,
+            "engines": {},
+        }
+    try:
+        from config import SEARXNG_BASE_URL
+        from SocialSourceBridge.integration import check_social_integrations
+
+        result = check_social_integrations(
+            searxng_base_url=SEARXNG_BASE_URL,
+            bridge_base_url=bridge.get("url"),
+        )
+        result["bridge"] = bridge
+        return result
+    except Exception as exc:
+        logging.getLogger(__name__).exception(
+            "SocialSourceBridge/SearXNG integration check failed."
+        )
+        return {
+            "ok": False,
+            "status": "diagnostic_error",
+            "bridge": bridge,
+            "engines": {},
+            "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+        }
+
+
+
 def init_forum_log():
     """Initialize forum.log"""
     try:
@@ -456,9 +538,12 @@ def wait_for_app_startup(app_name, max_wait_time=30):
     return False, "Startup timed out"
 
 def cleanup_processes():
-    """Clean up all application processes"""
+    """Clean up all application processes and the managed social bridge."""
     for app_name in processes:
         stop_streamlit_app(app_name)
+    bridge_result = stop_social_source_bridge()
+    if bridge_result.get("status") not in {"not_started", "already_stopped"}:
+        print(f"SocialSourceBridge shutdown: {bridge_result.get('status')}")
 
 
 atexit.register(cleanup_processes)
@@ -472,6 +557,25 @@ def index():
 def opportunities_page():
     """Open the separate Job and Customer Opportunity Intelligence workspace."""
     return render_template('opportunities.html')
+
+@app.route('/api/integrations/social-sources')
+def social_source_integration_status():
+    """Report whether SearXNG actually invokes both social bridge engines."""
+    result = get_social_source_integration_status()
+    return jsonify(result), (200 if result.get("ok") else 503)
+
+
+@app.before_request
+def ensure_bridge_for_opportunity_requests():
+    """Make the bridge available for Opportunity Engine requests under WSGI too."""
+    if request.path.startswith("/api/opportunities"):
+        result = ensure_social_source_bridge()
+        if not result.get("ok"):
+            app.logger.warning(
+                "SocialSourceBridge is unavailable for Opportunity Engine requests: %s",
+                result.get("error") or result.get("status"),
+            )
+
 
 @app.route('/api/status')
 def get_status():
@@ -692,6 +796,23 @@ def handle_status_request():
 
 if __name__ == '__main__':
 
+    print("Starting SocialSourceBridge...")
+    bridge_start = ensure_social_source_bridge()
+    print(
+        "SocialSourceBridge: "
+        + ("available at " + str(bridge_start.get("url")) if bridge_start.get("ok")
+           else "unavailable - " + str(bridge_start.get("error") or bridge_start.get("status")))
+    )
+    if bridge_start.get("ok"):
+        print("Checking SearXNG Facebook and LinkedIn engine routes...")
+        social_integration = get_social_source_integration_status()
+        print("Social source integration: " + str(social_integration.get("status")))
+        for provider, details in social_integration.get("engines", {}).items():
+            print(
+                f"  {provider}: {details.get('status')} "
+                f"(bridge request observed: {details.get('bridge_request_observed')})"
+            )
+
     print("Starting Streamlit applications...")
     
 
@@ -732,10 +853,10 @@ if __name__ == '__main__':
     print("Starting Flask server...")
     
     try:
-
         socketio.run(app, host='0.0.0.0', port=5000, debug=False)
     except KeyboardInterrupt:
         print("\nShutting down applications...")
+    finally:
         cleanup_processes()
-        
+
     
