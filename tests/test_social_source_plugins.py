@@ -79,7 +79,10 @@ def test_linkedin_index_queries_public_posts_and_feed_updates_in_one_request():
     result = plugin.search("SAP partner", 10)
 
     assert len(index.queries) == 1
-    assert "(site:linkedin.com/posts OR site:linkedin.com/feed/update)" in index.queries[0][0]
+    assert (
+        "(site:linkedin.com/posts OR site:linkedin.com/feed/update OR "
+        "site:linkedin.com/pulse)" in index.queries[0][0]
+    )
     assert "SAP partner" in index.queries[0][0]
     assert result["status"] == "ok"
     assert len(result["results"]) == 2
@@ -96,6 +99,8 @@ def test_linkedin_company_discovery_uses_public_company_pages():
     plugin = LinkedInCompanyDiscoveryPlugin(index)
     result = plugin.search("SAP integration", 5)
 
+    assert "search" not in plugin.capabilities
+    assert "company_discovery" in plugin.capabilities
     assert "site:linkedin.com/company" in index.queries[0][0]
     assert result["status"] == "ok"
     assert result["results"][0]["url"].endswith("/acme/")
