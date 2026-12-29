@@ -100,6 +100,39 @@ def test_search_isolates_errors_and_normalizes_only_matching_public_urls():
     assert [item["status"] for item in result["plugins"]] == ["error", "ok"]
 
 
+@pytest.mark.parametrize("provider", ["facebook", "linkedin"])
+def test_startup_health_probe_is_recorded_without_running_upstream_search(provider):
+    plugin = FakePlugin(items=[])
+    plugin.plugin_id = f"{provider}_probe_plugin"
+    plugin.platform = provider
+    calls = []
+
+    def unexpected_search(query, limit=20):
+        calls.append((query, limit))
+        raise AssertionError("A health probe must not launch an upstream search.")
+
+    plugin.search = unexpected_search
+    registry = PluginRegistry()
+    registry.register(plugin)
+    service = SocialSourceService(registry)
+    token = "a" * 32
+
+    result = service.search(
+        provider,
+        f"bettafish-social-bridge-health-check-{token}",
+        limit=10,
+    )
+
+    assert result["status"] == "ok"
+    assert result["count"] == 0
+    assert result["results"] == []
+    assert result["plugins"] == []
+    assert result["probe"] is True
+    assert calls == []
+    assert service.search_request_counts()[provider] == 1
+    assert service.search_probe_ids()[provider] == [token]
+
+
 def test_unconfigured_plugin_is_skipped_without_raising():
     registry = PluginRegistry()
     registry.register(FakePlugin(configured=False))
