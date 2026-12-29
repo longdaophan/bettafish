@@ -36,7 +36,7 @@ engines:
 
   # These two local JSON engines call the loopback SocialSourceBridge.
   # Install SocialSourceBridge before enabling their shortcuts in BettaFish.
-  - name: bettafish_facebook_social
+  - name: bettafish-facebook-social
     engine: json_engine
     shortcut: fbsocial
     categories: [general]
@@ -48,7 +48,7 @@ engines:
     url_query: url
     title_query: title
     content_query: snippet
-  - name: bettafish_linkedin_social
+  - name: bettafish-linkedin-social
     engine: json_engine
     shortcut: lisocial
     categories: [general]
