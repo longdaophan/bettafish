@@ -240,5 +240,5 @@ def test_live_route_check_distinguishes_unregistered_engine():
             assert result["engines"]["linkedin"]["status"] == "engine_not_invoked"
             assert result["engines"]["facebook"]["shortcut"] == "!fbsocial"
             assert result["engines"]["facebook"]["engine_name"] == "bettafish-facebook-social"
-            assert "bettafish_facebook_social" in result["engines"]["facebook"]["error"]
+            assert "enable_http: true" in result["engines"]["facebook"]["error"]
             assert "!fbsocial" in result["engines"]["facebook"]["error"]
