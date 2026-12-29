@@ -138,6 +138,10 @@ def test_flask_api_validation_and_routes():
     assert client.get("/health").status_code == 200
     assert client.get("/plugins").json["plugins"][0]["status"] == "ready"
     assert client.get("/search?provider=facebook&query=SAP").json["count"] == 1
+    assert client.get("/health").json["search_request_counts"] == {
+        "facebook": 1,
+        "linkedin": 0,
+    }
     assert client.get("/search?provider=not-real&query=SAP").status_code == 400
     assert client.get("/search?provider=facebook&query=").status_code == 400
 
