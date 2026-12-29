@@ -97,7 +97,12 @@ def check_social_integrations(
         bridge_health, bridge_error = _get_json(
             client, f"{selected_bridge}/health", timeout=request_timeout
         )
-        if bridge_health is None or bridge_health.get("provider") != "social-source-bridge":
+        if (
+            bridge_health is None
+            or bridge_health.get("provider") != "social-source-bridge"
+            or bridge_health.get("api_version") != 2
+            or not isinstance(bridge_health.get("search_probe_ids"), dict)
+        ):
             return {
                 "ok": False,
                 "status": "bridge_unavailable",
