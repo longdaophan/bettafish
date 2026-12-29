@@ -20,8 +20,8 @@ import yaml
 
 
 EXPECTED_SOCIAL_ENGINES = {
-    "bettafish_facebook_social": ("fbsocial", "facebook"),
-    "bettafish_linkedin_social": ("lisocial", "linkedin"),
+    "bettafish-facebook-social": ("fbsocial", "facebook"),
+    "bettafish-linkedin-social": ("lisocial", "linkedin"),
 }
 
 
@@ -138,6 +138,22 @@ def apply_profile(
     if not isinstance(current_engines, list):
         raise ValueError("SearXNG settings engines must be a list.")
 
+    # Migrate from the first profile version, whose underscore-containing
+    # names are rejected by SearXNG's engine loader.
+    legacy_names = {
+        "bettafish_facebook_social",
+        "bettafish_linkedin_social",
+    }
+    changed_names: list[str] = []
+    retained_engines = []
+    for raw in current_engines:
+        name = raw.get("name") if isinstance(raw, dict) else None
+        if isinstance(name, str) and name.casefold() in legacy_names:
+            changed_names.append(f"removed legacy engine {name}")
+        else:
+            retained_engines.append(raw)
+    current_engines = retained_engines
+
     existing_by_name: dict[str, dict[str, Any]] = {}
     for raw in current_engines:
         if not isinstance(raw, dict):
@@ -150,7 +166,6 @@ def apply_profile(
             raise ValueError(f"Duplicate engine name in settings.yml: {name}.")
         existing_by_name[key] = raw
 
-    changed_names: list[str] = []
     for name, (shortcut, provider) in EXPECTED_SOCIAL_ENGINES.items():
         key = name.casefold()
         desired = _validate_and_retarget_engine(
