@@ -38,6 +38,7 @@ class SocialSourceService:
         return {
             "ok": True,
             "provider": "social-source-bridge",
+            "api_version": 2,
             "status": "ready" if ready else "no_plugins_ready",
             "plugin_count": len(self.registry.all()),
             "ready_plugin_count": ready,
