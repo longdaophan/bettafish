@@ -94,7 +94,7 @@ up() {
     echo '[2/5] Refreshing persistent SearXNG configuration...'
     compose rm --stop --force searxng-config >/dev/null 2>&1 || true
     echo '[3/5] Building and starting BettaFish, MySQL and SearXNG...'
-    compose up -d --build
+    compose up -d --build --force-recreate bettafish searxng
     echo '[4/5] Waiting for the application and SearXNG...'
     if ! wait_for_http 'BettaFish' 'http://127.0.0.1:5000/' 900; then
         compose logs --tail=120 bettafish mysql searxng searxng-config || true

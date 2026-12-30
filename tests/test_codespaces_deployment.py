@@ -232,6 +232,6 @@ def test_social_scraper_is_opt_in_and_searxng_engine_compatibility_patch_is_buil
 def test_launcher_refreshes_one_shot_searxng_config_before_compose_up():
     launcher = (ROOT / "scripts" / "searxng.sh").read_text(encoding="utf-8")
     refresh = "compose rm --stop --force searxng-config"
-    compose_up = "compose up -d --build"
+    compose_up = "compose up -d --build --force-recreate bettafish searxng"
     assert refresh in launcher
     assert launcher.index(refresh) < launcher.index(compose_up)
