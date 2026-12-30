@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from OpportunityEngine.adapters.searxng import SearXNGError
 from OpportunityEngine.service import OpportunityService, create_default_service
@@ -15,8 +15,16 @@ def create_opportunities_blueprint(service: OpportunityService | None = None) ->
 
     @blueprint.get("/health")
     def health():
-        result = selected_service.health_check()
-        return jsonify({"success": bool(result.get("ok")), **result}), (200 if result.get("ok") else 503)
+        try:
+            result = selected_service.health_check()
+            return jsonify({"success": bool(result.get("ok")), **result}), (200 if result.get("ok") else 503)
+        except Exception:
+            current_app.logger.exception("Opportunity health check failed.")
+            return jsonify({
+                "success": False,
+                "ok": False,
+                "error": "Opportunity health check failed. Check the BettaFish application log.",
+            }), 500
 
     @blueprint.post("/search")
     def search():
@@ -51,7 +59,8 @@ def create_opportunities_blueprint(service: OpportunityService | None = None) ->
         except SearXNGError as exc:
             return jsonify({"success": False, "error": str(exc)}), 502
         except Exception:
-            return jsonify({"success": False, "error": "Opportunity search failed. Check the application log."}), 500
+            current_app.logger.exception("Opportunity search failed.")
+            return jsonify({"success": False, "error": "Opportunity search failed. Check the BettaFish application log."}), 500
 
     @blueprint.get("/")
     def list_opportunities():
@@ -62,5 +71,11 @@ def create_opportunities_blueprint(service: OpportunityService | None = None) ->
             return jsonify({"success": True, "count": len(records), "results": records})
         except ValueError as exc:
             return jsonify({"success": False, "error": str(exc)}), 400
+        except Exception:
+            current_app.logger.exception("Could not load saved opportunities.")
+            return jsonify({
+                "success": False,
+                "error": "Could not load saved opportunities. Check the BettaFish application log.",
+            }), 500
 
     return blueprint
