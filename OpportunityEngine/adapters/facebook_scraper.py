@@ -76,11 +76,12 @@ class FacebookPublicScraperAdapter:
             nonlocal blocked_http_status
             response = getattr(exc, "response", None)
             status_code = getattr(response, "status_code", None)
-            if status_code in {401, 403, 429}:
+            if status_code in {401, 403, 404, 429}:
                 blocked_http_status = int(status_code)
                 reason = {
                     401: "authentication required",
                     403: "access forbidden",
+                    404: "anonymous search endpoint unavailable",
                     429: "rate limited",
                 }[blocked_http_status]
                 errors.append(
@@ -170,6 +171,8 @@ class FacebookPublicScraperAdapter:
         results = list(found.values())[:cap]
         if blocked_http_status in {401, 403}:
             status = "partial" if results else "blocked"
+        elif blocked_http_status == 404:
+            status = "partial" if results else "unavailable"
         elif blocked_http_status == 429:
             status = "partial" if results else "rate_limited"
         elif results and errors:
@@ -186,7 +189,7 @@ class FacebookPublicScraperAdapter:
                 "public_post_urls": len(post_urls[:5]),
                 "public_pages": len(pages[:self.max_pages]),
                 "blocked_http_status": blocked_http_status,
-                "requests_stopped": blocked_http_status in {401, 403, 429},
+                "requests_stopped": blocked_http_status in {401, 403, 404, 429},
             },
         }
 
