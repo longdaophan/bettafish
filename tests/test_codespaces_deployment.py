@@ -226,6 +226,9 @@ def test_launcher_and_smoke_runner_avoid_generic_search_health_probes():
     assert '"q": "ping"' not in smoke
     assert "http://127.0.0.1:8888/" in launcher
     assert "/search?q=ping" not in launcher
+    assert 'compose exec -T searxng /usr/local/searxng/.venv/bin/python -c' in launcher
+    assert '"next_request" in sogou.response.__code__.co_names' in launcher
+    assert '"JSONDecodeError", "SearxEngineCaptchaException"' in launcher
 
 
 def test_social_scraper_is_enabled_by_default_and_searxng_engine_patch_is_built():
