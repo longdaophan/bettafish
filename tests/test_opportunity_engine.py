@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from flask import Flask
@@ -17,6 +18,9 @@ from OpportunityEngine.service import (
     build_search_queries,
     score_result,
 )
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class FakeAdapter:
