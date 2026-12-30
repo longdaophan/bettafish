@@ -173,7 +173,7 @@ def test_compose_preserves_loopback_bridge_and_persistent_data():
     compose = yaml.safe_load((ROOT / "docker-compose.codespaces.yml").read_text(encoding="utf-8"))
     services = compose["services"]
     assert services["searxng"]["network_mode"] == "service:bettafish"
-    assert services["searxng"]["environment"]["SEARXNG_CONTACT_URL"] == "${SEARXNG_CONTACT_URL:-https://github.com/longdaophan/bettafish/issues}"
+    assert services["searxng-config"]["environment"]["SEARXNG_CONTACT_URL"] == "${SEARXNG_CONTACT_URL:-https://github.com/longdaophan/bettafish/issues}"
     assert services["bettafish"]["environment"]["SEARXNG_BASE_URL"] == "http://127.0.0.1:8080"
     assert services["bettafish"]["environment"]["BETTAFISH_SOCIAL_BRIDGE_PORT"] == "${BETTAFISH_SOCIAL_BRIDGE_PORT:-8766}"
     assert any(str(port).endswith(":8080") for port in services["bettafish"]["ports"])
