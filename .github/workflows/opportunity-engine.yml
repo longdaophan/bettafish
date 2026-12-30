@@ -3,10 +3,12 @@ name: Opportunity Engine tests
 on:
   push:
     branches:
+      - deploy/codespaces-docker
       - feature/opportunity-intelligence-known-good
       - feature/social-source-plugins
   pull_request:
     branches:
+      - deploy/codespaces-docker
       - fix/report-engine-workflow-regressions
 
 jobs:
