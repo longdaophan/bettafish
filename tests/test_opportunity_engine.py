@@ -1363,69 +1363,46 @@ def test_searxng_adapter_preserves_unresponsive_engine_diagnostics():
     ]
 
 
-def test_searxng_health_check_fails_when_json_api_has_no_working_engines():
+def test_searxng_health_check_does_not_fan_out_to_search_engines():
     class Response:
         status_code = 200
 
         def raise_for_status(self):
             return None
 
-        def json(self):
-            return {
-                "query": "wikipedia",
-                "number_of_results": 0,
-                "results": [],
-                "unresponsive_engines": [
-                    ["google", "too many requests"],
-                    ["brave", "HTTP connection error"],
-                ],
-            }
+    class Session:
+        def __init__(self):
+            self.calls = []
+
+        def get(self, url, timeout):
+            self.calls.append((url, timeout))
+            return Response()
+
+    session = Session()
+    health = SearXNGAdapter(
+        base_url="http://searxng:8080",
+        timeout=30,
+        session=session,
+    ).health_check()
+
+    assert health["ok"] is True
+    assert health["status"] == "ready"
+    assert session.calls == [("http://searxng:8080/", 5)]
+    assert health["unresponsive_engines"] == []
+
+
+def test_searxng_health_check_reports_http_failures_without_searching():
+    import requests
 
     class Session:
-        def get(self, *args, **kwargs):
-            return Response()
+        def get(self, url, timeout):
+            raise requests.Timeout("simulated HTTP timeout")
 
     health = SearXNGAdapter(session=Session()).health_check()
 
     assert health["ok"] is False
-    assert health["status"] == "no_results"
-    assert health["result_count"] == 0
-    assert "google: too many requests" in health["message"]
-    assert "brave: HTTP connection error" in health["message"]
-
-
-def test_searxng_health_check_reports_degraded_but_usable_engines():
-    class Response:
-        status_code = 200
-
-        def raise_for_status(self):
-            return None
-
-        def json(self):
-            return {
-                "query": "wikipedia",
-                "number_of_results": 1,
-                "results": [{
-                    "title": "Wikipedia",
-                    "url": "https://www.wikipedia.org/",
-                    "content": "The free encyclopedia.",
-                    "engine": "wikipedia",
-                }],
-                "unresponsive_engines": [
-                    ["google", "too many requests"],
-                ],
-            }
-
-    class Session:
-        def get(self, *args, **kwargs):
-            return Response()
-
-    health = SearXNGAdapter(session=Session()).health_check()
-
-    assert health["ok"] is True
-    assert health["status"] == "degraded"
-    assert health["result_count"] == 1
-    assert "google: too many requests" in health["message"]
+    assert health["status"] == "unavailable"
+    assert "timed out" in health["message"].lower()
 
 
 def test_opportunity_search_exposes_searxng_engine_failures(tmp_path):
