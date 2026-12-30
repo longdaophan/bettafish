@@ -86,11 +86,16 @@ up() {
         "${ROOT_DIR}/media_engine_streamlit_reports" \
         "${ROOT_DIR}/query_engine_streamlit_reports"
 
-    echo '[1/4] Validating Docker Compose configuration...'
+    echo '[1/5] Validating Docker Compose configuration...'
     compose config --quiet
-    echo '[2/4] Building and starting BettaFish, MySQL and SearXNG...'
+    # searxng-config is a one-shot service. Force a fresh run on every "up"
+    # so changed provider profiles and engine compatibility settings are
+    # copied into the persistent settings volume before SearXNG starts.
+    echo '[2/5] Refreshing persistent SearXNG configuration...'
+    compose rm --stop --force searxng-config >/dev/null 2>&1 || true
+    echo '[3/5] Building and starting BettaFish, MySQL and SearXNG...'
     compose up -d --build
-    echo '[3/4] Waiting for the application and SearXNG...'
+    echo '[4/5] Waiting for the application and SearXNG...'
     if ! wait_for_http 'BettaFish' 'http://127.0.0.1:5000/' 900; then
         compose logs --tail=120 bettafish mysql searxng searxng-config || true
         exit 1
@@ -99,7 +104,7 @@ up() {
         compose logs --tail=120 bettafish mysql searxng searxng-config || true
         exit 1
     fi
-    echo '[4/4] Running end-to-end deployment smoke tests...'
+    echo '[5/5] Running end-to-end deployment smoke tests...'
     compose exec -T bettafish python scripts/smoke_test_codespaces.py
     echo
     echo 'BettaFish deployment is ready.'
