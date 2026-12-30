@@ -356,6 +356,30 @@
       }
     }
 
+    const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+    async function waitForSearch(taskId) {
+      const startedAt = Date.now();
+      const maxWaitMs = 10 * 60 * 1000;
+      const endpoint = '/api/opportunities/search/' + encodeURIComponent(taskId);
+
+      while (Date.now() - startedAt < maxWaitMs) {
+        await delay(1500);
+        const response = await fetch(endpoint, { cache: 'no-store' });
+        const task = await readApiJson(response, 'GET ' + endpoint);
+        if (!response.ok) throw new Error(task.error || 'Could not read search task status.');
+        if (task.status === 'failed') throw new Error(task.error || 'Opportunity search failed.');
+        if (task.status === 'not_found') throw new Error(task.error || 'Search task expired.');
+        if (task.status === 'completed') return task;
+
+        const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+        byId('message').textContent = (
+          task.status === 'queued' ? 'Search queued…' : 'Searching sources…'
+        ) + ' ' + elapsedSeconds + 's elapsed.';
+      }
+      throw new Error('Search is still running after 10 minutes. Check the application logs before submitting another search.');
+    }
+
     async function runSearch() {
       const kind = byId('kind').value;
       const query = byId('query').value.trim();
@@ -373,7 +397,7 @@
       }
       const button = byId('searchButton');
       button.disabled = true;
-      button.textContent = kind === 'leads' ? 'Searching selected sources…' : 'Searching…';
+      button.textContent = 'Queueing search…';
       byId('message').textContent = '';
       byId('coverage').replaceChildren();
       byId('searchPlans').replaceChildren();
@@ -383,17 +407,24 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ kind, query, location, limit: Number(byId('limit').value), sources })
         });
-        const payload = await readApiJson(response, 'POST /api/opportunities/search');
-        if (!response.ok || !payload.success) throw new Error(payload.error || 'Search failed.');
+        const accepted = await readApiJson(response, 'POST /api/opportunities/search');
+        if (!response.ok || !accepted.success) throw new Error(accepted.error || 'Search could not be queued.');
+
+        byId('message').textContent = 'Search accepted. Collecting results from the selected sources…';
+        button.textContent = 'Searching…';
+        const payload = await waitForSearch(accepted.task_id);
+
         renderCoverage(payload.source_coverage);
         renderSearches(payload.searches, payload.query_plan);
         if (Array.isArray(payload.warnings) && payload.warnings.length) {
           byId('message').textContent = payload.warnings.join(' ');
+        } else {
+          byId('message').textContent = 'Search completed.';
         }
         renderResults(payload.results || [], kind === 'jobs' ? 'Job matches' : 'Buyer-intent evidence');
       } catch (error) {
         byId('message').textContent = error.message;
-        byId('results').replaceChildren(makeText('div', 'empty', 'Search failed. Check SearXNG connectivity and the API error above.'));
+        byId('results').replaceChildren(makeText('div', 'empty', 'Search failed. Check the application log for the task details.'));
       } finally {
         button.disabled = false;
         button.textContent = 'Search opportunities';
