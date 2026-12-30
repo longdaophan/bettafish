@@ -334,7 +334,7 @@
           }
         });
         label.textContent = (payload.success
-          ? 'SearXNG connected · search available'
+          ? 'SearXNG service reachable'
           : (payload.message || 'SearXNG unavailable')) + ' · ' + capabilities.join(' · ');
       } catch (error) {
         label.textContent = 'SearXNG health check failed: ' + error.message;
