@@ -25,7 +25,7 @@
     .actions { display: flex; align-items: end; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
     button { border: 0; background: #1f2937; color: white; border-radius: 8px; padding: 11px 18px; font-weight: 700; cursor: pointer; }
     button:disabled { opacity: .55; cursor: wait; }
-    #health { color: #64748b; font-size: 13px; align-self: center; }
+    #health, #socialHealth { color: #64748b; font-size: 13px; align-self: center; }
     #message { min-height: 22px; margin: 12px 0 0; color: #a33; font-size: 14px; }
     .coverage { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .coverage-item { border: 1px solid #dce2e8; border-radius: 7px; padding: 7px 9px; font-size: 12px; color: #475569; background: #f8fafc; }
@@ -96,6 +96,7 @@
         </div>
         <button id="searchButton" type="button">Search opportunities</button>
         <span id="health">Checking SearXNG…</span>
+        <span id="socialHealth" role="status" aria-live="polite">Checking social search routes…</span>
       </div>
       <div id="message" role="status" aria-live="polite"></div>
       <div id="coverage" class="coverage" aria-live="polite"></div>
@@ -318,26 +319,78 @@
         : 'e.g. Data Engineer Python SQL Databricks';
     }
 
+    function integrationStatusText(status) {
+      const labels = {
+        ready: 'ready',
+        searxng_error: 'SearXNG unavailable',
+        engine_upstream_error: 'SearXNG engine error',
+        engine_not_invoked: 'SearXNG route not invoked',
+        plugin_not_ready: 'bridge plugin not ready',
+        bridge_unavailable: 'social bridge unavailable',
+        bridge_diagnostics_unavailable: 'bridge diagnostics unavailable',
+        diagnostic_error: 'diagnostic error',
+        degraded: 'degraded'
+      };
+      return labels[status] || String(status || 'unknown').replaceAll('_', ' ');
+    }
+
+    function renderSocialHealth(integration, opportunityHealth) {
+      const engines = integration && integration.engines || {};
+      const routeStatus = (source) => {
+        const item = engines[source] || {};
+        return integrationStatusText(item.status || (integration && integration.status) || 'unknown');
+      };
+      const fallback = ((opportunityHealth || {}).social_scrapers || {}).linkedin || {};
+      const fallbackStatus = fallback.status || 'unknown';
+      const optional = fallbackStatus === 'not configured'
+        ? ' (optional; not required for public search)'
+        : '';
+      byId('socialHealth').textContent =
+        'Facebook public search: ' + routeStatus('facebook') +
+        ' · LinkedIn public search: ' + routeStatus('linkedin') +
+        ' · LinkedIn company-feed fallback: ' + fallbackStatus + optional;
+      if (fallback.message) {
+        byId('socialHealth').title = fallback.message;
+      } else {
+        byId('socialHealth').removeAttribute('title');
+      }
+    }
+
     async function loadHealth() {
       const label = byId('health');
-      try {
-        const response = await fetch('/api/opportunities/health', { cache: 'no-store' });
-        const payload = await readApiJson(response, 'GET /api/opportunities/health');
+      const socialLabel = byId('socialHealth');
+      const [healthResult, integrationResult] = await Promise.allSettled([
+        (async () => {
+          const response = await fetch('/api/opportunities/health', { cache: 'no-store' });
+          return readApiJson(response, 'GET /api/opportunities/health');
+        })(),
+        (async () => {
+          const response = await fetch('/api/integrations/social-sources', { cache: 'no-store' });
+          // HTTP 503 is meaningful here: the JSON body still contains each provider's status.
+          return readApiJson(response, 'GET /api/integrations/social-sources');
+        })()
+      ]);
+
+      let opportunityHealth = null;
+      if (healthResult.status === 'fulfilled') {
+        opportunityHealth = healthResult.value;
         const capabilities = [];
-        capabilities.push(payload.ai_query_planning && payload.ai_query_planning.enabled
+        capabilities.push(opportunityHealth.ai_query_planning && opportunityHealth.ai_query_planning.enabled
           ? 'AI query/classification enabled' : 'deterministic query fallback');
-        const social = payload.social_scrapers || {};
-        ['facebook', 'linkedin'].forEach(source => {
-          const item = social[source];
-          if (item && item.status && item.status !== 'not configured') {
-            capabilities.push(source + ': ' + item.status);
-          }
-        });
-        label.textContent = (payload.success
+        label.textContent = (opportunityHealth.success
           ? 'SearXNG service reachable'
-          : (payload.message || 'SearXNG unavailable')) + ' · ' + capabilities.join(' · ');
-      } catch (error) {
-        label.textContent = 'SearXNG health check failed: ' + error.message;
+          : (opportunityHealth.message || 'SearXNG unavailable')) + ' · ' + capabilities.join(' · ');
+      } else {
+        const reason = healthResult.reason;
+        label.textContent = 'SearXNG health check failed: ' + (reason && reason.message || String(reason));
+      }
+
+      if (integrationResult.status === 'fulfilled') {
+        renderSocialHealth(integrationResult.value, opportunityHealth);
+      } else {
+        const reason = integrationResult.reason;
+        socialLabel.textContent = 'Social search route check failed: ' +
+          (reason && reason.message || String(reason));
       }
     }
 
