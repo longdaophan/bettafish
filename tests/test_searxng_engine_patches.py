@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from scripts.patch_searxng_engines import (
     patch_baidu_source,
+    patch_searxng_engines,
     patch_sogou_source,
 )
 
@@ -54,3 +55,49 @@ def test_baidu_patch_is_idempotent():
     assert changed is True
     assert changed_again is False
     assert second == first
+
+
+
+def test_image_patcher_removes_stale_engine_bytecode_caches(tmp_path):
+    engine_dir = tmp_path / "searx" / "engines"
+    cache_dir = engine_dir / "__pycache__"
+    cache_dir.mkdir(parents=True)
+    (engine_dir / "sogou.py").write_text(SOGOU_SOURCE, encoding="utf-8")
+    (engine_dir / "baidu.py").write_text(BAIDU_SOURCE, encoding="utf-8")
+    stale = [
+        cache_dir / "sogou.cpython-314.pyc",
+        cache_dir / "sogou.cpython-314.opt-1.pyc",
+        cache_dir / "baidu.cpython-314.pyc",
+        cache_dir / "baidu.cpython-314.opt-1.pyc",
+    ]
+    for path in stale:
+        path.write_bytes(b"stale bytecode")
+    unrelated = cache_dir / "bing.cpython-314.pyc"
+    unrelated.write_bytes(b"unrelated bytecode")
+
+    changed = patch_searxng_engines(tmp_path)
+
+    assert set(changed) == {"sogou.py", "baidu.py"}
+    assert all(not path.exists() for path in stale)
+    assert unrelated.exists()
+    assert "resp.next_request" not in (engine_dir / "sogou.py").read_text(encoding="utf-8")
+    assert "except json.JSONDecodeError as exc:" in (
+        engine_dir / "baidu.py"
+    ).read_text(encoding="utf-8")
+
+
+def test_image_patcher_clears_bytecode_even_when_sources_are_already_patched(tmp_path):
+    engine_dir = tmp_path / "searx" / "engines"
+    cache_dir = engine_dir / "__pycache__"
+    cache_dir.mkdir(parents=True)
+    sogou, _ = patch_sogou_source(SOGOU_SOURCE)
+    baidu, _ = patch_baidu_source(BAIDU_SOURCE)
+    (engine_dir / "sogou.py").write_text(sogou, encoding="utf-8")
+    (engine_dir / "baidu.py").write_text(baidu, encoding="utf-8")
+    stale = cache_dir / "sogou.cpython-314.pyc"
+    stale.write_bytes(b"stale")
+
+    changed = patch_searxng_engines(tmp_path)
+
+    assert changed == ()
+    assert not stale.exists()
