@@ -191,10 +191,21 @@ def test_container_build_includes_social_dependencies_and_playwright():
     assert ".env" in ignore and ".env.*" in ignore
 
 
-
 def test_smoke_runner_bootstraps_repository_import_path_and_mysql_auth_dependency():
     smoke = (ROOT / "scripts" / "smoke_test_codespaces.py").read_text(encoding="utf-8")
     requirements = (ROOT / "requirements-opportunity-social.txt").read_text(encoding="utf-8")
     assert "PROJECT_ROOT = Path(__file__).resolve().parents[1]" in smoke
     assert "sys.path.insert(0, str(PROJECT_ROOT))" in smoke
     assert "cryptography>=42.0.0" in requirements
+
+
+def test_devcontainer_removes_stale_yarn_apt_source_before_installing_features():
+    config = json.loads((ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8"))
+    dockerfile = (ROOT / ".devcontainer" / "Dockerfile").read_text(encoding="utf-8")
+
+    assert config["build"]["dockerfile"] == "Dockerfile"
+    assert "image" not in config
+    assert "docker-in-docker" in config["features"]
+    assert "dl.yarnpkg.com/debian" in dockerfile
+    assert "rm -f" in dockerfile
+    assert "USER vscode" in dockerfile
