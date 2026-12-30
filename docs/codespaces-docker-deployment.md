@@ -22,7 +22,7 @@ Plain Google and Qwant are intentionally not in this list. Provider selection an
 
 ## 1. Configure Codespaces secrets
 
-In GitHub, open **Settings → Codespaces → Secrets** and create these secrets. Grant the repository access to `longdaophan/bettafish`.
+In GitHub, open **Settings → Secrets and variables → Codespaces** and create these secrets. Grant the repository access to `longdaophan/bettafish`.
 
 | Secret | Required | Purpose |
 |---|---|---|
@@ -54,6 +54,12 @@ Codespaces secrets are exposed to the running Codespace as environment variables
 docker --version
 docker compose version
 ```
+
+### Dev Container build note
+
+The custom `.devcontainer/Dockerfile` removes the unused Yarn APT repository from the upstream Bookworm development image before Dev Container Features are installed. The base image in some Codespaces builds contains a stale Yarn signing-key configuration; without this cleanup, the Docker-in-Docker feature fails during `apt-get update` with `NO_PUBKEY 62D54FD4003F6525`.
+
+The CI workflow now builds the Dev Container (including the Docker-in-Docker feature) before running the application stack. If a previous Codespaces creation attempt fell back to a recovery container, delete that failed Codespace after this fix is available and create a fresh Codespace from the updated branch. Do not treat the recovery container's success message as confirmation that the configured Dev Container was built.
 
 ## 3. Start everything
 
@@ -119,4 +125,4 @@ The command requires typing `DELETE`.
 
 ## CI verification
 
-The `.github/workflows/codespaces-docker.yml` workflow runs deployment unit tests, validates the Compose model, builds and starts the full stack with disposable CI-only secrets, executes the same end-to-end smoke test, prints service logs on failure, and removes CI volumes afterward.
+The `.github/workflows/codespaces-docker.yml` workflow runs deployment unit tests, builds the actual Codespaces Dev Container including Docker-in-Docker, validates the Compose model, builds and starts the full stack with disposable CI-only secrets, executes the same end-to-end smoke test, prints service logs on failure, and removes CI volumes afterward.

@@ -15,7 +15,7 @@ permissions:
 jobs:
   docker-compose-smoke-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     env:
       PYTHONPATH: ${{ github.workspace }}
       # Disposable CI-only credentials. Never use production credentials here.
@@ -37,6 +37,9 @@ jobs:
 
       - name: Test SearXNG configuration generator and profile merger
         run: pytest -q tests/test_codespaces_deployment.py tests/test_apply_searxng_profile.py
+
+      - name: Build Codespaces Dev Container and Docker-in-Docker feature
+        run: npx --yes @devcontainers/cli@0.83.3 build --workspace-folder . --config .devcontainer/devcontainer.json --image-name bettafish-codespaces-devcontainer:ci
 
       - name: Validate Docker Compose model
         run: docker compose -f docker-compose.codespaces.yml config --quiet
