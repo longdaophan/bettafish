@@ -565,6 +565,24 @@ def social_source_integration_status():
     return jsonify(result), (200 if result.get("ok") else 503)
 
 
+@app.after_request
+def log_opportunity_api_response(response):
+    """Log response metadata without recording user query contents."""
+    if request.path.startswith("/api/opportunities"):
+        response_bytes = response.calculate_content_length()
+        app.logger.info(
+            "Opportunity API %s %s -> HTTP %s (Content-Type: %s, bytes: %s)",
+            request.method,
+            request.path,
+            response.status_code,
+            response.content_type or "unknown",
+            response_bytes if response_bytes is not None else "streamed",
+        )
+        # These endpoints are dynamic and should never be served from a stale cache.
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.before_request
 def ensure_bridge_for_opportunity_requests():
     """Make the bridge available for Opportunity Engine requests under WSGI too."""
