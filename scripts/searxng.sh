@@ -100,7 +100,10 @@ up() {
         compose logs --tail=120 bettafish mysql searxng searxng-config || true
         exit 1
     fi
-    if ! wait_for_http 'SearXNG JSON API' 'http://127.0.0.1:8888/search?q=ping&format=json' 300; then
+    # A search-based readiness probe fans out to every enabled provider,
+    # including the default-on social engines. The smoke test below checks
+    # the JSON API and both social routes explicitly.
+    if ! wait_for_http 'SearXNG HTTP' 'http://127.0.0.1:8888/' 300; then
         compose logs --tail=120 bettafish mysql searxng searxng-config || true
         exit 1
     fi
