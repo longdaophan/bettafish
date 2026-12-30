@@ -390,6 +390,11 @@ def test_opportunities_ui_reports_endpoint_for_empty_or_invalid_json():
     assert "async function readApiJson(response, endpoint)" in template
     assert "returned an empty response (HTTP " in template
     assert "GET /api/opportunities/health" in template
+    assert "GET /api/integrations/social-sources" in template
+    assert "function renderSocialHealth(integration, opportunityHealth)" in template
+    assert "LinkedIn public search:" in template
+    assert "LinkedIn company-feed fallback:" in template
+    assert "capabilities.push(source + ': ' + item.status)" not in template
     assert "POST /api/opportunities/search" in template
     assert "async function waitForSearch(taskId)" in template
     assert "GET ' + endpoint" in template
