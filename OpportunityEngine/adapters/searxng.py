@@ -242,54 +242,48 @@ class SearXNGAdapter:
         return normalized[:30]
 
     def health_check(self) -> dict[str, Any]:
-        """Verify both the JSON API and at least one working upstream search."""
-        try:
-            results = self.search("wikipedia", limit=5)
-            diagnostics = results.diagnostics
-            failures = diagnostics.get("unresponsive_engines", [])
-            if not results:
-                if failures:
-                    failure_text = "; ".join(
-                        f"{item['engine']}: {item['error']}" for item in failures[:5]
-                    )
-                    message = (
-                        "SearXNG JSON API responded, but the health query returned no results. "
-                        "Upstream engine failures: " + failure_text
-                    )
-                else:
-                    message = (
-                        "SearXNG JSON API responded, but the health query returned no results. "
-                        "Check that general search engines are enabled and can reach their providers."
-                    )
-                return {
-                    "ok": False,
-                    "provider": "searxng",
-                    "status": "no_results",
-                    "message": message[:700],
-                    "result_count": 0,
-                    "unresponsive_engines": failures,
-                }
+        """Check SearXNG availability without consuming upstream search quota.
 
-            message = "SearXNG JSON API and upstream search are responding."
-            if failures:
-                failure_text = "; ".join(
-                    f"{item['engine']}: {item['error']}" for item in failures[:5]
-                )
-                message += " Some engines are degraded: " + failure_text
+        Provider responsiveness is reported with each real search. Running a
+        generic query here would fan out to every enabled engine on every page
+        load and can itself trigger rate limits.
+        """
+        session = self.session or requests.Session()
+        try:
+            response = session.get(
+                f"{self.base_url}/",
+                timeout=min(self.timeout, 5),
+            )
+            response.raise_for_status()
             return {
                 "ok": True,
                 "provider": "searxng",
-                "status": "degraded" if failures else "ready",
-                "message": message[:700],
-                "result_count": len(results),
-                "unresponsive_engines": failures,
+                "status": "ready",
+                "message": (
+                    "SearXNG HTTP service is responding. Individual provider "
+                    "health is reported with search results."
+                ),
+                "result_count": None,
+                "unresponsive_engines": [],
             }
-        except (SearXNGError, ValueError) as exc:
+        except requests.Timeout:
             return {
                 "ok": False,
                 "provider": "searxng",
                 "status": "unavailable",
-                "message": str(exc),
+                "message": "SearXNG HTTP health check timed out.",
                 "result_count": 0,
                 "unresponsive_engines": [],
             }
+        except requests.RequestException as exc:
+            return {
+                "ok": False,
+                "provider": "searxng",
+                "status": "unavailable",
+                "message": f"Could not reach SearXNG HTTP service: {type(exc).__name__}.",
+                "result_count": 0,
+                "unresponsive_engines": [],
+            }
+        finally:
+            if self.session is None:
+                session.close()
