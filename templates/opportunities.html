@@ -107,6 +107,29 @@
   </main>
   <script>
     const byId = (id) => document.getElementById(id);
+
+    // Read the response body once so an empty tunnel/proxy response is reported
+    // with its endpoint and HTTP metadata instead of a generic JSON parse error.
+    async function readApiJson(response, endpoint) {
+      const body = await response.text();
+      const contentType = response.headers.get('content-type') || 'unknown';
+      if (!body.trim()) {
+        throw new Error(
+          endpoint + ' returned an empty response (HTTP ' + response.status +
+          ', Content-Type: ' + contentType + '). The API connection closed without a JSON body.'
+        );
+      }
+      try {
+        return JSON.parse(body);
+      } catch (_) {
+        const preview = body.replace(/\\s+/g, ' ').slice(0, 180);
+        throw new Error(
+          endpoint + ' returned invalid JSON (HTTP ' + response.status +
+          ', Content-Type: ' + contentType + '): ' + preview
+        );
+      }
+    }
+
     const allowedKinds = new Set(['jobs', 'leads']);
     const sourceLabels = {
       web: 'General web', facebook: 'Facebook public posts / hashtags / configured Pages',
@@ -298,8 +321,8 @@
     async function loadHealth() {
       const label = byId('health');
       try {
-        const response = await fetch('/api/opportunities/health');
-        const payload = await response.json();
+        const response = await fetch('/api/opportunities/health', { cache: 'no-store' });
+        const payload = await readApiJson(response, 'GET /api/opportunities/health');
         const capabilities = [];
         capabilities.push(payload.ai_query_planning && payload.ai_query_planning.enabled
           ? 'AI query/classification enabled' : 'deterministic query fallback');
@@ -313,8 +336,8 @@
         label.textContent = (payload.success
           ? 'SearXNG connected · search available'
           : (payload.message || 'SearXNG unavailable')) + ' · ' + capabilities.join(' · ');
-      } catch (_) {
-        label.textContent = 'SearXNG health check failed';
+      } catch (error) {
+        label.textContent = 'SearXNG health check failed: ' + error.message;
       }
     }
 
@@ -323,8 +346,9 @@
       byId('coverage').replaceChildren();
       byId('searchPlans').replaceChildren();
       try {
-        const response = await fetch('/api/opportunities/?kind=' + encodeURIComponent(kind) + '&limit=20');
-        const payload = await response.json();
+        const endpoint = '/api/opportunities/?kind=' + encodeURIComponent(kind) + '&limit=20';
+        const response = await fetch(endpoint, { cache: 'no-store' });
+        const payload = await readApiJson(response, 'GET ' + endpoint);
         if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not load saved results.');
         renderResults(payload.results || [], kind === 'jobs' ? 'Recent jobs' : 'Recent potential customers');
       } catch (error) {
@@ -359,7 +383,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ kind, query, location, limit: Number(byId('limit').value), sources })
         });
-        const payload = await response.json();
+        const payload = await readApiJson(response, 'POST /api/opportunities/search');
         if (!response.ok || !payload.success) throw new Error(payload.error || 'Search failed.');
         renderCoverage(payload.source_coverage);
         renderSearches(payload.searches, payload.query_plan);
