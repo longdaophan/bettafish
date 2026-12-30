@@ -652,10 +652,10 @@ class OpportunityService:
                     }
 
         # Classify a bounded set of normalized search evidence with the same
-        # QueryEngine LLM. If it is unavailable/malformed, existing deterministic
-        # scoring remains authoritative for that result.
+        # QueryEngine LLM. If planning already timed out, do not make a second
+        # doomed call; deterministic scoring remains authoritative.
         ai_assessments: dict[str, dict[str, Any]] = {}
-        if self.query_planner is not None:
+        if self.query_planner is not None and ai_plan_error is None:
             evidence = []
             evidence_urls = []
             seen_evidence = set()
