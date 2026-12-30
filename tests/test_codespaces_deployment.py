@@ -205,7 +205,7 @@ def test_devcontainer_removes_stale_yarn_apt_source_before_installing_features()
 
     assert config["build"]["dockerfile"] == "Dockerfile"
     assert "image" not in config
-    assert "docker-in-docker" in config["features"]
+    assert any("docker-in-docker" in feature for feature in config["features"])
     assert "dl.yarnpkg.com/debian" in dockerfile
     assert "rm -f" in dockerfile
     assert "USER vscode" in dockerfile
