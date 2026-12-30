@@ -54,7 +54,7 @@ engines:
     enable_http: true  # Required for the loopback HTTP bridge URL.
     shortcut: lisocial
     categories: [general]
-    disabled: true
+    disabled: false
     timeout: 15.0
     soft_max_redirects: 0
     search_url: "http://127.0.0.1:8766/search?provider=linkedin&query={query}"
