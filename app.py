@@ -585,8 +585,8 @@ def log_opportunity_api_response(response):
 
 @app.before_request
 def ensure_bridge_for_opportunity_requests():
-    """Make the bridge available for Opportunity Engine requests under WSGI too."""
-    if request.path.startswith("/api/opportunities"):
+    """Ensure the optional bridge before a search is queued, not on every poll."""
+    if request.path == "/api/opportunities/search" and request.method == "POST":
         result = ensure_social_source_bridge()
         if not result.get("ok"):
             app.logger.warning(
