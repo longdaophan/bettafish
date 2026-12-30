@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
+      PYTHONPATH: ${{ github.workspace }}
       # Disposable CI-only credentials. Never use production credentials here.
       DB_ROOT_PASSWORD: ci-root-password-only
       DB_PASSWORD: ci-app-password-only
