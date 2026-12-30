@@ -86,16 +86,16 @@ up() {
         "${ROOT_DIR}/media_engine_streamlit_reports" \
         "${ROOT_DIR}/query_engine_streamlit_reports"
 
-    echo '[1/5] Validating Docker Compose configuration...'
+    echo '[1/6] Validating Docker Compose configuration...'
     compose config --quiet
     # searxng-config is a one-shot service. Force a fresh run on every "up"
     # so changed provider profiles and engine compatibility settings are
     # copied into the persistent settings volume before SearXNG starts.
-    echo '[2/5] Refreshing persistent SearXNG configuration...'
+    echo '[2/6] Refreshing persistent SearXNG configuration...'
     compose rm --stop --force searxng-config >/dev/null 2>&1 || true
-    echo '[3/5] Building and starting BettaFish, MySQL and SearXNG...'
+    echo '[3/6] Building and starting BettaFish, MySQL and SearXNG...'
     compose up -d --build --force-recreate bettafish searxng
-    echo '[4/5] Waiting for the application and SearXNG...'
+    echo '[4/6] Waiting for the application and SearXNG...'
     if ! wait_for_http 'BettaFish' 'http://127.0.0.1:5000/' 900; then
         compose logs --tail=120 bettafish mysql searxng searxng-config || true
         exit 1
