@@ -16,9 +16,9 @@ from OpportunityEngine.service import OpportunityService
 
 @pytest.mark.parametrize(
     ("http_status", "expected_status"),
-    [(403, "blocked"), (429, "rate_limited"), (401, "blocked")],
+    [(403, "blocked"), (429, "rate_limited"), (401, "blocked"), (404, "unavailable")],
 )
-def test_facebook_stops_all_anonymous_requests_after_access_block(
+def test_facebook_stops_all_anonymous_requests_after_upstream_failure(
     monkeypatch, http_status, expected_status
 ):
     calls = []
