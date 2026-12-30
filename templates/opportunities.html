@@ -122,7 +122,7 @@
       try {
         return JSON.parse(body);
       } catch (_) {
-        const preview = body.replace(/\\s+/g, ' ').slice(0, 180);
+        const preview = body.replace(/\s+/g, ' ').slice(0, 180);
         throw new Error(
           endpoint + ' returned invalid JSON (HTTP ' + response.status +
           ', Content-Type: ' + contentType + '): ' + preview
