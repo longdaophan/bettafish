@@ -834,7 +834,33 @@
     <div class="message" id="message"></div>
 
     <script>
-        
+        // Parse API responses explicitly so empty port-forwarding/proxy replies
+        // identify the failing endpoint instead of throwing an opaque JSON error.
+        async function readApiJson(response) {
+            const body = await response.text();
+            const contentType = response.headers.get('content-type') || 'unknown';
+            let endpoint = response.url || 'API request';
+            try {
+                const parsedUrl = new URL(endpoint);
+                endpoint = parsedUrl.pathname + parsedUrl.search;
+            } catch (_) {}
+            if (!body.trim()) {
+                throw new Error(
+                    endpoint + ' returned an empty response (HTTP ' + response.status +
+                    ', Content-Type: ' + contentType + '). The API connection closed without a JSON body.'
+                );
+            }
+            try {
+                return JSON.parse(body);
+            } catch (_) {
+                const preview = body.replace(/\s+/g, ' ').slice(0, 180);
+                throw new Error(
+                    endpoint + ' returned invalid JSON (HTTP ' + response.status +
+                    ', Content-Type: ' + contentType + '): ' + preview
+                );
+            }
+        }
+
         let socket;
         let currentApp = 'insight';
         let appStatus = {
@@ -1000,7 +1026,7 @@
                 const prepareResponse = await fetch('/api/report/prepare', {
                     method: 'POST'
                 });
-                const prepareData = await prepareResponse.json();
+                const prepareData = await readApiJson(prepareResponse);
                 if (prepareResponse.status === 409) {
                     button.disabled = false;
                     button.innerHTML = 'Search';
@@ -1134,7 +1160,7 @@
             }
             
             fetch(`/api/output/${app}`)
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success && data.output.length > 0) {
                     const consoleOutput = document.getElementById('consoleOutput');
@@ -1173,7 +1199,7 @@
             
             if (appStatus[currentApp] === 'running' || appStatus[currentApp] === 'starting') {
                 fetch(`/api/output/${currentApp}`)
-                .then(response => response.json())
+                .then(response => readApiJson(response))
                 .then(data => {
                     if (data.success && data.output.length > 0) {
                         const consoleOutput = document.getElementById('consoleOutput');
@@ -1352,7 +1378,7 @@
         
         function checkStatus() {
             fetch('/api/status')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 updateAppStatus(data);
             })
@@ -1488,7 +1514,7 @@
         
         function refreshForumMessages() {
             fetch('/api/forum/log')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success && data.log_lines.length > forumLogLineCount) {
                     console.log(`Forum: ${data.log_lines.length} log lines found; previously processed ${forumLogLineCount}.`);
@@ -1520,7 +1546,7 @@
         
         function loadForumLog() {
             fetch('/api/forum/log')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success) {
                     
@@ -1576,7 +1602,7 @@
         
         function refreshForumLog() {
             fetch('/api/forum/log')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success && data.log_lines.length > forumLogLineCount) {
                     const consoleOutput = document.getElementById('consoleOutput');
@@ -1611,7 +1637,7 @@
         
         function checkReportLockStatus() {
             fetch('/api/report/status')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 const reportButton = document.querySelector('[data-app="report"]');
                 
@@ -1664,7 +1690,7 @@
 
         function refreshReportLog() {
             fetch('/api/report/log')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success && data.log_lines.length > reportLogLineCount) {
                     const consoleOutput = document.getElementById('consoleOutput');
@@ -1690,7 +1716,7 @@
         
         function loadReportLog() {
             fetch('/api/report/log')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success) {
                     const consoleOutput = document.getElementById('consoleOutput');
@@ -1849,7 +1875,7 @@
             
             
             fetch('/api/report/status')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success) {
                     
@@ -2090,7 +2116,7 @@
                 },
                 body: JSON.stringify(requestData)
             })
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success) {
                     reportGenerationStarting = false;
@@ -2149,7 +2175,7 @@
         function checkTaskProgress(taskId) {
             fetch(`/api/report/progress/${taskId}`)
             .then(async response => {
-                const data = await response.json();
+                const data = await readApiJson(response);
                 if (!response.ok) {
                     throw new Error(data.error || 'Report task status is unavailable');
                 }
@@ -2408,7 +2434,7 @@
         function checkReportStatus() {
             
             fetch('/api/report/status')
-            .then(response => response.json())
+            .then(response => readApiJson(response))
             .then(data => {
                 if (data.success) {
                     
