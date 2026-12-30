@@ -54,17 +54,18 @@ def patch_sogou_source(source: str) -> tuple[str, bool]:
 
 
 def patch_baidu_source(source: str) -> tuple[str, bool]:
-    count = source.count(BAIDU_OLD)
-    if count == 1:
-        return source.replace(BAIDU_OLD, BAIDU_NEW, 1), True
-    if count > 1:
-        raise RuntimeError("Baidu source contains multiple JSON parsing statements.")
     already_fixed = (
         "except json.JSONDecodeError as exc:" in source
         and "raise SearxEngineCaptchaException() from exc" in source
     )
     if already_fixed:
         return source, False
+
+    count = source.count(BAIDU_OLD)
+    if count == 1:
+        return source.replace(BAIDU_OLD, BAIDU_NEW, 1), True
+    if count > 1:
+        raise RuntimeError("Baidu source contains multiple JSON parsing statements.")
     raise RuntimeError(
         "Unrecognized Baidu engine source: expected the known JSON parser "
         "or an equivalent CAPTCHA guard."
