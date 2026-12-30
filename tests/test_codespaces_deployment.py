@@ -183,6 +183,7 @@ def test_compose_preserves_loopback_bridge_and_persistent_data():
     assert "mysql-data" in compose["volumes"]
     assert "searxng-config" in compose["volumes"]
     assert services["bettafish"]["environment"]["FACEBOOK_PUBLIC_SCRAPER_ENABLED"] == "${FACEBOOK_PUBLIC_SCRAPER_ENABLED:-true}"
+    assert services["bettafish"]["environment"]["OPPORTUNITY_LLM_TIMEOUT"] == "${OPPORTUNITY_LLM_TIMEOUT:-15}"
     healthcheck = " ".join(services["searxng"]["healthcheck"]["test"])
     assert "http://127.0.0.1:8080/" in healthcheck
     assert "/search?q=ping" not in healthcheck
