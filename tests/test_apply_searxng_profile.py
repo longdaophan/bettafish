@@ -271,7 +271,7 @@ def test_profile_rejects_social_engines_disabled_for_general_searches(tmp_path):
         encoding="utf-8",
     )
 
-    with pytest.raises(ValueError, match="disabled: false")
+    with pytest.raises(ValueError, match="disabled: false"):
         apply_profile(settings_path, profile_path)
 
     assert settings_path.read_bytes() == original
