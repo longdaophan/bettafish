@@ -110,12 +110,15 @@ up() {
     echo '[5/6] Verifying the loaded SearXNG engine patches...'
     compose exec -T searxng /usr/local/searxng/.venv/bin/python -c '
 from searx.engines import baidu, sogou
-if "next_request" in sogou.response.__code__.co_names:
+sogou_names = set(sogou.response.__code__.co_names)
+if "next_request" in sogou_names:
     raise SystemExit("Sogou is still executing the stale next_request implementation")
+if "SearxEngineAccessDeniedException" not in sogou_names:
+    raise SystemExit("Sogou empty-response handling patch is not loaded")
 baidu_names = set(baidu.response.__code__.co_names)
 if not {"JSONDecodeError", "SearxEngineCaptchaException"}.issubset(baidu_names):
     raise SystemExit("Baidu CAPTCHA handling patch is not loaded")
-print("[PASS] Sogou and Baidu runtime compatibility patches are loaded")
+print("[PASS] Sogou empty-response and Baidu CAPTCHA compatibility patches are loaded")
 '
     echo '[6/6] Running end-to-end deployment smoke tests...'
     compose exec -T bettafish python scripts/smoke_test_codespaces.py
