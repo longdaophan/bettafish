@@ -46,6 +46,7 @@ def env(**overrides: str) -> dict[str, str]:
         "OPPORTUNITY_ENGINE_TIMEOUT": "8",
         "SEARXNG_OUTGOING_TIMEOUT": "8",
         "SEARXNG_MAX_REQUEST_TIMEOUT": "12",
+        "SEARXNG_CONTACT_URL": "https://github.com/longdaophan/bettafish/issues",
         "OPPORTUNITY_SEARCH_CONCURRENCY": "1",
     }
     values.update(overrides)
@@ -73,6 +74,7 @@ def test_default_configuration_matches_windows_launcher_and_keeps_social_engines
     assert settings["server"]["bind_address"] == "0.0.0.0"
     assert settings["server"]["port"] == 8080
     assert settings["server"]["secret_key"] == env()["SEARXNG_SECRET"]
+    assert settings["general"]["contact_url"] == env()["SEARXNG_CONTACT_URL"]
     assert settings["search"]["formats"] == ["html", "json"]
     assert settings["search"]["safe_search"] == 0
     assert settings["outgoing"]["verify"] is True
@@ -171,6 +173,7 @@ def test_compose_preserves_loopback_bridge_and_persistent_data():
     compose = yaml.safe_load((ROOT / "docker-compose.codespaces.yml").read_text(encoding="utf-8"))
     services = compose["services"]
     assert services["searxng"]["network_mode"] == "service:bettafish"
+    assert services["searxng"]["environment"]["SEARXNG_CONTACT_URL"] == "${SEARXNG_CONTACT_URL:-https://github.com/longdaophan/bettafish/issues}"
     assert services["bettafish"]["environment"]["SEARXNG_BASE_URL"] == "http://127.0.0.1:8080"
     assert services["bettafish"]["environment"]["BETTAFISH_SOCIAL_BRIDGE_PORT"] == "${BETTAFISH_SOCIAL_BRIDGE_PORT:-8766}"
     assert any(str(port).endswith(":8080") for port in services["bettafish"]["ports"])
@@ -227,8 +230,12 @@ def test_launcher_and_smoke_runner_avoid_generic_search_health_probes():
     assert "http://127.0.0.1:8888/" in launcher
     assert "/search?q=ping" not in launcher
     assert 'compose exec -T searxng /usr/local/searxng/.venv/bin/python -c' in launcher
-    assert '"next_request" in sogou.response.__code__.co_names' in launcher
+    assert '"next_request" in sogou_names' in launcher
+    assert '"SearxEngineAccessDeniedException" not in sogou_names' in launcher
     assert '"JSONDecodeError", "SearxEngineCaptchaException"' in launcher
+    generator = (ROOT / "scripts" / "configure_searxng_container.py").read_text(encoding="utf-8")
+    assert 'general["contact_url"] = contact_url' in generator
+    assert 'brand["contact_url"] = contact_url' not in generator
 
 
 def test_social_scraper_is_enabled_by_default_and_searxng_engine_patch_is_built():
