@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 
 import pytest
 from flask import Flask
@@ -34,6 +36,18 @@ def make_service(tmp_path, results=None):
     adapter = FakeAdapter(results)
     repository = OpportunityRepository(tmp_path / "opportunities.sqlite3")
     return OpportunityService(adapter, repository), adapter, repository
+
+
+def wait_for_search_task(client, task_id, timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        response = client.get(f"/api/opportunities/search/{task_id}")
+        assert response.status_code == 200
+        payload = response.get_json()
+        if payload["status"] in {"completed", "failed", "not_found"}:
+            return payload
+        time.sleep(0.01)
+    raise AssertionError(f"Search task {task_id} did not finish within {timeout} seconds.")
 
 
 def test_job_query_plan_adds_job_intent_and_location():
@@ -296,8 +310,14 @@ def test_api_validation_search_and_history(tmp_path):
     assert invalid.get_json()["success"] is False
 
     response = client.post("/api/opportunities/search", json={"kind": "jobs", "query": "Python", "location": "Remote"})
-    assert response.status_code == 200
-    assert response.get_json()["count"] == 1
+    assert response.status_code == 202
+    accepted = response.get_json()
+    assert accepted["success"] is True
+    assert accepted["status"] == "queued"
+
+    completed = wait_for_search_task(client, accepted["task_id"])
+    assert completed["status"] == "completed"
+    assert completed["count"] == 1
 
     history = client.get("/api/opportunities/?kind=jobs&limit=5")
     assert history.status_code == 200
@@ -315,9 +335,12 @@ def test_api_maps_provider_errors_to_502(tmp_path):
     service = OpportunityService(BrokenAdapter(), OpportunityRepository(tmp_path / "db.sqlite3"))
     app = Flask(__name__)
     app.register_blueprint(create_opportunities_blueprint(service), url_prefix="/api/opportunities")
-    response = app.test_client().post("/api/opportunities/search", json={"kind": "jobs", "query": "Python"})
-    assert response.status_code == 502
-    assert "SearXNG unavailable" in response.get_json()["error"]
+    client = app.test_client()
+    response = client.post("/api/opportunities/search", json={"kind": "jobs", "query": "Python"})
+    assert response.status_code == 202
+    task = wait_for_search_task(client, response.get_json()["task_id"])
+    assert task["status"] == "failed"
+    assert "SearXNG unavailable" in task["error"]
 
 
 
@@ -364,6 +387,8 @@ def test_opportunities_ui_reports_endpoint_for_empty_or_invalid_json():
     assert "returned an empty response (HTTP " in template
     assert "GET /api/opportunities/health" in template
     assert "POST /api/opportunities/search" in template
+    assert "async function waitForSearch(taskId)" in template
+    assert "GET ' + endpoint" in template
     assert "response.json()" not in template
 
     dashboard = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
@@ -520,6 +545,85 @@ def test_ai_query_planner_creates_valid_source_specific_queries():
     assert "site:facebook.com" in plan["search_queries"]["facebook"]
     assert "site:linkedin.com" in plan["search_queries"]["linkedin"]
     assert '"Vietnam"' in plan["search_queries"]["linkedin"]
+
+
+def test_ai_query_planner_uses_bounded_single_attempt_client():
+    from OpportunityEngine.query_planner import OpportunityQueryPlanner
+
+    class FakeLLM:
+        def __init__(self):
+            self.calls = []
+
+        def invoke(self, *args, **kwargs):
+            raise AssertionError("Opportunity planner must not use the retrying invoke method.")
+
+        def invoke_once(self, system_prompt, user_prompt, **kwargs):
+            self.calls.append((system_prompt, user_prompt, kwargs))
+            return json.dumps({
+                "normalized_service": "Python engineering",
+                "search_queries": {"web": "Python engineering jobs"},
+            })
+
+    llm = FakeLLM()
+    planner = OpportunityQueryPlanner(llm, request_timeout=7)
+    plan = planner.plan("jobs", "Python engineer")
+
+    assert plan["mode"] == "AI"
+    assert len(llm.calls) == 1
+    assert llm.calls[0][2]["timeout"] == 7
+
+
+def test_ai_query_planner_classifies_with_bounded_single_attempt_client():
+    from OpportunityEngine.query_planner import OpportunityQueryPlanner
+
+    class FakeLLM:
+        def __init__(self):
+            self.kwargs = None
+
+        def invoke_once(self, system_prompt, user_prompt, **kwargs):
+            self.kwargs = kwargs
+            return json.dumps({"items": [{
+                "index": 0, "relevant": True, "buyer_intent": False,
+                "confidence": "high", "reason": "Matched evidence.",
+            }]})
+
+        def invoke(self, *args, **kwargs):
+            raise AssertionError("Opportunity classifier must not use long retries.")
+
+    llm = FakeLLM()
+    planner = OpportunityQueryPlanner(llm, request_timeout=9)
+    result = planner.classify_results("jobs", "Python", [{
+        "title": "Python job", "snippet": "Seeking a Python engineer",
+        "url": "https://example.com/job",
+    }])
+
+    assert result[0]["relevant"] is True
+    assert llm.kwargs["timeout"] == 9
+
+
+def test_service_skips_second_llm_call_after_planner_timeout(tmp_path):
+    service, adapter, _ = make_service(
+        tmp_path,
+        [{
+            "title": "Python Data Engineer",
+            "url": "https://example.com/python-job",
+            "snippet": "Full-time Python engineer vacancy",
+            "source": "test",
+        }],
+    )
+
+    class TimedOutPlanner:
+        def plan(self, kind, query, location):
+            raise TimeoutError("planning timed out")
+
+        def classify_results(self, kind, query, results):
+            raise AssertionError("Classification should be skipped after planning times out.")
+
+    service.query_planner = TimedOutPlanner()
+    result = service.search_detailed("jobs", "Python Data Engineer")
+
+    assert result["query_plan"]["mode"] == "rules"
+    assert "TimeoutError: planning timed out" in result["query_plan"]["error"]
 
 
 def test_ai_query_planner_classifies_evidence_with_original_indexes():
