@@ -154,12 +154,13 @@ def configure(
         )
 
     settings = _load_yaml(settings_file, "SearXNG settings template")
+    general = settings.setdefault("general", {})
     server = settings.setdefault("server", {})
     search = settings.setdefault("search", {})
     outgoing = settings.setdefault("outgoing", {})
     valkey = settings.setdefault("valkey", {})
-    if not all(isinstance(part, dict) for part in (server, search, outgoing, valkey)):
-        raise ValueError("SearXNG server, search and outgoing settings must be mappings.")
+    if not all(isinstance(part, dict) for part in (general, server, search, outgoing, valkey)):
+        raise ValueError("SearXNG general, server, search and outgoing settings must be mappings.")
 
     # Bind SearXNG to the shared BettaFish network namespace. The bridge itself
     # remains loopback-only at 127.0.0.1:8766.
@@ -185,9 +186,7 @@ def configure(
 
     contact_url = str(env.get("SEARXNG_CONTACT_URL", "")).strip()
     if contact_url and "REPLACE_WITH_YOUR_EMAIL" not in contact_url:
-        brand = settings.setdefault("brand", {})
-        if isinstance(brand, dict):
-            brand["contact_url"] = contact_url
+        general["contact_url"] = contact_url
 
     engine_overrides: list[dict[str, Any]] = []
     for name, shortcut in enabled:
