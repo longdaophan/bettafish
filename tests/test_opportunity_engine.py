@@ -366,6 +366,11 @@ def test_opportunities_ui_reports_endpoint_for_empty_or_invalid_json():
     assert "POST /api/opportunities/search" in template
     assert "response.json()" not in template
 
+    dashboard = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+    assert "async function readApiJson(response)" in dashboard
+    assert "returned an empty response (HTTP " in dashboard
+    assert "response.json()" not in dashboard
+
 
 def test_customer_query_plan_targets_facebook_and_linkedin_public_posts():
     plans = build_search_queries(
