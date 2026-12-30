@@ -76,8 +76,8 @@ def test_profile_merge_adds_social_engines_and_preserves_local_settings(tmp_path
     assert social["bettafish-linkedin-social"]["shortcut"] == "lisocial"
     assert social["bettafish-facebook-social"]["enable_http"] is True
     assert social["bettafish-linkedin-social"]["enable_http"] is True
-    assert social["bettafish-facebook-social"]["disabled"] is True
-    assert social["bettafish-linkedin-social"]["disabled"] is True
+    assert social["bettafish-facebook-social"]["disabled"] is False
+    assert social["bettafish-linkedin-social"]["disabled"] is False
     assert social["bettafish-facebook-social"]["search_url"] == (
         "http://127.0.0.1:8766/search?provider=facebook&query={query}"
     )
@@ -256,7 +256,7 @@ def test_profile_merge_rejects_profile_missing_social_engine(tmp_path):
     assert not settings_path.with_suffix(".yml.pre-bettafish-social.bak").exists()
 
 
-def test_profile_rejects_social_engines_enabled_for_all_general_searches(tmp_path):
+def test_profile_rejects_social_engines_disabled_for_general_searches(tmp_path):
     settings_path = tmp_path / "settings.yml"
     original = _write_settings(settings_path, _base_settings())
     profile_path = tmp_path / "profile-enabled-by-default.yml"
@@ -265,13 +265,13 @@ def test_profile_rejects_social_engines_enabled_for_all_general_searches(tmp_pat
         item for item in profile["engines"]
         if item["name"] == "bettafish-facebook-social"
     )
-    facebook["disabled"] = False
+    facebook["disabled"] = True
     profile_path.write_text(
         yaml.safe_dump(profile, sort_keys=False),
         encoding="utf-8",
     )
 
-    with pytest.raises(ValueError, match="disabled: true"):
+    with pytest.raises(ValueError, match="disabled: false")
         apply_profile(settings_path, profile_path)
 
     assert settings_path.read_bytes() == original

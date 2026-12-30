@@ -34,14 +34,14 @@ engines:
     disabled: false
     timeout: 8.0
 
-  # These two local JSON engines call the loopback SocialSourceBridge.
-  # Install SocialSourceBridge before enabling their shortcuts in BettaFish.
+  # These local JSON engines call the loopback SocialSourceBridge on every
+  # general search. Their !bang shortcuts remain available for direct targeting.
   - name: bettafish-facebook-social
     engine: json_engine
     enable_http: true  # Required for the loopback HTTP bridge URL.
     shortcut: fbsocial
     categories: [general]
-    disabled: true
+    disabled: false
     timeout: 15.0
     soft_max_redirects: 0
     search_url: "http://127.0.0.1:8766/search?provider=facebook&query={query}"

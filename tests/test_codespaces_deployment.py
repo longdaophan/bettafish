@@ -95,6 +95,8 @@ def test_default_configuration_matches_windows_launcher_and_keeps_social_engines
     )
     assert engines["bettafish-facebook-social"]["enable_http"] is True
     assert engines["bettafish-linkedin-social"]["enable_http"] is True
+    assert engines["bettafish-facebook-social"]["disabled"] is False
+    assert engines["bettafish-linkedin-social"]["disabled"] is False
     assert engine_config["social_engine_shortcuts"] == ["fbsocial", "lisocial"]
     assert engine_config["max_concurrent_searches"] == 1
     assert result["enabled_engines"] == 11
@@ -177,7 +179,10 @@ def test_compose_preserves_loopback_bridge_and_persistent_data():
     assert services["valkey"]["image"].startswith("valkey/valkey:8")
     assert "mysql-data" in compose["volumes"]
     assert "searxng-config" in compose["volumes"]
-    assert services["bettafish"]["environment"]["FACEBOOK_PUBLIC_SCRAPER_ENABLED"] == "${FACEBOOK_PUBLIC_SCRAPER_ENABLED:-false}"
+    assert services["bettafish"]["environment"]["FACEBOOK_PUBLIC_SCRAPER_ENABLED"] == "${FACEBOOK_PUBLIC_SCRAPER_ENABLED:-true}"
+    healthcheck = " ".join(services["searxng"]["healthcheck"]["test"])
+    assert "http://127.0.0.1:8080/" in healthcheck
+    assert "/search?q=ping" not in healthcheck
     assert services["searxng"]["build"]["dockerfile"] == "deploy/codespaces/Dockerfile.searxng"
     assert services["searxng"]["build"]["args"]["SEARXNG_BASE_IMAGE"].startswith("${SEARXNG_IMAGE:-")
 
@@ -220,11 +225,11 @@ def test_smoke_runner_uses_a_social_probe_instead_of_fanning_out_to_live_engines
     assert '"q": "ping"' not in smoke
 
 
-def test_social_scraper_is_opt_in_and_searxng_engine_compatibility_patch_is_built():
+def test_social_scraper_is_enabled_by_default_and_searxng_engine_patch_is_built():
     plugin = (ROOT / "SocialSourceBridge" / "plugins" / "facebook_public_scraper.py").read_text(encoding="utf-8")
     compose = (ROOT / "docker-compose.codespaces.yml").read_text(encoding="utf-8")
     dockerfile = (ROOT / "deploy" / "codespaces" / "Dockerfile.searxng").read_text(encoding="utf-8")
-    assert 'FACEBOOK_PUBLIC_SCRAPER_ENABLED", "false"' in plugin
+    assert 'FACEBOOK_PUBLIC_SCRAPER_ENABLED", "true"' in plugin
     assert "FACEBOOK_PUBLIC_SCRAPER_ENABLED" in compose
     assert "patch_searxng_engines.py" in dockerfile
 

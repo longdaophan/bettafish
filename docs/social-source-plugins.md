@@ -53,6 +53,12 @@ The registered SearXNG engine names are `bettafish-facebook-social` and
 loader rejects engine names containing underscores. The profile installer
 also removes the old underscore-named entries during migration.
 
+In the Codespaces deployment profile, both engines use `disabled: false` and
+belong to the `general` category. SearXNG therefore invokes Facebook and
+LinkedIn alongside the normal web providers on every ordinary general search;
+the `!fbsocial` and `!lisocial` bangs remain available for direct, provider-only
+searches. This is an intentional global default, not a bang-only setup.
+
 SearXNG's JSON engine maps `results`, `url`, `title`, and `snippet` using
 its documented JSON query settings. The profile uses the generic
 `json_engine` shipped by SearXNG; no custom SearXNG Python code is required.
@@ -165,8 +171,9 @@ recursive SearXNG calls.
 
 - `facebook_search_index` — indexed public post discovery via SearXNG.
 - `facebook_page_discovery` — finds indexed public Pages and business pages.
-- `facebook_public_scraper` — optional wrapper around the existing
-  anonymous `facebook-scraper` adapter.
+- `facebook_public_scraper` — wrapper around the existing anonymous
+  `facebook-scraper` adapter; enabled by default in the Codespaces deployment.
+  Set `FACEBOOK_PUBLIC_SCRAPER_ENABLED=false` to disable it.
 - `facebook_guest_reader` — reads Page/post HTML only when Facebook serves
   readable public content without a session.
 
@@ -176,9 +183,12 @@ To install the optional scraper dependency:
 py -3.11 -m pip install -r requirements-opportunity-social.txt
 ```
 
-If Facebook returns HTTP 401/403/429, the adapter reports the block or rate
-limit and stops its further requests. Indexed search results remain available
-when the index engines find them.
+If Facebook returns HTTP 401/403/404/429, the adapter reports the access
+failure or rate limit and stops its further requests. Because the scraper is
+enabled by default in Codespaces, these upstream failures can appear during
+ordinary searches; set `FACEBOOK_PUBLIC_SCRAPER_ENABLED=false` to opt out of
+that one adapter. Indexed search results remain available when the index
+engines find them.
 
 ## Included LinkedIn plugins
 

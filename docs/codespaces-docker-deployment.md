@@ -14,7 +14,7 @@ This branch is based on `feature/social-source-plugins`. It adds an isolated Doc
 
 SearXNG shares BettaFish's network namespace. This is deliberate: the custom SearXNG engines continue to call the existing loopback-only bridge at `127.0.0.1:8766`; BettaFish calls SearXNG at `127.0.0.1:8080`. The bridge and MySQL ports are not published to the host.
 
-The Facebook and LinkedIn JSON engines are registered with `disabled: true`. This keeps ordinary general searches from automatically invoking social crawlers; explicit `!fbsocial` and `!lisocial` bangs still activate them. The optional legacy `facebook-scraper` plugin is also disabled by default because its anonymous search endpoint can return HTTP 404. Facebook public-post discovery through SearXNG's general web index remains enabled.
+The Facebook and LinkedIn JSON engines are registered with `disabled: false` in the `general` category, so they run alongside the web providers on ordinary general searches. The `!fbsocial` and `!lisocial` bangs remain available for direct provider-specific searches. The legacy anonymous `facebook-scraper` plugin is also enabled by default; it can return HTTP 404 when Facebook changes or blocks its anonymous endpoint, while indexed Facebook discovery remains a separate path. Set `FACEBOOK_PUBLIC_SCRAPER_ENABLED=false` to turn off only that legacy adapter.
 
 The SearXNG runtime is built as a small local image on top of the selected official image. It applies compatibility guards for Sogou's HTTP redirect handling and Baidu's non-JSON CAPTCHA/interstitial responses. The one-shot settings generator continues to use the same upstream base image.
 
@@ -46,7 +46,7 @@ python -c 'import secrets; print(secrets.token_hex(32))'
 
 You can add role-specific model keys and endpoints (for example `INSIGHT_ENGINE_API_KEY`, `MEDIA_ENGINE_API_KEY`, `QUERY_ENGINE_API_KEY`, `REPORT_ENGINE_API_KEY`, and `FORUM_HOST_API_KEY`) as additional Codespaces secrets.
 
-The optional anonymous Facebook scraper can be enabled explicitly with `FACEBOOK_PUBLIC_SCRAPER_ENABLED=true`. Leave it unset or false to use the public indexed-search plugin without invoking the legacy `facebook-scraper` endpoint.
+The anonymous Facebook scraper is enabled by default. Set `FACEBOOK_PUBLIC_SCRAPER_ENABLED=false` in Codespaces secrets or your local `.env` to disable that adapter while keeping indexed Facebook discovery and the Facebook/LinkedIn SearXNG engines active.
 
 Codespaces secrets are exposed to the running Codespace as environment variables, not during the Dev Container image build. The launcher passes them to Docker Compose at runtime. GitHub Actions secrets are separate; the CI workflow uses disposable test values and does not need your personal credentials. Restart the Codespace after creating or changing secrets so its environment receives the updated values.
 

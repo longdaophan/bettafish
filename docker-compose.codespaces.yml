@@ -102,7 +102,7 @@ services:
       BETTAFISH_SOCIAL_BRIDGE_PORT: ${BETTAFISH_SOCIAL_BRIDGE_PORT:-8766}
       BETTAFISH_SOCIAL_BRIDGE_AUTOSTART: "true"
       FACEBOOK_PUBLIC_PAGES: ${FACEBOOK_PUBLIC_PAGES:-}
-      FACEBOOK_PUBLIC_SCRAPER_ENABLED: ${FACEBOOK_PUBLIC_SCRAPER_ENABLED:-false}
+      FACEBOOK_PUBLIC_SCRAPER_ENABLED: ${FACEBOOK_PUBLIC_SCRAPER_ENABLED:-true}
       BETTAFISH_LINKEDIN_BRIDGE_URL: ${BETTAFISH_LINKEDIN_BRIDGE_URL:-}
       LINKEDIN_COMPANY_URLS: ${LINKEDIN_COMPANY_URLS:-}
       BETTAFISH_LINKEDIN_RSS_FEEDS: ${BETTAFISH_LINKEDIN_RSS_FEEDS:-}
@@ -170,7 +170,7 @@ services:
         - CMD
         - /usr/local/searxng/.venv/bin/python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/search?q=ping&format=json', timeout=5).read(1)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=5).read(1)"
       interval: 15s
       timeout: 8s
       retries: 12
