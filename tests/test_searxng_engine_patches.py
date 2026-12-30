@@ -7,13 +7,16 @@ from scripts.patch_searxng_engines import (
 )
 
 
-SOGOU_SOURCE = '''def response(resp):
+SOGOU_SOURCE = '''from searx.exceptions import SearxEngineCaptchaException
+
+def response(resp):
     if (
         resp.status_code == 302
         and resp.next_request is not None
         and str(resp.next_request.url).startswith("http://www.sogou.com/antispider")
     ):
         raise SearxEngineCaptchaException()
+    dom = resp.html()
     return []
 '''
 
@@ -32,9 +35,12 @@ def test_sogou_patch_uses_location_header_instead_of_httpx_response_attribute():
     assert "resp.next_request" not in patched
     assert 'resp.headers.get("Location", "")' in patched
     assert '"/antispider" in' in patched
+    assert "SearxEngineAccessDeniedException" in patched
+    assert "if not resp.text or not resp.text.strip():" in patched
+    assert "suspended_time=180" in patched
 
 
-def test_sogou_patch_is_idempotent():
+def test_sogou_patch_handles_empty_response_and_is_idempotent():
     first, changed = patch_sogou_source(SOGOU_SOURCE)
     second, changed_again = patch_sogou_source(first)
     assert changed is True
