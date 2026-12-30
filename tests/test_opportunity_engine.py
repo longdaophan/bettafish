@@ -321,6 +321,52 @@ def test_api_maps_provider_errors_to_502(tmp_path):
 
 
 
+def test_api_returns_json_when_health_check_raises(tmp_path):
+    class BrokenHealthAdapter(FakeAdapter):
+        def health_check(self):
+            raise RuntimeError("simulated health failure")
+
+    service = OpportunityService(
+        BrokenHealthAdapter(),
+        OpportunityRepository(tmp_path / "health-failure.sqlite3"),
+    )
+    app = Flask(__name__)
+    app.register_blueprint(create_opportunities_blueprint(service), url_prefix="/api/opportunities")
+
+    response = app.test_client().get("/api/opportunities/health")
+
+    assert response.status_code == 500
+    assert response.is_json
+    assert response.get_json()["success"] is False
+    assert "Opportunity health check failed" in response.get_json()["error"]
+
+
+def test_api_returns_json_when_history_repository_raises(tmp_path):
+    class BrokenRepository:
+        def list_recent(self, kind=None, limit=20):
+            raise RuntimeError("simulated database failure")
+
+    service = OpportunityService(FakeAdapter(), BrokenRepository())
+    app = Flask(__name__)
+    app.register_blueprint(create_opportunities_blueprint(service), url_prefix="/api/opportunities")
+
+    response = app.test_client().get("/api/opportunities/?kind=jobs&limit=5")
+
+    assert response.status_code == 500
+    assert response.is_json
+    assert response.get_json()["success"] is False
+    assert "Could not load saved opportunities" in response.get_json()["error"]
+
+
+def test_opportunities_ui_reports_endpoint_for_empty_or_invalid_json():
+    template = (ROOT / "templates" / "opportunities.html").read_text(encoding="utf-8")
+    assert "async function readApiJson(response, endpoint)" in template
+    assert "returned an empty response (HTTP " in template
+    assert "GET /api/opportunities/health" in template
+    assert "POST /api/opportunities/search" in template
+    assert "response.json()" not in template
+
+
 def test_customer_query_plan_targets_facebook_and_linkedin_public_posts():
     plans = build_search_queries(
         "leads",
