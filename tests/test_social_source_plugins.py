@@ -165,17 +165,34 @@ def test_linkedin_company_bridge_expands_discovered_company_page():
     assert result["results"][0]["url"].endswith("activity:123")
 
 
-def test_facebook_public_scraper_wrapper_exposes_missing_dependency():
+def test_facebook_public_scraper_is_opt_in_by_default(monkeypatch):
+    monkeypatch.delenv("FACEBOOK_PUBLIC_SCRAPER_ENABLED", raising=False)
+
     class Adapter:
-        enabled = False
+        enabled = True
 
         def health_check(self):
-            return {"enabled": False, "status": "not installed"}
+            return {"enabled": True, "status": "ready"}
 
     plugin = FacebookPublicScraperPlugin(Adapter())
-    assert plugin.is_installed() is False
+    assert plugin.is_installed() is True
+    assert plugin.is_configured() is False
+    assert plugin.health_check()["status"] == "not_configured"
+
+
+def test_facebook_public_scraper_can_be_explicitly_enabled(monkeypatch):
+    monkeypatch.setenv("FACEBOOK_PUBLIC_SCRAPER_ENABLED", "true")
+
+    class Adapter:
+        enabled = True
+
+        def health_check(self):
+            return {"enabled": True, "status": "ready"}
+
+    plugin = FacebookPublicScraperPlugin(Adapter())
+    assert plugin.is_installed() is True
     assert plugin.is_configured() is True
-    assert plugin.health_check()["status"] == "not installed"
+    assert plugin.health_check()["status"] == "ready"
 
 
 def test_facebook_public_scraper_wrapper_preserves_access_block_status():

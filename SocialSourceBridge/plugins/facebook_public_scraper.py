@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from OpportunityEngine.adapters.facebook_scraper import FacebookPublicScraperAdapter
@@ -22,9 +23,23 @@ class FacebookPublicScraperPlugin(SocialSourcePlugin):
         return bool(getattr(self.adapter, "enabled", False))
 
     def is_configured(self) -> bool:
-        return True
+        # facebook-scraper relies on an anonymous HTML endpoint that can change
+        # independently of our indexed Facebook search plugin. Keep it opt-in
+        # so its failures do not pollute every targeted Facebook search.
+        return os.getenv("FACEBOOK_PUBLIC_SCRAPER_ENABLED", "false").strip().lower() in {
+            "1", "true", "yes", "on",
+        }
 
     def health_check(self) -> dict[str, Any]:
+        if not self.is_configured():
+            return {
+                "enabled": False,
+                "status": "not_configured",
+                "message": (
+                    "The optional anonymous Facebook scraper is disabled. "
+                    "Set FACEBOOK_PUBLIC_SCRAPER_ENABLED=true to opt in."
+                ),
+            }
         return self.adapter.health_check()
 
     def search(self, query: str, limit: int = 20) -> dict[str, Any]:

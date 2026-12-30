@@ -177,6 +177,9 @@ def test_compose_preserves_loopback_bridge_and_persistent_data():
     assert services["valkey"]["image"].startswith("valkey/valkey:8")
     assert "mysql-data" in compose["volumes"]
     assert "searxng-config" in compose["volumes"]
+    assert services["bettafish"]["environment"]["FACEBOOK_PUBLIC_SCRAPER_ENABLED"] == "${FACEBOOK_PUBLIC_SCRAPER_ENABLED:-false}"
+    assert services["searxng"]["build"]["dockerfile"] == "deploy/codespaces/Dockerfile.searxng"
+    assert services["searxng"]["build"]["args"]["SEARXNG_BASE_IMAGE"].startswith("${SEARXNG_IMAGE:-")
 
 
 def test_container_build_includes_social_dependencies_and_playwright():
@@ -209,3 +212,18 @@ def test_devcontainer_removes_stale_yarn_apt_source_before_installing_features()
     assert "dl.yarnpkg.com/debian" in dockerfile
     assert "rm -f" in dockerfile
     assert "USER vscode" in dockerfile
+
+
+def test_smoke_runner_uses_a_social_probe_instead_of_fanning_out_to_live_engines():
+    smoke = (ROOT / "scripts" / "smoke_test_codespaces.py").read_text(encoding="utf-8")
+    assert '"q": f"!fbsocial {probe}"' in smoke
+    assert '"q": "ping"' not in smoke
+
+
+def test_social_scraper_is_opt_in_and_searxng_engine_compatibility_patch_is_built():
+    plugin = (ROOT / "SocialSourceBridge" / "plugins" / "facebook_public_scraper.py").read_text(encoding="utf-8")
+    compose = (ROOT / "docker-compose.codespaces.yml").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "deploy" / "codespaces" / "Dockerfile.searxng").read_text(encoding="utf-8")
+    assert 'FACEBOOK_PUBLIC_SCRAPER_ENABLED", "false"' in plugin
+    assert "FACEBOOK_PUBLIC_SCRAPER_ENABLED" in compose
+    assert "patch_searxng_engines.py" in dockerfile

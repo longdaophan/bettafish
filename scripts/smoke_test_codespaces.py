@@ -41,7 +41,14 @@ def check_http_endpoints() -> None:
 
 
 def check_searxng_json() -> None:
-    query = urllib.parse.urlencode({"q": "ping", "format": "json"})
+    # Use a bridge health-probe bang rather than a generic query. A generic
+    # query fans out to every live upstream engine (including CAPTCHA-prone
+    # providers), which makes a liveness check noisy and unnecessarily costly.
+    probe = "bettafish-social-bridge-health-check-" + ("0" * 32)
+    query = urllib.parse.urlencode({
+        "q": f"!fbsocial {probe}",
+        "format": "json",
+    })
     payload = fetch_json(f"http://127.0.0.1:8080/search?{query}", timeout=30)
     if not isinstance(payload.get("results"), list):
         raise AssertionError("SearXNG did not return a results array for format=json.")

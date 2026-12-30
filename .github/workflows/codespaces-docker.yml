@@ -36,7 +36,7 @@ jobs:
         run: python -m pip install --upgrade pip pytest PyYAML
 
       - name: Test SearXNG configuration generator and profile merger
-        run: pytest -q tests/test_codespaces_deployment.py tests/test_apply_searxng_profile.py
+        run: pytest -q tests/test_codespaces_deployment.py tests/test_apply_searxng_profile.py tests/test_searxng_engine_patches.py tests/test_facebook_public_scraper_opt_in.py
 
       - name: Build Codespaces Dev Container and Docker-in-Docker feature
         run: npx --yes @devcontainers/cli@0.83.3 build --workspace-folder . --config .devcontainer/devcontainer.json --image-name bettafish-codespaces-devcontainer:ci

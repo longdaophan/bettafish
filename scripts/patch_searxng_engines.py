@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Apply narrow compatibility fixes to the official SearXNG engine modules.
+
+The upstream Sogou engine still references httpx-only ``resp.next_request``
+after the transport migrated to curl_cffi. Baidu can return a non-JSON
+anti-bot interstitial while its engine assumes every response is JSON.
+This patch keeps the upstream engines otherwise unchanged and fails closed if
+their source changes in an unexpected way.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+
+SOGOU_OLD = """    if (
+        resp.status_code == 302
+        and resp.next_request is not None
+        and str(resp.next_request.url).startswith("http://www.sogou.com/antispider")
+    ):
+"""
+SOGOU_NEW = """    if (
+        resp.status_code == 302
+        and "/antispider" in str(resp.headers.get("Location", ""))
+    ):
+"""
+
+BAIDU_OLD = "    data = json.loads(text, strict=False)\n"
+BAIDU_NEW = """    try:
+        data = json.loads(text, strict=False)
+    except json.JSONDecodeError as exc:
+        # Baidu may return a CAPTCHA/interstitial page instead of JSON.
+        raise SearxEngineCaptchaException() from exc
+"""
+
+
+def patch_sogou_source(source: str) -> tuple[str, bool]:
+    count = source.count(SOGOU_OLD)
+    if count == 1:
+        return source.replace(SOGOU_OLD, SOGOU_NEW, 1), True
+    if count > 1:
+        raise RuntimeError("Sogou source contains multiple legacy redirect checks.")
+    already_fixed = (
+        "resp.next_request" not in source
+        and '"/antispider" in str(resp.headers.get("Location", ""))' in source
+    )
+    if already_fixed:
+        return source, False
+    raise RuntimeError(
+        "Unrecognized Sogou engine source: expected the known next_request "
+        "check or an equivalent Location-header fix."
+    )
+
+
+def patch_baidu_source(source: str) -> tuple[str, bool]:
+    count = source.count(BAIDU_OLD)
+    if count == 1:
+        return source.replace(BAIDU_OLD, BAIDU_NEW, 1), True
+    if count > 1:
+        raise RuntimeError("Baidu source contains multiple JSON parsing statements.")
+    already_fixed = (
+        "except json.JSONDecodeError as exc:" in source
+        and "raise SearxEngineCaptchaException() from exc" in source
+    )
+    if already_fixed:
+        return source, False
+    raise RuntimeError(
+        "Unrecognized Baidu engine source: expected the known JSON parser "
+        "or an equivalent CAPTCHA guard."
+    )
+
+
+def patch_searxng_engines(searxng_root: str | Path) -> tuple[str, ...]:
+    root = Path(searxng_root)
+    engine_dir = root / "searx" / "engines"
+    sogou_path = engine_dir / "sogou.py"
+    baidu_path = engine_dir / "baidu.py"
+    if not sogou_path.is_file() or not baidu_path.is_file():
+        raise FileNotFoundError(f"Could not find SearXNG engine sources under {engine_dir}")
+
+    changed: list[str] = []
+    for path, patcher in (
+        (sogou_path, patch_sogou_source),
+        (baidu_path, patch_baidu_source),
+    ):
+        original = path.read_text(encoding="utf-8")
+        patched, did_change = patcher(original)
+        if did_change:
+            path.write_text(patched, encoding="utf-8")
+            changed.append(path.name)
+    return tuple(changed)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default="/usr/local/searxng")
+    args = parser.parse_args(argv)
+    try:
+        changed = patch_searxng_engines(args.root)
+    except (OSError, RuntimeError) as exc:
+        print(f"SearXNG engine compatibility patch failed: {exc}", flush=True)
+        return 1
+    print(
+        "SearXNG engine compatibility patches applied: "
+        + (", ".join(changed) if changed else "upstream already contains both fixes"),
+        flush=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

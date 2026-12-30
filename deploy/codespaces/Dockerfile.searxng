@@ -1,0 +1,12 @@
+# Build a minimal compatibility layer on top of the official SearXNG image.
+# The patcher fails closed if upstream source changes unexpectedly.
+ARG SEARXNG_BASE_IMAGE=ghcr.io/searxng/searxng:latest
+FROM ${SEARXNG_BASE_IMAGE}
+
+USER root
+
+COPY scripts/patch_searxng_engines.py /tmp/patch_searxng_engines.py
+RUN /usr/local/searxng/.venv/bin/python /tmp/patch_searxng_engines.py --root /usr/local/searxng \
+    && rm -f /tmp/patch_searxng_engines.py
+
+USER searxng

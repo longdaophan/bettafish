@@ -58,8 +58,11 @@ def _validate_and_retarget_engine(
         )
     if engine.get("shortcut") != expected_shortcut:
         raise ValueError(f"{expected_name} has an unexpected shortcut.")
-    if engine.get("disabled") is not False:
-        raise ValueError(f"{expected_name} must be enabled in the profile.")
+    if engine.get("disabled") is not True:
+        raise ValueError(
+            f"{expected_name} must set disabled: true so it runs only when "
+            "explicitly selected with its !bang shortcut."
+        )
     if engine.get("results_query") != "results":
         raise ValueError(f"{expected_name} must map the results field.")
     if engine.get("url_query") != "url":
