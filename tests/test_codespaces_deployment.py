@@ -219,10 +219,13 @@ def test_devcontainer_removes_stale_yarn_apt_source_before_installing_features()
     assert "USER vscode" in dockerfile
 
 
-def test_smoke_runner_uses_a_social_probe_instead_of_fanning_out_to_live_engines():
+def test_launcher_and_smoke_runner_avoid_generic_search_health_probes():
     smoke = (ROOT / "scripts" / "smoke_test_codespaces.py").read_text(encoding="utf-8")
+    launcher = (ROOT / "scripts" / "searxng.sh").read_text(encoding="utf-8")
     assert '"q": f"!fbsocial {probe}"' in smoke
     assert '"q": "ping"' not in smoke
+    assert "http://127.0.0.1:8888/" in launcher
+    assert "/search?q=ping" not in launcher
 
 
 def test_social_scraper_is_enabled_by_default_and_searxng_engine_patch_is_built():
