@@ -32,7 +32,7 @@ SOGOU_IMPORT_NEW = (
     "from searx.exceptions import "
     "SearxEngineAccessDeniedException, SearxEngineCaptchaException"
 )
-SOGOU_EMPTY_OLD = "    dom = resp.html()\\n"
+SOGOU_EMPTY_OLD = "    dom = resp.html()\n"
 SOGOU_EMPTY_NEW = """    if not resp.text or not resp.text.strip():
         raise SearxEngineAccessDeniedException(
             suspended_time=180,
