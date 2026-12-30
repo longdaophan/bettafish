@@ -12,6 +12,12 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+# Direct script execution sets sys.path[0] to /app/scripts, not /app.
+# Add the repository root so the SocialSourceBridge package is importable.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 
 def fetch_json(url: str, timeout: float = 12.0) -> dict[str, Any]:
     request = urllib.request.Request(url, headers={"Accept": "application/json"})

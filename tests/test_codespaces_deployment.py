@@ -189,3 +189,12 @@ def test_container_build_includes_social_dependencies_and_playwright():
     assert 'CMD ["python", "app.py"]' in dockerfile
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
     assert ".env" in ignore and ".env.*" in ignore
+
+
+
+def test_smoke_runner_bootstraps_repository_import_path_and_mysql_auth_dependency():
+    smoke = (ROOT / "scripts" / "smoke_test_codespaces.py").read_text(encoding="utf-8")
+    requirements = (ROOT / "requirements-opportunity-social.txt").read_text(encoding="utf-8")
+    assert "PROJECT_ROOT = Path(__file__).resolve().parents[1]" in smoke
+    assert "sys.path.insert(0, str(PROJECT_ROOT))" in smoke
+    assert "cryptography>=42.0.0" in requirements
