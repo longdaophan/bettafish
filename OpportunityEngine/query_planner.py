@@ -6,6 +6,7 @@ helpers. Deterministic keyword scoring remains the fallback when AI is absent.
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -67,8 +68,32 @@ Use only the supplied indices. If evidence is insufficient, set relevant false.
 class OpportunityQueryPlanner:
     """Use the existing QueryEngine LLM client for query expansion and review."""
 
-    def __init__(self, llm_client: Any):
+    def __init__(self, llm_client: Any, request_timeout: float | None = None):
         self.llm_client = llm_client
+        raw_timeout = (
+            request_timeout
+            if request_timeout is not None
+            else os.getenv("OPPORTUNITY_LLM_TIMEOUT", "15")
+        )
+        try:
+            timeout = float(raw_timeout)
+        except (TypeError, ValueError):
+            timeout = 15.0
+        # Planning/classification are optional; cap each call so a slow model
+        # falls back to deterministic ranking instead of holding an HTTP request.
+        self.request_timeout = max(1.0, min(timeout, 30.0))
+
+    def _invoke(self, system_prompt: str, user_prompt: str, **kwargs) -> str:
+        single_attempt = getattr(self.llm_client, "invoke_once", None)
+        if callable(single_attempt):
+            return single_attempt(
+                system_prompt,
+                user_prompt,
+                timeout=self.request_timeout,
+                **kwargs,
+            )
+        # Compatibility for small injected test clients and external embedders.
+        return self.llm_client.invoke(system_prompt, user_prompt, **kwargs)
 
     def plan(self, kind: str, query: str, location: str | None = None) -> dict[str, Any]:
         if kind not in {"jobs", "leads"}:
@@ -78,7 +103,7 @@ class OpportunityQueryPlanner:
             "user_query": str(query or "").strip()[:300],
             "location": str(location or "").strip()[:120],
         }
-        raw = self.llm_client.invoke(
+        raw = self._invoke(
             PLAN_PROMPT, json.dumps(payload, ensure_ascii=False), temperature=0.1
         )
         data = self._parse_json(raw)
@@ -127,7 +152,7 @@ class OpportunityQueryPlanner:
                 "snippet": self._clean_text(item.get("snippet"), 1200),
                 "url": self._clean_text(item.get("url"), 500),
             })
-        raw = self.llm_client.invoke(
+        raw = self._invoke(
             CLASSIFY_PROMPT,
             json.dumps({
                 "kind": kind,
