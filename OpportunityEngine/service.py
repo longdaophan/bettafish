@@ -925,7 +925,8 @@ class OpportunityService:
                 "are searched independently through SearXNG; the separate local bridge "
                 "only adds optional company-page feed enrichment. Neither path searches "
                 "private content or guarantees unrestricted coverage of all LinkedIn posts. "
-                "SearXNG health includes an upstream-result probe and reports unresponsive engines."
+                "The health endpoint checks SearXNG HTTP availability without fan-out; "
+                "provider failures are reported with each actual search."
             ),
         }
 
