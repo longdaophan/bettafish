@@ -52,8 +52,13 @@ class LLMClient:
             client_kwargs["base_url"] = base_url
         self.client = OpenAI(**client_kwargs)
 
-    @with_retry(LLM_RETRY_CONFIG)
-    def invoke(self, system_prompt: str, user_prompt: str, **kwargs) -> str:
+    def invoke_once(self, system_prompt: str, user_prompt: str, **kwargs) -> str:
+        """Make one bounded API attempt without the shared long-delay retry policy.
+
+        Optional features such as Opportunity Intelligence use deterministic
+        fallbacks and must not inherit the multi-minute retry behavior intended
+        for the main research agents.
+        """
         english_system_prompt = (system_prompt or "").strip() + "\n\nLANGUAGE REQUIREMENT: Respond in English only. Write all explanations, summaries, headings, labels, and report content in clear English. Preserve names, URLs, and verbatim source quotations only when necessary."
         messages = [
             {"role": "system", "content": english_system_prompt},
@@ -62,8 +67,7 @@ class LLMClient:
 
         allowed_keys = {"temperature", "top_p", "presence_penalty", "frequency_penalty", "stream"}
         extra_params = {key: value for key, value in kwargs.items() if key in allowed_keys and value is not None}
-
-        timeout = kwargs.pop("timeout", self.timeout)
+        timeout = kwargs.get("timeout", self.timeout)
 
         response = self.client.chat.completions.create(
             model=self.model_name,
@@ -75,6 +79,11 @@ class LLMClient:
         if response.choices and response.choices[0].message:
             return self.validate_response(response.choices[0].message.content)
         return ""
+
+    @with_retry(LLM_RETRY_CONFIG)
+    def invoke(self, system_prompt: str, user_prompt: str, **kwargs) -> str:
+        """Retrying call retained for the main QueryEngine agents."""
+        return self.invoke_once(system_prompt, user_prompt, **kwargs)
 
     @staticmethod
     def validate_response(response: Optional[str]) -> str:
