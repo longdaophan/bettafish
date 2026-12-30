@@ -101,7 +101,15 @@ def test_default_configuration_matches_windows_launcher_and_keeps_social_engines
 
 
 def test_bridge_port_is_configurable(tmp_path):
-    settings_file, _, _ = run_config(tmp_path)
+    settings_file, defaults_file, engine_config_file = make_inputs(tmp_path)
+    configure(
+        settings_path=settings_file,
+        defaults_path=defaults_file,
+        profile_path=PROFILE,
+        engine_config_path=engine_config_file,
+        bridge_port=9876,
+        environ=env(),
+    )
     settings = yaml.safe_load(settings_file.read_text(encoding="utf-8"))
     engines = {item["name"]: item for item in settings["engines"]}
     assert ":9876/" in engines["bettafish-facebook-social"]["search_url"]
