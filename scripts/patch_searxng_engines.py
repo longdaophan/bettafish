@@ -72,6 +72,20 @@ def patch_baidu_source(source: str) -> tuple[str, bool]:
     )
 
 
+def invalidate_engine_bytecode(engine_dir: Path) -> tuple[str, ...]:
+    """Remove cached bytecode for patched modules, including optimized variants."""
+    removed: list[str] = []
+    cache_dir = engine_dir / "__pycache__"
+    for module_name in ("sogou", "baidu"):
+        candidates = list(cache_dir.glob(f"{module_name}.*.pyc"))
+        candidates.extend(engine_dir.glob(f"{module_name}.pyc"))
+        for candidate in candidates:
+            if candidate.is_file():
+                candidate.unlink()
+                removed.append(candidate.name)
+    return tuple(removed)
+
+
 def patch_searxng_engines(searxng_root: str | Path) -> tuple[str, ...]:
     root = Path(searxng_root)
     engine_dir = root / "searx" / "engines"
@@ -90,6 +104,10 @@ def patch_searxng_engines(searxng_root: str | Path) -> tuple[str, ...]:
         if did_change:
             path.write_text(patched, encoding="utf-8")
             changed.append(path.name)
+
+    # Also clear caches if source already looked patched: a stale .pyc from a
+    # previous image build must never execute the pre-patch SearXNG code.
+    invalidate_engine_bytecode(engine_dir)
     return tuple(changed)
 
 
@@ -104,7 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         "SearXNG engine compatibility patches applied: "
-        + (", ".join(changed) if changed else "upstream already contains both fixes"),
+        + (", ".join(changed) if changed else "upstream already contains both fixes")
+        + "; stale Sogou/Baidu bytecode caches cleared",
         flush=True,
     )
     return 0
