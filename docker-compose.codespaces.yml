@@ -1,0 +1,195 @@
+name: bettafish-codespaces
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD as a Codespaces secret}
+      MYSQL_DATABASE: ${DB_NAME:-mindspider}
+      MYSQL_USER: ${DB_USER:-bettafish}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD as a Codespaces secret}
+      TZ: Asia/Ho_Chi_Minh
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./MindSpider/DeepSentimentCrawling/MediaCrawler/schema/tables.sql:/docker-entrypoint-initdb.d/10-mediacrawler.sql:ro
+      - ./MindSpider/schema/mindspider_tables.sql:/docker-entrypoint-initdb.d/20-mindspider.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # One-shot setup job. It seeds settings.yml from the official SearXNG image,
+  # applies the same provider list as the Windows launcher, and merges the
+  # repository's Facebook/LinkedIn JSON-engine profile.
+  searxng-config:
+    image: ${SEARXNG_IMAGE:-ghcr.io/searxng/searxng:latest}
+    user: "0:0"
+    restart: "no"
+    entrypoint: ["/bin/sh", "/opt/bettafish/deploy/codespaces/configure-searxng.sh"]
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set SEARXNG_SECRET as a Codespaces secret}
+      SEARXNG_SETTINGS_DIR: /etc/searxng
+      SEARXNG_DEFAULT_SETTINGS_PATH: /usr/local/searxng/searx/settings.yml
+      SEARXNG_TEMPLATE_PATH: /usr/local/searxng/settings.template.yml
+      BETTAFISH_SOCIAL_BRIDGE_PORT: ${BETTAFISH_SOCIAL_BRIDGE_PORT:-8766}
+      OPPORTUNITY_ENABLED_ENGINES: ${OPPORTUNITY_ENABLED_ENGINES:-bing:bi,brave:br,duckduckgo:ddg,google cse:goc,yahoo:yh,seznam:szn,naver:nvr,360search:360so,baidu:bd,quark:qk,sogou:sogou}
+      OPPORTUNITY_INACTIVE_ENGINES: ${OPPORTUNITY_INACTIVE_ENGINES:-}
+      OPPORTUNITY_ENGINE_TIMEOUT: ${OPPORTUNITY_ENGINE_TIMEOUT:-8}
+      SEARXNG_OUTGOING_TIMEOUT: ${SEARXNG_OUTGOING_TIMEOUT:-8}
+      SEARXNG_MAX_REQUEST_TIMEOUT: ${SEARXNG_MAX_REQUEST_TIMEOUT:-12}
+      OPPORTUNITY_SEARCH_CONCURRENCY: ${OPPORTUNITY_SEARCH_CONCURRENCY:-1}
+      SEARXNG_CONTACT_URL: ${SEARXNG_CONTACT_URL:-}
+      SEARXNG_VALKEY_URL: valkey://valkey:6379/0
+    volumes:
+      - searxng-config:/etc/searxng
+      - ./deploy/codespaces:/opt/bettafish/deploy/codespaces:ro
+      - ./scripts:/opt/bettafish/scripts:ro
+      - ./searxng:/opt/bettafish/searxng:ro
+
+  bettafish:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bettafish-codespaces:latest
+    restart: unless-stopped
+    init: true
+    depends_on:
+      mysql:
+        condition: service_healthy
+      searxng-config:
+        condition: service_completed_successfully
+    environment:
+      PYTHONUNBUFFERED: "1"
+      STREAMLIT_SERVER_ADDRESS: 0.0.0.0
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+      TZ: Asia/Ho_Chi_Minh
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER:-bettafish}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD as a Codespaces secret}
+      DB_NAME: ${DB_NAME:-mindspider}
+      DB_CHARSET: utf8mb4
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-https://litellm.toiraovat.com:404/}
+      BETTAFISH_MODEL: ${BETTAFISH_MODEL:-glm-4.5-flash}
+      INSIGHT_ENGINE_API_KEY: ${INSIGHT_ENGINE_API_KEY:-}
+      INSIGHT_ENGINE_BASE_URL: ${INSIGHT_ENGINE_BASE_URL:-}
+      INSIGHT_ENGINE_MODEL_NAME: ${INSIGHT_ENGINE_MODEL_NAME:-}
+      MEDIA_ENGINE_API_KEY: ${MEDIA_ENGINE_API_KEY:-}
+      MEDIA_ENGINE_BASE_URL: ${MEDIA_ENGINE_BASE_URL:-}
+      MEDIA_ENGINE_MODEL_NAME: ${MEDIA_ENGINE_MODEL_NAME:-}
+      QUERY_ENGINE_API_KEY: ${QUERY_ENGINE_API_KEY:-}
+      QUERY_ENGINE_BASE_URL: ${QUERY_ENGINE_BASE_URL:-}
+      QUERY_ENGINE_MODEL_NAME: ${QUERY_ENGINE_MODEL_NAME:-}
+      REPORT_ENGINE_API_KEY: ${REPORT_ENGINE_API_KEY:-}
+      REPORT_ENGINE_BASE_URL: ${REPORT_ENGINE_BASE_URL:-}
+      REPORT_ENGINE_MODEL_NAME: ${REPORT_ENGINE_MODEL_NAME:-}
+      FORUM_HOST_API_KEY: ${FORUM_HOST_API_KEY:-}
+      FORUM_HOST_BASE_URL: ${FORUM_HOST_BASE_URL:-}
+      FORUM_HOST_MODEL_NAME: ${FORUM_HOST_MODEL_NAME:-}
+      KEYWORD_OPTIMIZER_API_KEY: ${KEYWORD_OPTIMIZER_API_KEY:-}
+      KEYWORD_OPTIMIZER_BASE_URL: ${KEYWORD_OPTIMIZER_BASE_URL:-}
+      KEYWORD_OPTIMIZER_MODEL_NAME: ${KEYWORD_OPTIMIZER_MODEL_NAME:-}
+      SEARXNG_BASE_URL: http://127.0.0.1:8080
+      SEARXNG_TIMEOUT: ${SEARXNG_TIMEOUT:-30}
+      BETTAFISH_SEARXNG_CONFIG_PATH: /shared/searxng-config/searxng-engine-config.json
+      BETTAFISH_SOCIAL_BRIDGE_PORT: ${BETTAFISH_SOCIAL_BRIDGE_PORT:-8766}
+      BETTAFISH_SOCIAL_BRIDGE_AUTOSTART: "true"
+      FACEBOOK_PUBLIC_PAGES: ${FACEBOOK_PUBLIC_PAGES:-}
+      BETTAFISH_LINKEDIN_BRIDGE_URL: ${BETTAFISH_LINKEDIN_BRIDGE_URL:-}
+      LINKEDIN_COMPANY_URLS: ${LINKEDIN_COMPANY_URLS:-}
+      BETTAFISH_LINKEDIN_RSS_FEEDS: ${BETTAFISH_LINKEDIN_RSS_FEEDS:-}
+      LLM_REQUEST_TIMEOUT: ${LLM_REQUEST_TIMEOUT:-180}
+      SEARCH_TIMEOUT: ${SEARCH_TIMEOUT:-240}
+      SEARCH_CONTENT_MAX_LENGTH: ${SEARCH_CONTENT_MAX_LENGTH:-20000}
+      MAX_REFLECTIONS: ${MAX_REFLECTIONS:-2}
+      MAX_PARAGRAPHS: ${MAX_PARAGRAPHS:-5}
+      MAX_SEARCH_RESULTS: ${MAX_SEARCH_RESULTS:-20}
+      OUTPUT_DIR: ${OUTPUT_DIR:-reports}
+      SAVE_INTERMEDIATE_STATES: ${SAVE_INTERMEDIATE_STATES:-true}
+    ports:
+      - "5000:5000"
+      - "8501:8501"
+      - "8502:8502"
+      - "8503:8503"
+      - "${SEARXNG_HOST_PORT:-8888}:8080"
+    volumes:
+      - searxng-config:/shared/searxng-config:ro
+      - bettafish-logs:/app/logs
+      - bettafish-final-reports:/app/final_reports
+      - bettafish-insight-reports:/app/insight_engine_streamlit_reports
+      - bettafish-media-reports:/app/media_engine_streamlit_reports
+      - bettafish-query-reports:/app/query_engine_streamlit_reports
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=5).read(1)"
+      interval: 15s
+      timeout: 6s
+      retries: 12
+      start_period: 240s
+
+  # SearXNG joins BettaFish's network namespace intentionally. This is the
+  # compatibility layer that preserves the repository's loopback-only bridge:
+  # SearXNG sees SocialSourceBridge at 127.0.0.1:8766, and the app sees SearXNG
+  # at 127.0.0.1:8080. Only the host port 8888 is published.
+  searxng:
+    image: ${SEARXNG_IMAGE:-ghcr.io/searxng/searxng:latest}
+    restart: unless-stopped
+    network_mode: "service:bettafish"
+    depends_on:
+      bettafish:
+        condition: service_started
+      searxng-config:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+    environment:
+      SEARXNG_BIND_ADDRESS: 0.0.0.0
+      SEARXNG_PORT: "8080"
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set SEARXNG_SECRET as a Codespaces secret}
+    volumes:
+      - searxng-config:/etc/searxng:ro
+      - searxng-cache:/var/cache/searxng
+    healthcheck:
+      test:
+        - CMD
+        - /usr/local/searxng/.venv/bin/python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/search?q=ping&format=json', timeout=5).read(1)"
+      interval: 15s
+      timeout: 8s
+      retries: 12
+      start_period: 60s
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes"]
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  mysql-data:
+  searxng-config:
+  searxng-cache:
+  valkey-data:
+  bettafish-logs:
+  bettafish-final-reports:
+  bettafish-insight-reports:
+  bettafish-media-reports:
+  bettafish-query-reports:

@@ -1,0 +1,20 @@
+{
+  "name": "BettaFish - Codespaces Docker",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.11-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "moby": true,
+      "version": "latest",
+      "enableNonRootDocker": true
+    }
+  },
+  "forwardPorts": [5000, 8888, 8501, 8502, 8503],
+  "portsAttributes": {
+    "5000": { "label": "BettaFish web app", "visibility": "private", "onAutoForward": "notify" },
+    "8888": { "label": "SearXNG JSON API and UI", "visibility": "private", "onAutoForward": "notify" },
+    "8501": { "label": "Insight Engine", "visibility": "private", "onAutoForward": "notify" },
+    "8502": { "label": "Media Engine", "visibility": "private", "onAutoForward": "notify" },
+    "8503": { "label": "Query Engine", "visibility": "private", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "python -m pip install --user pyyaml pytest"
+}
