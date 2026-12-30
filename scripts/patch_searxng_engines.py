@@ -2,8 +2,9 @@
 """Apply narrow compatibility fixes to the official SearXNG engine modules.
 
 The upstream Sogou engine still references httpx-only ``resp.next_request``
-after the transport migrated to curl_cffi. Baidu can return a non-JSON
-anti-bot interstitial while its engine assumes every response is JSON.
+after the transport migrated to curl_cffi, and it assumes its response body is
+non-empty HTML. Baidu can return a non-JSON anti-bot interstitial while its
+engine assumes every response is JSON.
 This patch keeps the upstream engines otherwise unchanged and fails closed if
 their source changes in an unexpected way.
 """
@@ -26,6 +27,21 @@ SOGOU_NEW = """    if (
     ):
 """
 
+SOGOU_IMPORT_OLD = "from searx.exceptions import SearxEngineCaptchaException"
+SOGOU_IMPORT_NEW = (
+    "from searx.exceptions import "
+    "SearxEngineAccessDeniedException, SearxEngineCaptchaException"
+)
+SOGOU_EMPTY_OLD = "    dom = resp.html()\\n"
+SOGOU_EMPTY_NEW = """    if not resp.text or not resp.text.strip():
+        raise SearxEngineAccessDeniedException(
+            suspended_time=180,
+            message="Empty response",
+        )
+
+    dom = resp.html()
+"""
+
 BAIDU_OLD = "    data = json.loads(text, strict=False)\n"
 BAIDU_NEW = """    try:
         data = json.loads(text, strict=False)
@@ -36,21 +52,41 @@ BAIDU_NEW = """    try:
 
 
 def patch_sogou_source(source: str) -> tuple[str, bool]:
+    changed = False
     count = source.count(SOGOU_OLD)
     if count == 1:
-        return source.replace(SOGOU_OLD, SOGOU_NEW, 1), True
-    if count > 1:
+        source = source.replace(SOGOU_OLD, SOGOU_NEW, 1)
+        changed = True
+    elif count > 1:
         raise RuntimeError("Sogou source contains multiple legacy redirect checks.")
-    already_fixed = (
-        "resp.next_request" not in source
-        and '"/antispider" in str(resp.headers.get("Location", ""))' in source
-    )
-    if already_fixed:
-        return source, False
-    raise RuntimeError(
-        "Unrecognized Sogou engine source: expected the known next_request "
-        "check or an equivalent Location-header fix."
-    )
+    elif (
+        "resp.next_request" in source
+        or '"/antispider" in str(resp.headers.get("Location", ""))' not in source
+    ):
+        raise RuntimeError(
+            "Unrecognized Sogou engine source: expected the known next_request "
+            "check or an equivalent Location-header fix."
+        )
+
+    if SOGOU_IMPORT_OLD in source:
+        source = source.replace(SOGOU_IMPORT_OLD, SOGOU_IMPORT_NEW, 1)
+        changed = True
+    elif "SearxEngineAccessDeniedException" not in source:
+        raise RuntimeError(
+            "Unrecognized Sogou imports: expected SearxEngineCaptchaException "
+            "or the patched access-denied exception."
+        )
+
+    if "if not resp.text or not resp.text.strip():" not in source:
+        count = source.count(SOGOU_EMPTY_OLD)
+        if count != 1:
+            raise RuntimeError(
+                "Unrecognized Sogou response parser: expected one resp.html() call."
+            )
+        source = source.replace(SOGOU_EMPTY_OLD, SOGOU_EMPTY_NEW, 1)
+        changed = True
+
+    return source, changed
 
 
 def patch_baidu_source(source: str) -> tuple[str, bool]:
