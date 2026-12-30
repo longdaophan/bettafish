@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.11-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -20,8 +20,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcairo2 \
     libdbus-1-3 \
     libdrm2 \
+    libcups2 \
     libgbm1 \
     libgl1 \
+    libx11-6 \
+    libxcb-dri3-0 \
+    libxcb-shm0 \
     libglib2.0-0 \
     libgtk-3-0 \
     libnspr4 \
@@ -50,7 +54,7 @@ WORKDIR /app
 
 COPY requirements.txt requirements-opportunity-social.txt ./
 RUN uv pip install --system -r requirements.txt -r requirements-opportunity-social.txt \
-    && python -m playwright install --with-deps chromium
+    && python -m playwright install chromium
 
 COPY . .
 

@@ -182,7 +182,10 @@ def test_compose_preserves_loopback_bridge_and_persistent_data():
 def test_container_build_includes_social_dependencies_and_playwright():
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "requirements-opportunity-social.txt" in dockerfile
-    assert "playwright install --with-deps chromium" in dockerfile
+    assert "playwright install chromium" in dockerfile
+    assert "--with-deps" not in dockerfile
+    assert "FROM python:3.11-slim-bookworm" in dockerfile
+    assert "libcups2" in dockerfile
     assert 'CMD ["python", "app.py"]' in dockerfile
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
     assert ".env" in ignore and ".env.*" in ignore
